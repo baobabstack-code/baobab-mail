@@ -220,7 +220,7 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
     <>
       <PageHeader
         title="Domains"
-        description={`Verify your sending domains with SPF, DKIM, and DMARC records on ${providerLabel}.`}
+        description="Verify your sending domains with SPF, DKIM, and DMARC records and configure tracking and TLS."
       />
 
       <PanelCard style={{ marginBottom: 18 }}>
@@ -262,7 +262,7 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
                 <tr>
                   <th>Domain</th>
                   <th>Status</th>
-                  <th>Provider / Region</th>
+                  <th>Region</th>
                   <th>Tracking</th>
                   <th>Added</th>
                   <th style={{ textAlign: "right" }}>Actions</th>
@@ -283,14 +283,9 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
                         <StatusBadge status={domain.status} />
                       </td>
                       <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <Badge tone="neutral">
-                            {domain.provider === "brevo" ? "Brevo" : "Amazon SES"}
-                          </Badge>
-                          <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                            {domain.region || "us-east-1"}
-                          </span>
-                        </div>
+                        <Badge tone="neutral">
+                          <span className="rs-mono">{domain.region || "us-east-1"}</span>
+                        </Badge>
                       </td>
                       <td>
                         <div style={{ display: "flex", gap: 6 }}>

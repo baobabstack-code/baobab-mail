@@ -3,14 +3,13 @@
 import { FormEvent, useMemo, useState } from "react";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
-  ExternalLink,
   Info,
   MailCheck,
   Search,
   TriangleAlert,
 } from "lucide-react";
-import { deploymentReview, launchKit } from "@/config/launch-kit";
 import { site } from "@/config/site";
 import {
   emailDnsProviderLabels,
@@ -101,9 +100,9 @@ export default function EmailDnsChecker() {
 
   const resultTitle = useMemo(() => {
     if (!result) return "Check your sending domain";
-    if (result.overallStatus === "fail") return "Fix these records before launch";
+    if (result.overallStatus === "fail") return "Fix these records before sending";
     if (result.overallStatus === "warn") return "Review these DNS warnings";
-    return "DNS looks ready for a closer launch pass";
+    return "DNS looks healthy for sending";
   }, [result]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -148,8 +147,8 @@ export default function EmailDnsChecker() {
             <Eyebrow>Free tool</Eyebrow>
             <h1 className="rs-h2">Email DNS readiness checker</h1>
             <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14.5 }}>
-              Check SPF, DMARC, MX and one DKIM selector before sending production email from a domain. Works for
-              domains sending through Brevo or Amazon SES with {site.name}.
+              Inspect SPF, DMARC, MX, and DKIM DNS records for any sending domain before launching production email on{" "}
+              {site.name}.
             </p>
 
             <form onSubmit={handleSubmit} noValidate style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -167,14 +166,14 @@ export default function EmailDnsChecker() {
               </Field>
               <Field
                 label="DKIM selector"
-                hint="Optional. Use mail for Brevo, or one of the DKIM tokens shown in Amazon SES."
+                hint="Optional. Enter a DKIM selector to verify its public key record."
               >
                 <input
                   name="dkimSelector"
                   className="rs-input"
                   value={dkimSelector}
                   onChange={(e) => setDkimSelector(e.target.value)}
-                  placeholder="mail"
+                  placeholder="default"
                   autoComplete="off"
                   spellCheck={false}
                   disabled={loading}
@@ -186,10 +185,6 @@ export default function EmailDnsChecker() {
             </form>
 
             {error ? <Alert intent="error">{error}</Alert> : null}
-
-            <Alert intent="warning">
-              Never paste API keys, AWS keys, SMTP passwords, database URLs or private tokens into this checker.
-            </Alert>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }} aria-live="polite">
@@ -202,11 +197,11 @@ export default function EmailDnsChecker() {
                   </h2>
                   <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>
                     {result?.summary ??
-                      "Run the checker to see the records that most often block a launch, then use the launch kit or deployment review for the rest of the rollout."}
+                      "Enter a domain to inspect its public SPF, DKIM, DMARC, and MX authentication posture."}
                   </p>
                   {result && result.providers?.length ? (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Provider records found:</span>
+                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Detected DNS includes:</span>
                       {result.providers.map((provider) => (
                         <Badge key={provider} tone="info">
                           {emailDnsProviderLabels[provider]}
@@ -259,31 +254,25 @@ export default function EmailDnsChecker() {
             )}
 
             <PromoBand
-              title="Need a production pass?"
+              title={`Start sending authenticated email with ${site.name}`}
               actions={
                 <>
                   <LinkButton
-                    href={deploymentReview.checkoutUrl}
-                    target="_blank"
+                    href="/login?mode=signup"
                     variant="primary"
-                    icon={<ExternalLink size={14} />}
+                    icon={<ArrowRight size={14} />}
                     iconPosition="after"
                   >
-                    Book review for {deploymentReview.price}
+                    Create free account
                   </LinkButton>
-                  <LinkButton
-                    href={launchKit.checkoutUrl}
-                    target="_blank"
-                    icon={<ExternalLink size={14} />}
-                    iconPosition="after"
-                  >
-                    Buy launch kit
+                  <LinkButton href="/pricing" variant="secondary">
+                    See pricing
                   </LinkButton>
                 </>
               }
             >
-              The checker only sees public DNS. The {deploymentReview.price} deployment review covers SES sandbox status,
-              region choice, DKIM alignment, webhook gaps and the next launch fixes from your deployment URL.
+              Add your domain in the dashboard to automatically generate SPF, DKIM, and DMARC records and start sending
+              up to 3,000 emails/month free.
             </PromoBand>
           </div>
         </div>

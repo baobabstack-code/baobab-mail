@@ -1,7 +1,7 @@
 {
   "name": "baobab-mail",
   "version": "1.0.0",
-  "description": "Baobab Mail by Baobab Stack: a Resend-compatible transactional email API that sends through Brevo or Amazon SES",
+  "description": "Baobab Mail by Baobab Stack: Resend-compatible developer email SaaS platform",
   "author": "Baobab Stack (https://www.baobabstack.co.zw)",
   "license": "MIT",
   "homepage": "https://mail.baobabstack.co.zw",

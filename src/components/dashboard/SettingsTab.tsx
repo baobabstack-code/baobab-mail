@@ -15,7 +15,8 @@ import { errorMessage, useNotify } from "../ui/toast";
 
 type SettingsSection = "general" | "provider" | "team" | "security";
 
-export default function SettingsTab({ provider }: { provider?: ProviderInfo | null }) {
+export default function SettingsTab({ provider: _provider }: { provider?: ProviderInfo | null }) {
+  void _provider;
   const { user, refreshUser } = useAuth();
   const notify = useNotify();
   const [section, setSection] = useState<SettingsSection>("general");
@@ -114,14 +115,14 @@ export default function SettingsTab({ provider }: { provider?: ProviderInfo | nu
     <>
       <PageHeader
         title="Settings"
-        description="Manage your workspace profile, sending provider integration, team members, and password."
+        description="Manage your workspace profile, API & SDK configuration, team members, and password."
       />
 
       <div className="rs-tabs" role="tablist" style={{ marginBottom: 20 }}>
         {(
           [
             ["general", "General"],
-            ["provider", "Provider & SDK"],
+            ["provider", "API & SDK"],
             ["team", "Team"],
             ["security", "Security"],
           ] as const
@@ -163,27 +164,22 @@ export default function SettingsTab({ provider }: { provider?: ProviderInfo | nu
         <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 720 }}>
           <PanelCard>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <h2 className="rs-h3">Active Email Provider</h2>
+              <h2 className="rs-h3">SDK & Endpoint Configuration</h2>
               <Badge tone="success" dot>
-                {provider?.label || "Configured"}
+                Operational
               </Badge>
             </div>
             <p style={{ margin: "0 0 16px", color: "var(--text-secondary)", fontSize: 13.5 }}>
-              {site.name} routes transactional emails and broadcasts through your configured upstream provider (
-              {provider?.label || "Brevo / Amazon SES"}). Switch providers anytime with the{" "}
-              <code className="rs-mono">EMAIL_PROVIDER</code> environment variable.
+              Point the official Resend SDK or any HTTP client at your {site.name} API endpoint using an API key from
+              the API Keys tab.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <CopyField label="RESEND_BASE_URL (for official Resend SDKs)" value={apiBase} />
-              <CopyField
-                label="Inbound Provider Webhook Endpoint"
-                value={`${apiBase}/webhooks/${provider?.name || "brevo"}`}
-              />
             </div>
           </PanelCard>
 
           <Alert intent="info" title="SMTP Relay">
-            Generate per-domain or shared SMTP credentials directly from any domain&apos;s mail icon on the Domains tab.
+            Generate domain-scoped SMTP credentials directly from any verified domain on the Domains tab.
           </Alert>
         </div>
       ) : null}

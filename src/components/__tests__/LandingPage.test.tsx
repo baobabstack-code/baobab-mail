@@ -3,24 +3,24 @@ import { renderWithTheme, screen } from "@/test-utils/render";
 import LandingPage from "../LandingPage";
 
 describe("LandingPage", () => {
-  it("renders a single hero heading with the product positioning", () => {
+  it("renders a single hero heading with SaaS product positioning", () => {
     renderWithTheme(<LandingPage />);
 
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent(/transactional email/i);
-    expect(screen.getAllByText(/brevo or amazon ses/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/resend-compatible/i).length).toBeGreaterThan(0);
   });
 
-  it("does not show the old FreeResend branding or author links", () => {
+  it("does not show any FreeResend or self-hosting references", () => {
     const { container } = renderWithTheme(<LandingPage />);
-    const main = container.querySelector("main");
-    expect(main).not.toBeNull();
-    expect(main!.textContent).not.toMatch(/freeresend/i);
-    // The footer's upstream MIT credit is intentional; check the page body only.
-    main!.querySelectorAll("a").forEach((a) => {
-      expect(a.getAttribute("href") ?? "").not.toMatch(/eibrahim|x\.com|elitecoders|elitesaas/);
+    for (const section of ["header", "main", "footer"]) {
+      const el = container.querySelector(section);
+      expect(el).not.toBeNull();
+      expect(el!.textContent).not.toMatch(/freeresend|self-host|self host/i);
+    }
+    container.querySelectorAll("a").forEach((a) => {
+      expect(a.getAttribute("href") ?? "").not.toMatch(/eibrahim|x\.com|elitecoders|elitesaas|launch-kit|deployment-review/);
     });
   });
 
@@ -30,11 +30,11 @@ describe("LandingPage", () => {
     expect(screen.getByRole("heading", { name: /everything you need/i })).toBeInTheDocument();
   });
 
-  it("points the main calls to action at pricing and login", () => {
+  it("points the main calls to action at signup, pricing, login, and DNS checker", () => {
     renderWithTheme(<LandingPage />);
 
+    expect(screen.getByRole("link", { name: /get started/i })).toHaveAttribute("href", "/login?mode=signup");
     expect(screen.getByRole("link", { name: /see pricing/i })).toHaveAttribute("href", "/pricing");
-    expect(screen.getByRole("link", { name: /get started/i })).toHaveAttribute("href", "/pricing");
     expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: /check a domain/i })).toHaveAttribute(
       "href",

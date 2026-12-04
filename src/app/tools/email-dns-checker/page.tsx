@@ -7,11 +7,11 @@ const url = absoluteUrl("/tools/email-dns-checker");
 
 export const metadata: Metadata = {
   title: "Email DNS Readiness Checker",
-  description: `Check SPF, DMARC, DKIM and MX records before launching a ${site.name} sending domain on Brevo or Amazon SES.`,
+  description: `Check SPF, DMARC, DKIM, and MX records for any sending domain before launching production email on ${site.name}.`,
   alternates: { canonical: url },
   openGraph: {
     title: "Email DNS Readiness Checker",
-    description: "Run a quick public DNS check before moving a sending domain into production on Brevo or Amazon SES.",
+    description: `Inspect public SPF, DKIM, DMARC, and MX records for any sending domain with ${site.name}.`,
     url,
     siteName: site.name,
     type: "website",

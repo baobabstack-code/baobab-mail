@@ -12,10 +12,9 @@ import { site } from "@/config/site";
 
 export const NAV_LINKS = [
   { href: "/#features", label: "Features" },
+  { href: "/#integrate", label: "Developers" },
   { href: "/pricing", label: "Pricing" },
   { href: "/tools/email-dns-checker", label: "DNS Checker" },
-  { href: "/guides/ses-production-readiness", label: "Guides" },
-  { href: "/launch-kit", label: "Launch Kit" },
 ] as const;
 
 export function SiteHeader() {
@@ -80,7 +79,7 @@ export function SiteHeader() {
           ))}
           <div style={{ height: 1, background: "var(--border-subtle)", margin: "12px 0" }} />
           <LinkButton href={user ? "/" : "/login"} variant="primary" onClick={() => setOpen(false)}>
-            {user ? "Dashboard" : "Sign in"}
+            {user ? "Dashboard" : "Login"}
           </LinkButton>
         </nav>
       </Drawer>
@@ -100,10 +99,10 @@ export function SiteFooter() {
             gap: 32,
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, gridColumn: "span 1" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <BrandLogo />
             <p style={{ margin: 0, fontSize: 13, color: "var(--text-muted)", maxWidth: 260 }}>
-              {site.tagline}. Send transactional and broadcast email through Brevo or Amazon SES.
+              Email for developers. Send transactional emails and broadcasts at scale with reliable deliverability.
             </p>
           </div>
 
@@ -115,36 +114,21 @@ export function SiteFooter() {
             <AppLink href="/pricing" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
               Pricing
             </AppLink>
-            <AppLink href="/launch-kit" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
-              Launch kit
-            </AppLink>
-            <AppLink
-              href="/deployment-review"
-              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
-            >
-              Deployment review
+            <AppLink href="/login" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Dashboard
             </AppLink>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)" }}>Resources</div>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)" }}>Tools</div>
             <AppLink
               href="/tools/email-dns-checker"
               style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
             >
               Email DNS checker
             </AppLink>
-            <AppLink
-              href="/guides/ses-production-readiness"
-              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
-            >
-              SES production guide
-            </AppLink>
-            <AppLink
-              href="/tools/ses-production-request-helper"
-              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
-            >
-              SES request helper
+            <AppLink href="/#integrate" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              SDK quickstart
             </AppLink>
           </div>
 
@@ -191,19 +175,7 @@ export function SiteFooter() {
           <span>
             © {year} {site.company}. All rights reserved.
           </span>
-          <span>
-            Built on the open-source{" "}
-            <a
-              href={site.upstream.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rs-link"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              {site.upstream.name}
-            </a>{" "}
-            project (MIT licence).
-          </span>
+          <span>{site.name} · Managed Email Infrastructure</span>
         </div>
       </Container>
     </footer>

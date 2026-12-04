@@ -2,19 +2,14 @@
 export const site = {
   name: "Baobab Mail",
   company: "Baobab Stack",
-  tagline: "Transactional email API by Baobab Stack",
+  tagline: "Email API platform by Baobab Stack",
   description:
-    "Baobab Mail is a Resend-compatible transactional email API by Baobab Stack. Send from your own domain through Brevo or Amazon SES, with automatic DNS setup, delivery tracking and API keys per domain.",
+    "Baobab Mail is a modern developer email platform by Baobab Stack. Send transactional emails, broadcasts, and templates with a Resend-compatible API, automated DNS authentication, signed webhooks, and real-time analytics.",
   url: (process.env.NEXT_PUBLIC_SITE_URL || "https://mail.baobabstack.co.zw").replace(/\/$/, ""),
   companyUrl: "https://www.baobabstack.co.zw",
   contactUrl: "https://www.baobabstack.co.zw/contact",
   contactEmail: "baobabstack@gmail.com",
   logo: "/brand/baobab-mark.png",
-  /** Upstream open-source project this product is built on (MIT licence). */
-  upstream: {
-    name: "FreeResend",
-    url: "https://github.com/eibrahim/freeresend",
-  },
   defaultFromEmail: "noreply@mail.baobabstack.co.zw",
 } as const;
 

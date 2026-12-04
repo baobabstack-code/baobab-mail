@@ -454,9 +454,6 @@ export default function EmailLogsTab() {
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <StatusBadge status={selected.status} />
-              {selected.provider ? (
-                <Badge tone="neutral">{selected.provider === "brevo" ? "Brevo" : "Amazon SES"}</Badge>
-              ) : null}
               {selected.scheduled_at ? (
                 <Badge tone="info">
                   <Clock size={11} /> Scheduled {formatDateTime(selected.scheduled_at)}

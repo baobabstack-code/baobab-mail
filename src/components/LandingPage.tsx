@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   ArrowRight,
-  BarChart3,
   Building2,
   Check,
   CheckCircle2,
@@ -17,7 +16,6 @@ import {
   Radio,
   SearchCheck,
   Send,
-  ShieldCheck,
   Smartphone,
   Terminal,
   Users,
@@ -239,7 +237,7 @@ const FEATURES = [
     icon: <Globe size={18} />,
     title: "Automated Domain DNS",
     description:
-      "Generate SPF, DKIM, and DMARC records for Brevo or Amazon SES, with optional DigitalOcean automation.",
+      "Add your domain and get exact SPF, DKIM, and DMARC records with click/open tracking and TLS controls.",
   },
   {
     icon: <Webhook size={18} />,
@@ -249,31 +247,12 @@ const FEATURES = [
   },
 ];
 
-const PROVIDERS = [
-  {
-    name: "Brevo",
-    badge: "Free tier · No card",
-    tone: "success" as const,
-    summary:
-      "The fastest way to ship. Start on Brevo's free tier (~300 emails/day) with just an API key and zero AWS setup.",
-    points: ["Free tier to launch immediately", "Single API-key configuration", "Real-time delivery webhooks"],
-  },
-  {
-    name: "Amazon SES",
-    badge: "Built for scale",
-    tone: "info" as const,
-    summary:
-      "Pay-as-you-go sending on AWS infrastructure (~$0.10 per 1,000 emails) with per-domain SMTP and DKIM automation.",
-    points: ["Ultra-low per-email cost at scale", "Bounce & complaint SNS webhooks", "Production readiness guide & helper"],
-  },
-];
-
-const COMPARISON = [
-  { feature: "API & SDK", ours: "100% Resend-compatible", theirs: "Proprietary lock-in" },
-  { feature: "Platform features", ours: "Emails, Broadcasts, Templates, Audiences, Webhooks", theirs: "Often billed as separate add-ons" },
-  { feature: "Sending provider", ours: "Your choice: Brevo or Amazon SES", theirs: "Fixed by the vendor" },
-  { feature: "Domain authentication", ours: "Auto-generated SPF, DKIM & DMARC", theirs: "Varies by plan" },
-  { feature: "Cost at scale", ours: "Direct provider rates", theirs: "High per-email markup" },
+const PLAN_HIGHLIGHTS = [
+  { feature: "API & SDK", detail: "100% Resend-compatible REST API + SMTP relay" },
+  { feature: "Transactional & Broadcasts", detail: "Single, batch, scheduled, templates, and Audience campaigns" },
+  { feature: "Observability", detail: "Full API request/response logs, HTML preview, and delivery timelines" },
+  { feature: "Real-time Webhooks", detail: "HMAC-SHA256 signed events with delivery logs and one-click test sends" },
+  { feature: "Deliverability", detail: "SPF, 2048-bit DKIM, DMARC, enforced TLS, and bounce/complaint tracking" },
 ];
 
 function HeroVisual() {
@@ -307,18 +286,14 @@ function HeroVisual() {
           </linearGradient>
         </defs>
 
-        {/* Outer Isometric Glass Cube */}
         <polygon points="180,24 296,90 180,156 64,90" fill="url(#cubeTop)" stroke="url(#edgeShine)" strokeWidth="1.2" />
         <polygon points="64,90 180,156 180,288 64,222" fill="url(#cubeLeft)" stroke="rgba(255,255,255,0.11)" strokeWidth="1" />
         <polygon points="296,90 180,156 180,288 296,222" fill="url(#cubeRight)" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-
-        {/* Subtle Inner Facets */}
         <polygon points="180,62 254,104 180,146 106,104" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.16)" strokeWidth="0.9" />
         <line x1="180" y1="156" x2="180" y2="288" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
         <line x1="106" y1="104" x2="180" y2="146" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
         <line x1="254" y1="104" x2="180" y2="146" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
 
-        {/* Crisp Envelope Glyph Embedded on Top Face */}
         <path
           d="M148 98 L180 117 L212 98"
           stroke="#ffffff"
@@ -339,7 +314,6 @@ function HeroVisual() {
         />
       </svg>
 
-      {/* Floating Delivery Telemetry Pill */}
       <div
         style={{
           position: "absolute",
@@ -424,12 +398,7 @@ function SdkShowcase() {
             );
           })}
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label="Copy code"
-          onClick={onCopy}
-        >
+        <Button variant="ghost" size="sm" aria-label="Copy code" onClick={onCopy}>
           {copied ? <Check size={14} style={{ color: "var(--accent-emerald)" }} /> : <Copy size={14} />}
           <span>{copied ? "Copied" : "Copy"}</span>
         </Button>
@@ -469,7 +438,6 @@ function InteractiveTemplatePreview() {
         alignItems: "stretch",
       }}
     >
-      {/* Left: Template Code & Live Variables */}
       <div className="rs-code-window" style={{ display: "flex", flexDirection: "column" }}>
         <div className="rs-code-head">
           <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
@@ -523,7 +491,6 @@ function InteractiveTemplatePreview() {
         </div>
       </div>
 
-      {/* Right: Rendered Live Preview */}
       <div className="rs-code-window" style={{ display: "flex", flexDirection: "column" }}>
         <div className="rs-code-head">
           <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>Live rendered preview</span>
@@ -577,7 +544,8 @@ function InteractiveTemplatePreview() {
               Welcome to {companyName || "Baobab Stack"}, {recipientName || "there"}
             </h3>
             <p style={{ margin: "0 0 18px", fontSize: 13.5, lineHeight: 1.6, color: "#3f3f46" }}>
-              Your sending domain is verified and ready. Create your first API key or launch a broadcast straight from the dashboard.
+              Your sending domain is verified and ready. Create your first API key or launch a broadcast straight from
+              the dashboard.
             </p>
             <span
               style={{
@@ -620,7 +588,7 @@ export default function LandingPage() {
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 <Badge tone="neutral">Resend-compatible API</Badge>
                 <Badge tone="success" dot>
-                  Brevo or Amazon SES
+                  Managed Cloud Email
                 </Badge>
               </div>
               <h1 id="hero-title" className="rs-h1">
@@ -629,11 +597,11 @@ export default function LandingPage() {
                 <span style={{ color: "var(--text-secondary)" }}>Transactional email, your domain.</span>
               </h1>
               <p className="rs-lead" style={{ maxWidth: 540 }}>
-                {site.name} is a Resend-compatible email platform by {site.company}. Send transactional emails,
-                broadcasts, and templates through Brevo or Amazon SES — with full webhooks, audiences, logs, and metrics.
+                {site.name} is the modern email API platform by {site.company}. Send transactional emails, broadcasts,
+                and templates at scale — with instant DNS verification, signed webhooks, logs, and analytics.
               </p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-                <LinkButton href="/pricing" variant="primary" size="lg" icon={<ArrowRight size={16} />} iconPosition="after">
+                <LinkButton href="/login?mode=signup" variant="primary" size="lg" icon={<ArrowRight size={16} />} iconPosition="after">
                   Get started
                 </LinkButton>
                 <LinkButton href="/login" variant="secondary" size="lg">
@@ -654,13 +622,13 @@ export default function LandingPage() {
                 }}
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Free 3,000 emails/month
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Drop-in Resend SDK
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Broadcasts & Templates
-                </span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Audiences & Signed Webhooks
+                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Broadcasts, Templates & Webhooks
                 </span>
               </div>
             </div>
@@ -708,7 +676,6 @@ export default function LandingPage() {
             gap: 20,
           }}
         >
-          {/* Test Mode Card */}
           <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -774,7 +741,6 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Modular Webhooks Card */}
           <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -797,7 +763,7 @@ export default function LandingPage() {
               <Badge tone="info">HMAC-SHA256</Badge>
             </div>
             <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5 }}>
-              Subscribe your endpoints to real-time email and contact events with Svix-compatible cryptographic signatures and full delivery retry logs.
+              Subscribe your endpoints to real-time email and contact events with Svix-compatible cryptographic signatures and full delivery logs.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {[
@@ -857,7 +823,7 @@ export default function LandingPage() {
             Everything you need to send reliable email
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15.5 }}>
-            The complete modern email platform — without paying per-email SaaS markups.
+            Managed email infrastructure engineered for high inbox placement and effortless developer workflows.
           </p>
         </div>
         <div
@@ -895,73 +861,31 @@ export default function LandingPage() {
         </div>
       </Section>
 
-      {/* Providers */}
-      <Section id="providers" alt>
-        <div style={{ maxWidth: 680, margin: "0 auto 44px", textAlign: "center" }}>
-          <Eyebrow>Providers</Eyebrow>
-          <h2 className="rs-h2" style={{ marginTop: 10 }}>
-            Send through Brevo or Amazon SES
-          </h2>
-          <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15.5 }}>
-            Bring your own sending provider. Start free on Brevo with no card required, or scale on Amazon SES at AWS rates.
-          </p>
-        </div>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-            gap: 20,
-          }}
-        >
-          {PROVIDERS.map((p) => (
-            <div key={p.name} className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                <h3 className="rs-h3" style={{ fontSize: 20 }}>
-                  {p.name}
-                </h3>
-                <Badge tone={p.tone}>{p.badge}</Badge>
-              </div>
-              <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>{p.summary}</p>
-              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-                {p.points.map((pt) => (
-                  <li key={pt} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: "var(--text-secondary)" }}>
-                    <CheckCircle2 size={15} style={{ color: "var(--accent-emerald)", flexShrink: 0 }} />
-                    <span>{pt}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      {/* Comparison */}
-      <Section id="compare" narrow>
+      {/* Platform Summary */}
+      <Section id="platform" alt narrow>
         <div style={{ maxWidth: 640, margin: "0 auto 36px", textAlign: "center" }}>
-          <Eyebrow>Compare</Eyebrow>
+          <Eyebrow>Platform</Eyebrow>
           <h2 className="rs-h2" style={{ marginTop: 10 }}>
-            {site.name} vs. hosted email markups
+            Everything included in every workspace
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15 }}>
-            The exact developer experience you love, at direct provider pricing.
+            No add-on paywalls for webhooks, logs, templates, or broadcasts.
           </p>
         </div>
         <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
-            <table className="rs-table" aria-label={`${site.name} comparison`}>
+            <table className="rs-table" aria-label={`${site.name} capabilities`}>
               <thead>
                 <tr>
                   <th>Capability</th>
-                  <th>{site.name}</th>
-                  <th>Traditional SaaS</th>
+                  <th>Included with {site.name}</th>
                 </tr>
               </thead>
               <tbody>
-                {COMPARISON.map((row) => (
+                {PLAN_HIGHLIGHTS.map((row) => (
                   <tr key={row.feature}>
-                    <td style={{ fontWeight: 500, color: "var(--text-primary)" }}>{row.feature}</td>
-                    <td style={{ color: "var(--accent-emerald)", fontWeight: 500 }}>{row.ours}</td>
-                    <td style={{ color: "var(--text-muted)" }}>{row.theirs}</td>
+                    <td style={{ fontWeight: 500, color: "var(--text-primary)", whiteSpace: "nowrap" }}>{row.feature}</td>
+                    <td style={{ color: "var(--text-secondary)" }}>{row.detail}</td>
                   </tr>
                 ))}
               </tbody>
@@ -969,55 +893,51 @@ export default function LandingPage() {
           </div>
         </div>
         <p style={{ textAlign: "center", marginTop: 16, fontSize: 13, color: "var(--text-muted)" }}>
-          Want numbers for your monthly volume? <AppLink href="/pricing">Compare costs in the pricing calculator</AppLink>.
+          Ready to scale? <AppLink href="/pricing">Explore plans and volume pricing</AppLink>.
         </p>
       </Section>
 
-      {/* Free Tools */}
-      <Section id="resources" alt>
-        <div style={{ maxWidth: 640, margin: "0 auto 40px", textAlign: "center" }}>
-          <Eyebrow>Resources</Eyebrow>
-          <h2 className="rs-h2" style={{ marginTop: 10 }}>
-            Free tools to launch with confidence
-          </h2>
-        </div>
+      {/* Free DNS Tool */}
+      <Section id="tools" narrow>
         <div
+          className="rs-card rs-card-pad"
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-            gap: 16,
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 20,
           }}
         >
-          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <SearchCheck size={20} style={{ color: "#ffffff" }} />
-            <h3 className="rs-h3">Email DNS checker</h3>
-            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5, flex: 1 }}>
-              Verify SPF, DKIM, and DMARC records for any domain before your first production send.
-            </p>
-            <AppLink href="/tools/email-dns-checker" style={{ fontSize: 13.5, fontWeight: 500 }}>
-              Check a domain →
-            </AppLink>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 14, flex: "1 1 320px" }}>
+            <div
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 10,
+                background: "rgba(255,255,255,0.06)",
+                border: "1px solid var(--border-subtle)",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <SearchCheck size={20} />
+            </div>
+            <div>
+              <Eyebrow>Free Tool</Eyebrow>
+              <h3 className="rs-h3" style={{ marginTop: 4 }}>
+                Email DNS Readiness Checker
+              </h3>
+              <p style={{ margin: "6px 0 0", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                Verify SPF, DKIM, DMARC, and MX records for any sending domain before your first production send.
+              </p>
+            </div>
           </div>
-          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <ShieldCheck size={20} style={{ color: "#ffffff" }} />
-            <h3 className="rs-h3">SES production guide</h3>
-            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5, flex: 1 }}>
-              Sandbox exit checklist, authentication, bounce handling, and rollback planning for Amazon SES.
-            </p>
-            <AppLink href="/guides/ses-production-readiness" style={{ fontSize: 13.5, fontWeight: 500 }}>
-              Read the guide →
-            </AppLink>
-          </div>
-          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <BarChart3 size={20} style={{ color: "#ffffff" }} />
-            <h3 className="rs-h3">SES request helper</h3>
-            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5, flex: 1 }}>
-              Draft a clean Amazon SES production-access request tailored to your sending architecture.
-            </p>
-            <AppLink href="/tools/ses-production-request-helper" style={{ fontSize: 13.5, fontWeight: 500 }}>
-              Draft a request →
-            </AppLink>
-          </div>
+          <LinkButton href="/tools/email-dns-checker" variant="secondary">
+            Check a domain →
+          </LinkButton>
         </div>
       </Section>
 
@@ -1051,7 +971,7 @@ export default function LandingPage() {
               Email reimagined. Available today.
             </h2>
             <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 15.5, maxWidth: 520 }}>
-              Start sending from your own domain in minutes, or talk to the {site.company} team about deploying at scale.
+              Start free with 3,000 emails per month, or talk to the {site.company} team about custom enterprise volume.
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, marginTop: 4 }}>
               <LinkButton href="/login?mode=signup" variant="primary" size="lg" icon={<KeyRound size={15} />}>

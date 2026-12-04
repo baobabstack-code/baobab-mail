@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   },
   description: site.description,
   keywords:
-    "transactional email api, resend alternative, email for developers, broadcasts, email templates, brevo, amazon ses, baobab stack",
+    "transactional email api, email for developers, resend compatible api, broadcasts, email templates, email webhooks, baobab stack",
   authors: [{ name: site.company, url: site.companyUrl }],
   creator: site.company,
   publisher: site.company,

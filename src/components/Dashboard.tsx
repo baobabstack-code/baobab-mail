@@ -100,25 +100,23 @@ export default function Dashboard() {
       </nav>
 
       <div className="rs-sidebar-foot">
-        {provider ? (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "6px 8px",
-              borderRadius: 8,
-              background: "rgba(255,255,255,0.03)",
-              border: "1px solid var(--border-subtle)",
-              fontSize: 12,
-            }}
-          >
-            <span style={{ color: "var(--text-muted)" }}>Provider</span>
-            <Badge tone="success" dot>
-              {provider.label}
-            </Badge>
-          </div>
-        ) : null}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "6px 8px",
+            borderRadius: 8,
+            background: "rgba(255,255,255,0.03)",
+            border: "1px solid var(--border-subtle)",
+            fontSize: 12,
+          }}
+        >
+          <span style={{ color: "var(--text-muted)" }}>API Status</span>
+          <Badge tone="success" dot>
+            Operational
+          </Badge>
+        </div>
 
         <Link
           href="/tools/email-dns-checker"
