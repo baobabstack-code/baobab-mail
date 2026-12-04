@@ -57,6 +57,9 @@ export async function GET(
           matchedCount,
           totalCount: liveRecords.length,
           bindZoneFile: generateBindZoneFile(domain.domain, records),
+          entriConfigured: Boolean(
+            process.env.ENTRI_APPLICATION_ID && process.env.ENTRI_SECRET
+          ),
         },
       })
     );

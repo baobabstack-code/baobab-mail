@@ -140,6 +140,10 @@ class ApiClient {
     });
   }
 
+  async getEntriConfig(id: string) {
+    return this.request(`/domains/${id}/entri-token`, { method: "POST" });
+  }
+
   async createSmtpCredentials(domainId: string) {
     return this.request(`/domains/${domainId}/smtp`, { method: "POST" });
   }

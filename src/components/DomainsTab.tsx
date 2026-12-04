@@ -73,6 +73,40 @@ interface DnsStatusPayload {
   matchedCount: number;
   totalCount: number;
   bindZoneFile: string;
+  entriConfigured?: boolean;
+}
+
+interface EntriApi {
+  showEntri?: (config: Record<string, unknown>) => void;
+  connectDomain?: (config: Record<string, unknown>) => void;
+}
+
+function loadEntriScript(): Promise<EntriApi> {
+  return new Promise((resolve, reject) => {
+    const win = window as unknown as { entri?: EntriApi };
+    if (win.entri && (win.entri.showEntri || win.entri.connectDomain)) {
+      resolve(win.entri);
+      return;
+    }
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://cdn.goentri.com/entri.js"]');
+    if (existing) {
+      existing.addEventListener("load", () => {
+        if (win.entri) resolve(win.entri);
+        else reject(new Error("Entri SDK failed to initialize."));
+      });
+      existing.addEventListener("error", () => reject(new Error("Failed to load Entri SDK.")));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://cdn.goentri.com/entri.js";
+    script.async = true;
+    script.onload = () => {
+      if (win.entri) resolve(win.entri);
+      else reject(new Error("Entri SDK failed to initialize."));
+    };
+    script.onerror = () => reject(new Error("Failed to load Entri DNS login SDK."));
+    document.head.appendChild(script);
+  });
 }
 
 interface SmtpCredentials {
@@ -185,6 +219,7 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
   const [autoDnsProvider, setAutoDnsProvider] = useState<AutoSyncProvider>("cloudflare");
   const [autoDnsCreds, setAutoDnsCreds] = useState({ apiToken: "", apiKey: "", apiSecret: "", teamId: "" });
   const [syncingAutoDns, setSyncingAutoDns] = useState(false);
+  const [launchingEntri, setLaunchingEntri] = useState(false);
 
   const [settingsDomain, setSettingsDomain] = useState<Domain | null>(null);
   const [smtp, setSmtp] = useState<{ domain: Domain; credentials: SmtpCredentials } | null>(null);
@@ -375,6 +410,53 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
     a.download = `${dnsDomain.domain}-baobab-mail-dns.txt`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleEntriConnect = async () => {
+    if (!dnsDomain) return;
+    setLaunchingEntri(true);
+    try {
+      const [cfgRes, entri] = await Promise.all([api.getEntriConfig(dnsDomain.id), loadEntriScript()]);
+      const cfg = cfgRes.data;
+      const targetDomain = dnsDomain;
+
+      const onCloseHandler = (event: Event) => {
+        const detail = (event as CustomEvent<{ success?: boolean }>).detail;
+        window.removeEventListener("onEntriClose", onCloseHandler);
+        if (detail?.success) {
+          notify.success("DNS configured via provider sign-in!", "Checking verification now…");
+          void inspectDnsStatus(targetDomain, true);
+          void verify(targetDomain);
+        }
+      };
+      window.addEventListener("onEntriClose", onCloseHandler);
+
+      const launchPayload = {
+        applicationId: cfg.applicationId,
+        token: cfg.token,
+        dnsRecords: cfg.dnsRecords,
+        prefilledDomain: cfg.prefilledDomain,
+        userId: cfg.userId,
+        onSuccess: () => {
+          window.removeEventListener("onEntriClose", onCloseHandler);
+          notify.success("DNS configured via provider sign-in!", "Checking verification now…");
+          void inspectDnsStatus(targetDomain, true);
+          void verify(targetDomain);
+        },
+      };
+
+      if (entri.connectDomain) {
+        entri.connectDomain(launchPayload);
+      } else if (entri.showEntri) {
+        entri.showEntri(launchPayload);
+      } else {
+        throw new Error("Entri modal function unavailable.");
+      }
+    } catch (error) {
+      notify.error("Couldn't launch DNS sign-in", errorMessage(error));
+    } finally {
+      setLaunchingEntri(false);
+    }
   };
 
   const updateTracking = async (
@@ -636,7 +718,7 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
         onClose={() => setDnsDomain(null)}
         size="lg"
         title={dnsDomain ? `DNS records for ${dnsDomain.domain}` : "DNS records"}
-        subtitle="Auto-configure via provider API or copy records into Hostinger, Namecheap, GoDaddy, Vercel, or Cloudflare."
+        subtitle="Sign in to your DNS provider for automatic setup, or copy the records below — verification updates automatically."
         footer={
           dnsDomain ? (
             <>
@@ -733,32 +815,81 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
                     ) : null}
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <Button variant="secondary" size="sm" onClick={() => setAutoDnsOpen((o) => !o)}>
-                      <Wand2 size={13} /> {autoDnsOpen ? "Hide Auto-Configure" : "Auto-Configure DNS"}
-                    </Button>
+                    {dnsStatus.entriConfigured ? (
+                      <Button variant="primary" size="sm" loading={launchingEntri} onClick={handleEntriConnect}>
+                        <Wand2 size={13} /> Sign in to {dnsStatus.dnsProvider.name}
+                      </Button>
+                    ) : null}
                     {dnsStatus.dnsProvider.dashboardUrl ? (
                       <a
                         href={dnsStatus.dnsProvider.dashboardUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rs-btn rs-btn-ghost rs-btn-sm"
+                        className={dnsStatus.entriConfigured ? "rs-btn rs-btn-ghost rs-btn-sm" : "rs-btn rs-btn-primary rs-btn-sm"}
                       >
-                        Open {dnsStatus.dnsProvider.name} <ExternalLink size={12} />
+                        Open {dnsStatus.dnsProvider.name} DNS <ExternalLink size={12} />
                       </a>
                     ) : null}
                   </div>
                 </div>
                 <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: "var(--text-secondary)", display: "flex", flexDirection: "column", gap: 3 }}>
-                  {dnsStatus.dnsProvider.guideSteps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
+                  {dnsStatus.entriConfigured ? (
+                    <>
+                      <li>
+                        Click <strong>Sign in to {dnsStatus.dnsProvider.name}</strong> above to log in and approve DNS records automatically — no API keys needed.
+                      </li>
+                      <li>Or copy the records below manually into your DNS panel.</li>
+                      <li>Verification checks automatically every 15 seconds.</li>
+                    </>
+                  ) : (
+                    <>
+                      <li>
+                        Open <strong>{dnsStatus.dnsProvider.name}</strong> using the button above and copy each record below using the Short host format.
+                      </li>
+                      <li>Leave this window open — we auto-check propagation every 15 seconds and verify automatically.</li>
+                    </>
+                  )}
                 </ol>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    onClick={() => setAutoDnsOpen((o) => !o)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      fontSize: 12,
+                      color: "var(--text-muted)",
+                      cursor: "pointer",
+                      textDecoration: "underline",
+                    }}
+                  >
+                    {autoDnsOpen ? "Hide advanced API token sync" : "Advanced: sync with provider API token"}
+                  </button>
+                </div>
               </div>
             ) : (
-              <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                <Button variant="secondary" size="sm" onClick={() => setAutoDnsOpen((o) => !o)}>
-                  <Wand2 size={13} /> {autoDnsOpen ? "Hide Auto-Configure" : "Auto-Configure DNS"}
-                </Button>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                {dnsStatus?.entriConfigured ? (
+                  <Button variant="primary" size="sm" loading={launchingEntri} onClick={handleEntriConnect}>
+                    <Wand2 size={13} /> Sign in to DNS Provider
+                  </Button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setAutoDnsOpen((o) => !o)}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    padding: 0,
+                    fontSize: 12,
+                    color: "var(--text-muted)",
+                    cursor: "pointer",
+                    textDecoration: "underline",
+                  }}
+                >
+                  {autoDnsOpen ? "Hide advanced API token sync" : "Advanced: sync with provider API token"}
+                </button>
               </div>
             )}
 
