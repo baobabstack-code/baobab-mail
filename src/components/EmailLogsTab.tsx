@@ -116,7 +116,7 @@ export default function EmailLogsTab() {
     bcc: "",
     reply_to: "",
     subject: "",
-    html: "<h1>Hello from Baobab Mail</h1>\n<p>Your Resend-compatible email infrastructure is live.</p>",
+    html: "<h1>Hello from Baobab Mail</h1>\n<p>Your transactional email infrastructure is live.</p>",
     text: "",
     scheduled_at: "",
     template_id: "",
@@ -361,7 +361,7 @@ export default function EmailLogsTab() {
           <EmptyState
             icon={<Mail size={22} />}
             title="No emails yet"
-            description="Send your first email via the API, official Resend SDK, or the Send email composer."
+            description="Send your first email via the REST API, SMTP relay, or the Send email composer."
             action={
               <Button variant="primary" onClick={() => setComposeOpen(true)}>
                 <Send size={14} /> Send test email
@@ -546,7 +546,7 @@ export default function EmailLogsTab() {
                     setComposeOpen(true);
                   }}
                 >
-                  <RotateCcw size={14} /> Resend
+                  <RotateCcw size={14} /> Send again
                 </Button>
               </Tooltip>
               {selected.status === "scheduled" ? (

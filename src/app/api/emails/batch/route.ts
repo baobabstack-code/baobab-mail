@@ -17,7 +17,7 @@ export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
 }
 
-/** Resend-compatible Batch Email API: POST /api/emails/batch (up to 100 emails) */
+/** Batch Email API: POST /api/emails/batch (up to 100 emails) */
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
   const auth = await resolveRequestAuth(request);

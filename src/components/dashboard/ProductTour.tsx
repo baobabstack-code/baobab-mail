@@ -54,7 +54,7 @@ export const PRODUCT_TOUR_STEPS: TourStep[] = [
     title: "Create Scoped API Keys",
     description:
       "Generate Full Access keys for full automation, or Sending Access keys locked strictly to a single verified domain for your microservices.",
-    tip: "Point RESEND_BASE_URL to your workspace API URL to use the official Resend SDK as a drop-in.",
+    tip: "Set BAOBAB_MAIL_API_URL to your workspace API URL and send Authorization: Bearer bm_... from any backend.",
     icon: <KeyRound size={17} style={{ color: "var(--accent-amber)" }} />,
   },
   {
@@ -62,7 +62,7 @@ export const PRODUCT_TOUR_STEPS: TourStep[] = [
     badge: "Step 4 of 9",
     title: "Send, Schedule & Inspect Emails",
     description:
-      "Send immediate or scheduled emails directly from the composer (with Live HTML Preview), inspect desktop/mobile renders, view timelines, or Resend any past email.",
+      "Send immediate or scheduled emails directly from the composer (with Live HTML Preview), inspect desktop/mobile renders, view timelines, or re-send any past email.",
     tip: "Click any row in the Emails table to inspect its full headers, HTML preview, and delivery events.",
     icon: <Mail size={17} style={{ color: "var(--accent-emerald)" }} />,
   },

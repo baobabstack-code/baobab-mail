@@ -42,7 +42,7 @@ function toEntriRecords(apex: string, records: DNSRecord[]) {
  * POST /api/domains/:id/entri-token
  * Generates a short-lived server-side Entri Connect JWT so users can sign in
  * directly to their DNS provider (GoDaddy, Cloudflare, Hostinger, Namecheap, etc.)
- * with one click and ZERO API tokens — just like Resend.
+ * with one click and ZERO API tokens.
  */
 export async function POST(
   request: NextRequest,

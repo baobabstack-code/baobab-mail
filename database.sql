@@ -1,5 +1,5 @@
 -- Baobab Mail Database Schema
--- Full Resend-compatible platform schema
+-- Baobab Mail platform schema
 
 -- Users table
 CREATE TABLE IF NOT EXISTS users (
@@ -302,7 +302,7 @@ CREATE TRIGGER update_waitlist_signups_updated_at BEFORE UPDATE ON waitlist_sign
 -- Initial data: Create default admin user (password: changeme123)
 INSERT INTO users (email, password_hash, name)
 VALUES (
-  'admin@freeresend.com',
+  'admin@baobabstack.co.zw',
   '$2b$10$rHOuGCOB2xzvf1YqnHjlUuB9AKnp.xeL0JOV5E7zlM1QIFhW7qYGS',
   'Admin User'
 ) ON CONFLICT (email) DO NOTHING;

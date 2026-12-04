@@ -108,7 +108,7 @@ const patchEmailSchema = z.object({
   scheduled_at: z.string(),
 });
 
-/** Resend-compatible PATCH /api/emails/:id (reschedule a scheduled email) */
+/** Reschedule a scheduled email: PATCH /api/emails/:id */
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }

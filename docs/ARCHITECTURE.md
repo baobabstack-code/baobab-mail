@@ -8,7 +8,7 @@ Baobab Mail is a monolithic **Next.js 15 (App Router)** full-stack application b
 
 ```mermaid
 flowchart LR
-  Client["Client Apps / Resend SDK / Browser"]
+  Client["Client Apps / SMTP / Browser"]
   Next["Next.js 15 App Router (Vercel)"]
   PG[("PostgreSQL (Neon)")]
   SES["Amazon SES (us-east-1)"]

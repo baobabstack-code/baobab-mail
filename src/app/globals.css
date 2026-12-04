@@ -1,4 +1,4 @@
-/* Baobab Mail — Resend-inspired dual-theme (Obsidian Dark + Clean Light) design system */
+/* Baobab Mail — Dual-theme (Obsidian Dark + Clean Light) design system */
 
 :root,
 [data-theme="dark"] {
@@ -1002,7 +1002,7 @@ textarea {
   transition: width 220ms ease;
 }
 
-/* Dashboard Resend Shell */
+/* Dashboard Shell */
 .rs-dash {
   display: flex;
   min-height: 100vh;

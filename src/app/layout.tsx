@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   },
   description: site.description,
   keywords:
-    "transactional email api, email for developers, resend compatible api, broadcasts, email templates, email webhooks, baobab stack",
+    "transactional email api, email for developers, baobab mail api, broadcasts, email templates, email webhooks, baobab stack",
   authors: [{ name: site.company, url: site.companyUrl }],
   creator: site.company,
   publisher: site.company,

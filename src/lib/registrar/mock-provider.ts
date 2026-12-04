@@ -18,7 +18,6 @@ const RESERVED_TAKEN = new Set([
   "example.net",
   "example.org",
   "baobabstack.com",
-  "resend.com",
   "stripe.com",
   "github.com",
   "vercel.com",

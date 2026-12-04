@@ -35,35 +35,43 @@ const SDK_SAMPLES = {
   nodejs: {
     label: "Node.js",
     filename: "send.ts",
-    code: `// .env -> RESEND_BASE_URL="${API_BASE}"
-import { Resend } from "resend";
-
-const resend = new Resend(process.env.BAOBAB_MAIL_API_KEY);
-
-const { data, error } = await resend.emails.send({
-  from: "Acme <onboarding@yourdomain.com>",
-  to: ["delivered@resend.dev"],
-  subject: "Welcome to Baobab Mail",
-  html: "<strong>It works!</strong>",
-});`,
+    code: `// .env -> BAOBAB_MAIL_API_URL="${API_BASE}"
+const res = await fetch(\`\${process.env.BAOBAB_MAIL_API_URL}/emails\`, {
+  method: "POST",
+  headers: {
+    Authorization: \`Bearer \${process.env.BAOBAB_MAIL_API_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    from: "Acme <onboarding@yourdomain.com>",
+    to: ["delivered@mail.baobabstack.co.zw"],
+    subject: "Welcome to Baobab Mail",
+    html: "<strong>It works!</strong>",
+  }),
+});
+const data = await res.json();`,
   },
   nextjs: {
     label: "Next.js",
     filename: "app/api/send/route.ts",
-    code: `// .env.local -> RESEND_BASE_URL="${API_BASE}"
-import { Resend } from "resend";
+    code: `// .env.local -> BAOBAB_MAIL_API_URL="${API_BASE}"
 import { NextResponse } from "next/server";
 
-const resend = new Resend(process.env.BAOBAB_MAIL_API_KEY);
-
 export async function POST() {
-  const data = await resend.emails.send({
-    from: "hello@yourdomain.com",
-    to: ["customer@example.com"],
-    subject: "Your receipt is ready",
-    html: "<p>Thanks for upgrading to Pro.</p>",
+  const res = await fetch(\`\${process.env.BAOBAB_MAIL_API_URL}/emails\`, {
+    method: "POST",
+    headers: {
+      Authorization: \`Bearer \${process.env.BAOBAB_MAIL_API_KEY}\`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: "hello@yourdomain.com",
+      to: ["customer@example.com"],
+      subject: "Your receipt is ready",
+      html: "<p>Thanks for upgrading to Pro.</p>",
+    }),
   });
-  return NextResponse.json(data);
+  return NextResponse.json(await res.json());
 }`,
   },
   python: {
@@ -72,9 +80,9 @@ export async function POST() {
     code: `import os
 import requests
 
-# RESEND_BASE_URL="${API_BASE}"
+# BAOBAB_MAIL_API_URL="${API_BASE}"
 response = requests.post(
-    f"{os.environ['RESEND_BASE_URL']}/emails",
+    f"{os.environ['BAOBAB_MAIL_API_URL']}/emails",
     headers={"Authorization": f"Bearer {os.environ['BAOBAB_MAIL_API_KEY']}"},
     json={
         "from": "hello@yourdomain.com",
@@ -88,7 +96,7 @@ print(response.json())`,
   go: {
     label: "Go",
     filename: "main.go",
-    code: `// Set RESEND_BASE_URL="${API_BASE}"
+    code: `// Set BAOBAB_MAIL_API_URL="${API_BASE}"
 package main
 
 import (
@@ -99,7 +107,7 @@ import (
 
 func main() {
     body := []byte(\`{"from":"hello@yourdomain.com","to":["user@example.com"],"subject":"Hello","html":"<b>It works!</b>"}\`)
-    req, _ := http.NewRequest("POST", os.Getenv("RESEND_BASE_URL")+"/emails", bytes.NewBuffer(body))
+    req, _ := http.NewRequest("POST", os.Getenv("BAOBAB_MAIL_API_URL")+"/emails", bytes.NewBuffer(body))
     req.Header.Set("Authorization", "Bearer "+os.Getenv("BAOBAB_MAIL_API_KEY"))
     req.Header.Set("Content-Type", "application/json")
     http.DefaultClient.Do(req)
@@ -109,8 +117,8 @@ func main() {
     label: "PHP",
     filename: "send.php",
     code: `<?php
-// RESEND_BASE_URL="${API_BASE}"
-$ch = curl_init(getenv('RESEND_BASE_URL') . '/emails');
+// BAOBAB_MAIL_API_URL="${API_BASE}"
+$ch = curl_init(getenv('BAOBAB_MAIL_API_URL') . '/emails');
 curl_setopt_array($ch, [
   CURLOPT_POST => true,
   CURLOPT_RETURNTRANSFER => true,
@@ -133,8 +141,8 @@ echo curl_exec($ch);`,
     code: `require "net/http"
 require "json"
 
-# RESEND_BASE_URL="${API_BASE}"
-uri = URI("#{ENV['RESEND_BASE_URL']}/emails")
+# BAOBAB_MAIL_API_URL="${API_BASE}"
+uri = URI("#{ENV['BAOBAB_MAIL_API_URL']}/emails")
 req = Net::HTTP::Post.new(uri)
 req["Authorization"] = "Bearer #{ENV['BAOBAB_MAIL_API_KEY']}"
 req["Content-Type"] = "application/json"
@@ -149,10 +157,10 @@ Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) { |h| h.request(req) }`,
   rust: {
     label: "Rust",
     filename: "main.rs",
-    code: `// RESEND_BASE_URL="${API_BASE}"
+    code: `// BAOBAB_MAIL_API_URL="${API_BASE}"
 let client = reqwest::Client::new();
 let res = client
-    .post(format!("{}/emails", std::env::var("RESEND_BASE_URL")?))
+    .post(format!("{}/emails", std::env::var("BAOBAB_MAIL_API_URL")?))
     .bearer_auth(std::env::var("BAOBAB_MAIL_API_KEY")?)
     .json(&serde_json::json!({
         "from": "hello@yourdomain.com",
@@ -166,7 +174,7 @@ let res = client
   curl: {
     label: "REST",
     filename: "terminal",
-    code: `# RESEND_BASE_URL="${API_BASE}"
+    code: `# BAOBAB_MAIL_API_URL="${API_BASE}"
 curl -X POST "${API_BASE}/emails" \\
   -H "Authorization: Bearer $BAOBAB_MAIL_API_KEY" \\
   -H "Content-Type: application/json" \\
@@ -183,7 +191,7 @@ type SdkKey = keyof typeof SDK_SAMPLES;
 
 const TEST_SCENARIOS = [
   {
-    address: "delivered@resend.dev",
+    address: "delivered@mail.baobabstack.co.zw",
     event: "email.delivered",
     status: "delivered",
     tone: "success" as const,
@@ -191,7 +199,7 @@ const TEST_SCENARIOS = [
     detail: "250 2.0.0 OK — Message accepted and delivered to recipient mailbox.",
   },
   {
-    address: "bounced@resend.dev",
+    address: "bounced@mail.baobabstack.co.zw",
     event: "email.bounced",
     status: "bounced",
     tone: "danger" as const,
@@ -199,7 +207,7 @@ const TEST_SCENARIOS = [
     detail: "550 5.1.1 Hard bounce — Recipient mailbox does not exist.",
   },
   {
-    address: "complained@resend.dev",
+    address: "complained@mail.baobabstack.co.zw",
     event: "email.complained",
     status: "complained",
     tone: "warning" as const,
@@ -211,9 +219,9 @@ const TEST_SCENARIOS = [
 const FEATURES = [
   {
     icon: <Code2 size={18} />,
-    title: "Drop-in Resend-compatible API",
+    title: "Developer-First Email API",
     description:
-      "Send single, batch, or scheduled emails with idempotency keys using the official Resend SDK or REST API.",
+      "Send single, batch, or scheduled emails with idempotency keys using our clean REST API or SMTP relay.",
   },
   {
     icon: <Radio size={18} />,
@@ -223,21 +231,21 @@ const FEATURES = [
   },
   {
     icon: <FileCode2 size={18} />,
-    title: "Reusable Templates",
+    title: "Branded Reusable Templates",
     description:
-      "Author versioned email templates with {{variable}} substitution, fallback values, and instant preview.",
+      "Auto-generate domain-branded HTML templates with {{variable}} substitution, fallback values, and instant preview.",
   },
   {
     icon: <Users size={18} />,
     title: "Audiences & Contacts",
     description:
-      "Organize subscribers into audiences, manage unsubscribe states, import CSVs, and sync contacts via API.",
+      "Organize subscribers into audiences, manage unsubscribe states, import CSVs in bulk, and sync contacts via API.",
   },
   {
     icon: <Globe size={18} />,
-    title: "Automated Domain DNS",
+    title: "Automated Domain DNS & Inboxes",
     description:
-      "Add your domain and get exact SPF, DKIM, and DMARC records with click/open tracking and TLS controls.",
+      "Add your domain for exact SPF, DKIM, and DMARC records, custom inbound webmail, click/open tracking, and TLS controls.",
   },
   {
     icon: <Webhook size={18} />,
@@ -248,7 +256,7 @@ const FEATURES = [
 ];
 
 const PLAN_HIGHLIGHTS = [
-  { feature: "API & SDK", detail: "100% Resend-compatible REST API + SMTP relay" },
+  { feature: "API & SMTP", detail: "Modern REST API (OpenAPI 3.0.3) + SMTP relay" },
   { feature: "Transactional & Broadcasts", detail: "Single, batch, scheduled, templates, and Audience campaigns" },
   { feature: "Observability", detail: "Full API request/response logs, HTML preview, and delivery timelines" },
   { feature: "Real-time Webhooks", detail: "HMAC-SHA256 signed events with delivery logs and one-click test sends" },
@@ -415,7 +423,7 @@ function SdkShowcase() {
         }}
       >
         <span className="rs-mono">{sample.filename}</span>
-        <span>Drop-in Resend-compatible endpoint</span>
+        <span>Standard HTTPS REST endpoint</span>
       </div>
       <pre className="rs-code-pre" tabIndex={0} aria-label={`${sample.label} example`}>
         <code>{sample.code}</code>
@@ -587,7 +595,7 @@ export default function LandingPage() {
           >
             <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <Badge tone="neutral">Resend-compatible API</Badge>
+                <Badge tone="neutral">Developer Email API & SMTP</Badge>
                 <Badge tone="success" dot>
                   Managed Cloud Email
                 </Badge>
@@ -626,7 +634,7 @@ export default function LandingPage() {
                   <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Free 3,000 emails/month
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Drop-in Resend SDK
+                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> REST API & SMTP Relay
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Broadcasts, Templates & Webhooks
@@ -649,8 +657,8 @@ export default function LandingPage() {
             A simple, elegant interface so you can start sending in minutes
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15.5 }}>
-            Point your SDK base URL at {site.name} and swap in your API key. Every official Resend SDK and HTTP client
-            works out of the box.
+            Point your backend at {site.name} with a single Bearer API key. Native HTTPS requests and SMTP relay work
+            out of the box in every language.
           </p>
         </div>
         <div style={{ maxWidth: 880, margin: "0 auto" }}>

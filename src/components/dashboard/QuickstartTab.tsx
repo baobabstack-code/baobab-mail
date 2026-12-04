@@ -104,7 +104,7 @@ export default function QuickstartTab({ onNavigate, onStartTour }: QuickstartTab
       id: "send",
       done: hasEmail,
       title: "Send your first email",
-      description: "Send a test email right from the dashboard composer or via the REST API / Resend SDK.",
+      description: "Send a test email right from the dashboard composer or via the REST API / SMTP relay.",
       cta: hasEmail ? "View email logs" : "Send test email",
       target: "emails",
     },
@@ -115,26 +115,28 @@ export default function QuickstartTab({ onNavigate, onStartTour }: QuickstartTab
 
   const snippets: Record<SnippetTab, { label: string; filename: string; code: string }> = {
     nodejs: {
-      label: "Node.js SDK",
+      label: "Node.js / TypeScript",
       filename: "send-email.ts",
-      code: `// 1) npm install resend
-// 2) Add to .env:
-//    RESEND_BASE_URL="${apiBase}"
-//    BAOBAB_MAIL_API_KEY="bm_..."
+      code: `// Add to .env:
+//   BAOBAB_MAIL_API_URL="${apiBase}"
+//   BAOBAB_MAIL_API_KEY="bm_..."
 
-import { Resend } from "resend";
-
-const resend = new Resend(process.env.BAOBAB_MAIL_API_KEY);
-
-const { data, error } = await resend.emails.send({
-  from: "Hello <hello@${senderDomain}>",
-  to: ["recipient@example.com"],
-  subject: "Welcome to ${site.name}",
-  html: "<h1>Hello!</h1><p>Your first email arrived safely.</p>",
+const res = await fetch(\`\${process.env.BAOBAB_MAIL_API_URL}/emails\`, {
+  method: "POST",
+  headers: {
+    Authorization: \`Bearer \${process.env.BAOBAB_MAIL_API_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    from: "Hello <hello@${senderDomain}>",
+    to: ["recipient@example.com"],
+    subject: "Welcome to ${site.name}",
+    html: "<h1>Hello!</h1><p>Your first email arrived safely.</p>",
+  }),
 });
 
-if (error) console.error(error);
-else console.log("Email ID:", data?.id);`,
+const data = await res.json();
+console.log("Email ID:", data?.id);`,
     },
     curl: {
       label: "cURL / REST",
@@ -365,7 +367,7 @@ export function verifySignature(payload: string, headers: Headers, secret: strin
         </div>
 
         <div style={{ marginBottom: 16, maxWidth: 540 }}>
-          <CopyField label="API Base URL (RESEND_BASE_URL)" value={apiBase} />
+          <CopyField label="API Base URL (BAOBAB_MAIL_API_URL)" value={apiBase} />
         </div>
 
         <div className="rs-code-window">
@@ -441,7 +443,7 @@ export function verifySignature(payload: string, headers: Headers, secret: strin
             {
               icon: <Mail size={16} />,
               title: "Transactional Emails & Scheduling",
-              body: "Send single or batch (up to 100) emails via API or the built-in composer. Add scheduled_at to send later, inspect rendered HTML, or one-click Resend.",
+              body: "Send single or batch (up to 100) emails via API or the built-in composer. Add scheduled_at to send later, inspect rendered HTML, or one-click Send again.",
               tab: "emails",
             },
             {

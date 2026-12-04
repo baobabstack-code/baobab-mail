@@ -87,7 +87,7 @@ export interface ResolvedAuth {
   apiKey?: ApiKey;
 }
 
-/** Resolve authentication from either a Dashboard JWT or a Resend-compatible API key. */
+/** Resolve authentication from either a Dashboard JWT or a Baobab Mail API key. */
 export async function resolveRequestAuth(req: NextRequest): Promise<ResolvedAuth | null> {
   const authHeader = req.headers.get("authorization");
   if (!authHeader || !authHeader.startsWith("Bearer ")) {

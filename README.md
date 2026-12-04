@@ -15,7 +15,7 @@
 | Document | Contents |
 | --- | --- |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System architecture, Mermaid flow diagrams, Next.js 15 layout, PostgreSQL schema, AWS SES/SNS pipelines, and security model |
-| [docs/API_REFERENCE.md](./docs/API_REFERENCE.md) | Resend SDK drop-in setup, Node.js / Python / cURL / SMTP examples, Swagger UI & OpenAPI 3.0.3 usage, idempotency, and HMAC webhook verification |
+| [docs/API_REFERENCE.md](./docs/API_REFERENCE.md) | REST API setup, Node.js / Python / cURL / SMTP examples, Swagger UI & OpenAPI 3.0.3 usage, idempotency, and HMAC webhook verification |
 | [docs/INBOXES_AND_DOMAINS.md](./docs/INBOXES_AND_DOMAINS.md) | Zero-AWS-effort domain onboarding, SPF/DKIM/DMARC/MX verification, Catch-All & dedicated inboxes, SES inbound rules, forwarding, and inline replies |
 | [docs/DOMAIN_RESELLER.md](./docs/DOMAIN_RESELLER.md) | DomainNameAPI (DNA) REST API v1 integration, OTE vs. Live safety guards, wholesale TLD catalogue sync, orders, and idempotent provisioning |
 | [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Production deployment runbook for Vercel, Neon PostgreSQL, AWS SES/SNS, Vercel Cron jobs, Stripe billing, and environment variables |
@@ -25,8 +25,8 @@
 
 ## Platform Capabilities
 
-### 1. Resend-Compatible Transactional Email API & SMTP
-- Drop-in compatibility with the official `resend` SDK (`RESEND_BASE_URL=https://mail.baobabstack.co.zw/api`).
+### 1. Developer Transactional Email API & SMTP
+- Modern HTTPS REST API (`BAOBAB_MAIL_API_URL=https://mail.baobabstack.co.zw/api`) with full OpenAPI 3.0.3 & Swagger UI coverage.
 - Single sends (`POST /api/emails`), batch sends up to 100 (`POST /api/emails/batch`), attachments, tags, custom headers, and `Idempotency-Key` deduplication.
 - Delayed scheduling (`scheduled_at`) with reschedule (`PATCH /api/emails/:id`), cancel (`POST /api/emails/:id/cancel`), and automated Vercel Cron dispatch (`/api/cron/process-scheduled`).
 - Per-domain SMTP relay credentials (port `587` STARTTLS).
@@ -152,23 +152,27 @@ curl -X POST "https://mail.baobabstack.co.zw/api/emails" \
   }'
 ```
 
-Or use the official **Resend Node.js SDK** with zero code changes:
+Or send from **Node.js / TypeScript** with native `fetch`:
 
 ```ts
-process.env.RESEND_BASE_URL = "https://mail.baobabstack.co.zw/api";
-import { Resend } from "resend";
-
-const resend = new Resend(process.env.BAOBAB_MAIL_API_KEY);
-await resend.emails.send({
-  from: "Hello <hello@yourdomain.com>",
-  to: ["customer@example.com"],
-  subject: "Hello from Baobab Mail",
-  html: "<p>Drop-in Resend SDK compatibility!</p>",
+const res = await fetch("https://mail.baobabstack.co.zw/api/emails", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.BAOBAB_MAIL_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    from: "Hello <hello@yourdomain.com>",
+    to: ["customer@example.com"],
+    subject: "Hello from Baobab Mail",
+    html: "<p>Sent via Baobab Mail REST API!</p>",
+  }),
 });
+const data = await res.json();
 ```
 
 ---
 
 ## License
 
-MIT © [Baobab Stack](https://www.baobabstack.co.zw). Originally derived from FreeResend by Emad Ibrahim.
+MIT © [Baobab Stack](https://www.baobabstack.co.zw).

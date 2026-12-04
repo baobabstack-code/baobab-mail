@@ -241,7 +241,7 @@ export default function DocsPageBody() {
               {site.name} API Reference
             </h1>
             <p className="rs-lead">
-              Drop-in Resend-compatible REST API, domain-linked inbound email, DomainNameAPI reseller endpoints, and SMTP relay. Authenticate with a <code className="rs-mono">bm_...</code>{" "}
+              Modern transactional REST API, domain-linked inbound email, DomainNameAPI reseller endpoints, and SMTP relay. Authenticate with a <code className="rs-mono">bm_...</code>{" "}
               Bearer token from your dashboard or test live inside Swagger UI.
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
@@ -259,7 +259,7 @@ export default function DocsPageBody() {
               </a>
             </div>
             <div style={{ maxWidth: 460 }}>
-              <CopyField label="Base URL (RESEND_BASE_URL)" value={API_BASE} />
+              <CopyField label="API Base URL (BAOBAB_MAIL_API_URL)" value={API_BASE} />
             </div>
           </div>
         </Container>

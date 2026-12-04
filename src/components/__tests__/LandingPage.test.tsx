@@ -9,15 +9,15 @@ describe("LandingPage", () => {
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent(/transactional email/i);
-    expect(screen.getAllByText(/resend-compatible/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/developer email api/i).length).toBeGreaterThan(0);
   });
 
-  it("does not show any FreeResend or self-hosting references", () => {
+  it("does not show any Resend, FreeResend, or self-hosting references", () => {
     const { container } = renderWithTheme(<LandingPage />);
     for (const section of ["header", "main", "footer"]) {
       const el = container.querySelector(section);
       expect(el).not.toBeNull();
-      expect(el!.textContent).not.toMatch(/freeresend|self-host|self host/i);
+      expect(el!.textContent).not.toMatch(/freeresend|resend|self-host|self host/i);
     }
     container.querySelectorAll("a").forEach((a) => {
       expect(a.getAttribute("href") ?? "").not.toMatch(/eibrahim|x\.com|elitecoders|elitesaas|launch-kit|deployment-review/);
@@ -45,6 +45,6 @@ describe("LandingPage", () => {
   it("shows a copyable code sample", () => {
     renderWithTheme(<LandingPage />);
     expect(screen.getByRole("button", { name: /copy code/i })).toBeInTheDocument();
-    expect(screen.getByText(/RESEND_BASE_URL/)).toBeInTheDocument();
+    expect(screen.getByText(/BAOBAB_MAIL_API_URL/)).toBeInTheDocument();
   });
 });

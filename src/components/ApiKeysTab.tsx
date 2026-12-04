@@ -119,7 +119,7 @@ export default function ApiKeysTab() {
     <>
       <PageHeader
         title="API Keys"
-        description="Authenticate with the Resend-compatible REST API and official SDKs using Bearer tokens."
+        description="Authenticate with the Baobab Mail REST API using scoped Bearer tokens."
         actions={
           <>
             <ViewToggle mode={viewMode} onChange={setViewMode} />

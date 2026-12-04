@@ -4,7 +4,7 @@ import DocsPageBody from "@/components/DocsPageBody";
 
 export const metadata: Metadata = {
   title: `API Docs & SDK Reference · ${site.name}`,
-  description: `Interactive REST API documentation, Resend SDK drop-in guides, webhooks, SMTP relay, and one-click unsubscribe for ${site.name}.`,
+  description: `Interactive REST API documentation, OpenAPI 3.0.3 Swagger explorer, webhooks, SMTP relay, and one-click unsubscribe for ${site.name}.`,
   alternates: { canonical: `${site.url}/docs` },
 };
 

@@ -27,7 +27,7 @@ describe('Notifications', () => {
     const mockNotificationData = {
       email: 'user@example.com',
       estimatedVolume: 50000,
-      currentProvider: 'Resend',
+      currentProvider: 'SendGrid',
       referralSource: 'Google',
       utmSource: 'google',
       utmMedium: 'cpc',

@@ -19,12 +19,12 @@ export const WEBHOOK_EVENTS = [
 
 export type OutboundWebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
-/** Generate a Resend/Svix-style signing secret: whsec_<random>. */
+/** Generate a Svix-style webhook signing secret: whsec_<random>. */
 export function generateWebhookSecret(): string {
   return `whsec_${crypto.randomBytes(24).toString("base64url")}`;
 }
 
-/** Sign a webhook payload using HMAC-SHA256 in Svix/Resend format. */
+/** Sign a webhook payload using HMAC-SHA256 in Svix standard format. */
 export function signWebhookPayload(
   secret: string,
   msgId: string,

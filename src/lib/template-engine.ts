@@ -1,5 +1,5 @@
 /**
- * Lightweight Mustache-style template engine for Resend-compatible email templates & broadcasts.
+ * Lightweight Mustache-style template engine for Baobab Mail email templates & broadcasts.
  * Supports {{variable}} and {{{raw_variable}}} placeholders with fallback defaults.
  */
 

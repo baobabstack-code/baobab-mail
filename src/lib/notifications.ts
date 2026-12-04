@@ -220,7 +220,7 @@ export async function sendWelcomeEmail(email: string, signupId: string): Promise
             <div class="benefit-item">
               <div class="benefit-icon">💰</div>
               <div>
-                <strong>50-85% cost savings</strong> compared to premium email services like Resend
+                <strong>Transparent, predictable pricing</strong> built for startups and growing teams
               </div>
             </div>
             
@@ -234,7 +234,7 @@ export async function sendWelcomeEmail(email: string, signupId: string): Promise
             <div class="benefit-item">
               <div class="benefit-icon">🔄</div>
               <div>
-                <strong>Drop-in compatibility</strong> with Resend API - just change one environment variable
+                <strong>Clean REST API & SMTP</strong> - integrate from any backend in under 2 minutes
               </div>
             </div>
             
@@ -283,9 +283,9 @@ Hi there!
 Thanks for joining the ${site.name} waitlist! You're now in line to be among the first to experience our fully managed email service.
 
 What you can expect:
-• 50-85% cost savings compared to premium email services
+• Transparent, predictable pricing built for growing teams
 • Zero maintenance - we handle all the infrastructure
-• Drop-in compatibility with Resend API
+• Clean REST API & SMTP relay
 • Lightning fast setup - from signup to sending in under 60 seconds
 
 We'll let you know as soon as your account is ready.

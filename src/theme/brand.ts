@@ -1,4 +1,4 @@
-/** Shared design palette tokens for Baobab Mail (Resend-inspired dark system). */
+/** Shared design palette tokens for Baobab Mail (Obsidian Dark + Clean Light system). */
 export const brandColors = {
   canvas: "#000000",
   sidebar: "#050505",

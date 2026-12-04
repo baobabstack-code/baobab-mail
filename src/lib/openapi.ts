@@ -55,12 +55,12 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
       title: `${site.name} API`,
       version: "1.0.0",
       description: [
-        `**${site.name}** by ${site.company} — Resend-compatible developer email SaaS, domain-linked inbound webmail, and DomainNameAPI reseller platform.`,
+        `**${site.name}** by ${site.company} — modern developer email SaaS, domain-linked inbound webmail, branded template generator, and DomainNameAPI reseller platform.`,
         "",
         "### Authentication",
         "- **API Keys (`bm_...`)**: Pass `Authorization: Bearer bm_your_api_key` on programmatic endpoints (supports both Full Access and domain-scoped Sending Access keys).",
         "- **Workspace JWT**: Dashboard sessions authenticate with `Authorization: Bearer <jwt>` obtained from `POST /api/auth/login`.",
-        "- **Resend SDK Drop-In**: Point the official `resend` SDK to this server by setting `RESEND_BASE_URL=" + site.url + "/api`.",
+        "- **Base URL**: Set `BAOBAB_MAIL_API_URL=" + site.url + "/api` in your backend environment.",
       ].join("\n"),
       contact: {
         name: site.company,
@@ -74,7 +74,7 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
     },
     servers,
     tags: [
-      { name: "Emails", description: "Resend-compatible single, batch, scheduled, and templated email sending." },
+      { name: "Emails", description: "Single, batch, scheduled, and templated transactional email sending." },
       { name: "Inboxes", description: "Domain-linked inbound mailboxes, catch-all routing, auto-forwarding, auto-replies, and inline SES replies." },
       { name: "Domains & DNS", description: "Sending domain verification, SPF/DKIM/DMARC/MX DNS checks, provider auto-DNS, Entri Connect, and SMTP relay credentials." },
       { name: "Domain Reseller (Beta)", description: "Live ICANN domain search, ICANN contacts, checkout orders, domain management, and admin TLD pricing powered by DomainNameAPI." },
@@ -376,7 +376,7 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
         post: {
           tags: ["Emails"],
           summary: "Send or schedule an email",
-          description: "Resend-compatible transactional email endpoint. Supports attachments, templates, custom headers, tags, `scheduled_at`, and `Idempotency-Key` header.",
+          description: "Transactional email sending endpoint. Supports attachments, templates, custom headers, tags, `scheduled_at`, and `Idempotency-Key` header.",
           security: bearerAuth,
           parameters: [
             {

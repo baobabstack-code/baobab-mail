@@ -20,8 +20,8 @@ describe("PricingPageBody (SaaS)", () => {
     expect(screen.getByText(/up to 5,000 contacts/i)).toBeInTheDocument();
   });
 
-  it("contains no self-hosting or waitlist copy", () => {
+  it("contains no self-hosting, waitlist, or Resend copy", () => {
     const { container } = renderWithTheme(<PricingPageBody />);
-    expect(container.textContent).not.toMatch(/self-host|self host|waitlist|freeresend/i);
+    expect(container.textContent).not.toMatch(/self-host|self host|waitlist|freeresend|resend/i);
   });
 });

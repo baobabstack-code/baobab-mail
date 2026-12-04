@@ -1,7 +1,7 @@
 {
   "name": "baobab-mail",
   "version": "1.0.0",
-  "description": "Baobab Mail by Baobab Stack: Resend-compatible developer email SaaS platform",
+  "description": "Baobab Mail by Baobab Stack: modern developer email, inbound webmail, and domain SaaS platform",
   "author": "Baobab Stack (https://www.baobabstack.co.zw)",
   "license": "MIT",
   "homepage": "https://mail.baobabstack.co.zw",
@@ -16,7 +16,7 @@
     "email",
     "transactional-email",
     "email-api",
-    "resend-compatible",
+    "baobab-mail",
     "brevo",
     "amazon-ses",
     "nextjs",
@@ -48,7 +48,6 @@
     "pg": "^8.16.3",
     "react": "^19.1.4",
     "react-dom": "^19.1.4",
-    "resend": "^6.0.1",
     "stripe": "^22.0.2",
     "validator": "^13.12.0",
     "zod": "^3.23.8"
@@ -71,8 +70,5 @@
     "jest-environment-jsdom": "^30.0.5",
     "ts-jest": "^29.4.1",
     "typescript": "^5"
-  },
-  "contributors": [
-    "Emad Ibrahim <eibrahim@gmail.com> (original FreeResend author)"
-  ]
+  }
 }

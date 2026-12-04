@@ -18,7 +18,7 @@ const TRANSACTIONAL_PLANS = [
     ctaHref: "/login?mode=signup",
     features: [
       "1 verified sending domain",
-      "Resend-compatible REST API & SDKs",
+      "REST API & OpenAPI 3.0.3 docs",
       "SMTP relay credentials",
       "Templates & live HTML preview",
       "Signed outbound webhooks",
@@ -157,7 +157,7 @@ const COMPARISON_ROWS = [
   { feature: "Monthly emails", free: "3,000", pro: "50,000", scale: "100,000", enterprise: "Custom" },
   { feature: "Daily sending limit", free: "100 / day", pro: "Unlimited", scale: "Unlimited", enterprise: "Unlimited" },
   { feature: "Verified domains", free: "1", pro: "10", scale: "1,000", enterprise: "Unlimited" },
-  { feature: "Resend-compatible API & SDK", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
+  { feature: "Developer REST API & SMTP", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
   { feature: "Broadcasts & Audiences", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
   { feature: "Templates & variables", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
   { feature: "Signed outbound webhooks", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
@@ -171,8 +171,8 @@ const FAQ = [
     a: `Every new ${site.name} workspace includes 3,000 transactional emails per month (up to 100/day) and 1,000 Audience contacts with full access to the API, templates, webhooks, and metrics — no credit card required.`,
   },
   {
-    q: "Is it really drop-in compatible with the Resend SDK?",
-    a: `Yes. Set RESEND_BASE_URL to your ${site.name} API URL and pass your ${site.name} API key. Existing code sending single, batch, or scheduled emails continues working without refactoring.`,
+    q: "How fast can I integrate Baobab Mail into my app?",
+    a: `In under 2 minutes. Generate a Bearer API key (bm_...) in your dashboard and call POST ${site.url}/api/emails from Node.js, Python, Go, PHP, Ruby, Rust, or any HTTP client — or connect over standard SMTP port 587.`,
   },
   {
     q: "Can I use both Transactional Emails and Broadcasts in one workspace?",
@@ -212,7 +212,7 @@ export default function PricingPageBody() {
             <h1 className="rs-h1">Start for free. Scale as you grow.</h1>
             <p className="rs-lead" style={{ maxWidth: 620 }}>
               Simple, predictable pricing for transactional emails and marketing broadcasts. Every plan includes our
-              full Resend-compatible API, templates, webhooks, and deliverability analytics.
+              full REST API, branded templates, webhooks, and deliverability analytics.
             </p>
 
             <div className="rs-segmented" role="group" aria-label="Pricing category" style={{ marginTop: 8 }}>

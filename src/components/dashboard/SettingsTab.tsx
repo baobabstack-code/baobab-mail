@@ -540,11 +540,11 @@ export default function SettingsTab({
               </Badge>
             </div>
             <p style={{ margin: "0 0 16px", color: "var(--text-secondary)", fontSize: 13.5 }}>
-              Point the official Resend SDK or any HTTP client at your {site.name} API endpoint using an API key from
-              the API Keys tab.
+              Point any HTTP client or backend service at your {site.name} REST API endpoint using a Bearer API key
+              from the API Keys tab.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <CopyField label="RESEND_BASE_URL (for official Resend SDKs)" value={apiBase} />
+              <CopyField label="API Base URL (BAOBAB_MAIL_API_URL)" value={apiBase} />
             </div>
           </PanelCard>
 

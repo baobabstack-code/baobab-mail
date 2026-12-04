@@ -37,27 +37,31 @@ Authorization: Bearer bm_your_api_key
 
 ---
 
-## SDK & Language Examples
+## Language & Client Examples
 
-### Node.js / TypeScript (Resend SDK Drop-In)
+### Node.js / TypeScript (Native `fetch`)
 
 ```ts
-process.env.RESEND_BASE_URL = "https://mail.baobabstack.co.zw/api";
-import { Resend } from "resend";
-
-const resend = new Resend(process.env.BAOBAB_MAIL_API_KEY);
-
-const { data, error } = await resend.emails.send({
-  from: "Baobab Mail <hello@yourdomain.com>",
-  to: ["customer@example.com"],
-  subject: "Order Confirmed #1042",
-  html: "<h1>Thank you!</h1><p>Your order is confirmed.</p>",
-  replyTo: "support@yourdomain.com",
-  tags: [{ name: "category", value: "transactional" }],
+const res = await fetch(`${process.env.BAOBAB_MAIL_API_URL}/emails`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.BAOBAB_MAIL_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    from: "Baobab Mail <hello@yourdomain.com>",
+    to: ["customer@example.com"],
+    subject: "Order Confirmed #1042",
+    html: "<h1>Thank you!</h1><p>Your order is confirmed.</p>",
+    reply_to: ["support@yourdomain.com"],
+    tags: [{ name: "category", value: "transactional" }],
+  }),
 });
+
+const data = await res.json();
 ```
 
-### Node.js (Native `fetch` with Idempotency & Scheduling)
+### Node.js (Idempotency & Scheduled Delivery)
 
 ```ts
 const res = await fetch("https://mail.baobabstack.co.zw/api/emails", {

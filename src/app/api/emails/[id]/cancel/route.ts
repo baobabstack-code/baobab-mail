@@ -6,7 +6,7 @@ export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
 }
 
-/** Resend-compatible POST /api/emails/:id/cancel */
+/** Cancel a scheduled email: POST /api/emails/:id/cancel */
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
