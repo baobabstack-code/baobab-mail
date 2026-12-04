@@ -61,4 +61,5 @@ psql "$DATABASE_URL" -f migrations/2026-12-03-resend-full-platform.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-suppressions.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-saas-billing-auth.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-domain-reseller-beta.sql
+psql "$DATABASE_URL" -f migrations/2026-12-04-inboxes.sql
 ```

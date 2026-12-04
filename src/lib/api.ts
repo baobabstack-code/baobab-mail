@@ -502,6 +502,72 @@ class ApiClient {
     return this.request(`/admin/tlds/${id}`, { method: "DELETE" });
   }
 
+  // Domain-Linked Inboxes
+  async getInboxes() {
+    return this.request("/inboxes");
+  }
+
+  async createInbox(data: {
+    domain_id: string;
+    local_part?: string;
+    is_catch_all?: boolean;
+    display_name?: string;
+    forward_to?: string;
+    auto_reply_enabled?: boolean;
+    auto_reply_subject?: string;
+    auto_reply_body?: string;
+  }) {
+    return this.request("/inboxes", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async updateInbox(id: string, data: Record<string, unknown>) {
+    return this.request(`/inboxes/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteInbox(id: string) {
+    return this.request(`/inboxes/${id}`, { method: "DELETE" });
+  }
+
+  async getInboxMessages(
+    params: { inbox_id?: string; domain_id?: string; folder?: string; starred?: string; unread?: string; q?: string } = {}
+  ) {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v) sp.set(k, v);
+    });
+    const qs = sp.toString();
+    return this.request(`/inboxes/messages${qs ? `?${qs}` : ""}`);
+  }
+
+  async simulateInboundMessage(data: {
+    inbox_id: string;
+    from_email?: string;
+    from_name?: string;
+    subject?: string;
+    text?: string;
+  }) {
+    return this.request("/inboxes/messages", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async getInboxMessage(id: string) {
+    return this.request(`/inboxes/messages/${id}`);
+  }
+
+  async updateInboxMessage(
+    id: string,
+    data: { is_read?: boolean; is_starred?: boolean; folder?: "inbox" | "sent" | "archived" | "trash" }
+  ) {
+    return this.request(`/inboxes/messages/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteInboxMessage(id: string) {
+    return this.request(`/inboxes/messages/${id}`, { method: "DELETE" });
+  }
+
+  async replyToInboxMessage(id: string, data: { text: string; subject?: string; to?: string }) {
+    return this.request(`/inboxes/messages/${id}/reply`, { method: "POST", body: JSON.stringify(data) });
+  }
+
   // Provider
   async getProvider(): Promise<{
     data: { name: "ses" | "brevo"; label: string; smtpMode: "per-domain" | "shared" };

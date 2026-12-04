@@ -1,0 +1,269 @@
+import crypto from "crypto";
+import { query } from "./database";
+import { sendEmail } from "./ses";
+
+export interface InboundPayload {
+  fromEmail: string;
+  fromName?: string | null;
+  toEmails: string[];
+  ccEmails?: string[];
+  replyTo?: string | null;
+  subject?: string | null;
+  text?: string | null;
+  html?: string | null;
+  headers?: Record<string, string>;
+  messageId?: string | null;
+  inReplyTo?: string | null;
+}
+
+export function extractBareAddress(raw: string): { email: string; name: string } {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/^(.*?)\s*<([^<>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].replace(/^["']|["']$/g, "").trim(),
+      email: match[2].trim().toLowerCase(),
+    };
+  }
+  return { name: "", email: trimmed.replace(/[<>]/g, "").trim().toLowerCase() };
+}
+
+function decodeQuotedPrintable(input: string): string {
+  return input
+    .replace(/=\r?\n/g, "")
+    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+/**
+ * Lightweight RFC 5322 / MIME parser for raw incoming messages (AWS SES SNS `content` or Cloudflare Email Workers).
+ */
+export function parseRawMime(raw: string): {
+  headers: Record<string, string>;
+  text: string | null;
+  html: string | null;
+} {
+  const normalized = raw.replace(/\r\n/g, "\n");
+  const splitIdx = normalized.indexOf("\n\n");
+  const headerBlock = splitIdx >= 0 ? normalized.slice(0, splitIdx) : normalized;
+  const bodyBlock = splitIdx >= 0 ? normalized.slice(splitIdx + 2) : "";
+
+  const headers: Record<string, string> = {};
+  const unfolded = headerBlock.replace(/\n[ \t]+/g, " ");
+  for (const line of unfolded.split("\n")) {
+    const colon = line.indexOf(":");
+    if (colon > 0) {
+      const k = line.slice(0, colon).trim().toLowerCase();
+      const v = line.slice(colon + 1).trim();
+      if (k) headers[k] = v;
+    }
+  }
+
+  const contentType = headers["content-type"] || "text/plain";
+  const boundaryMatch = contentType.match(/boundary="?([^";\s]+)"?/i);
+
+  const decodeBody = (body: string, cte: string) => {
+    const enc = cte.toLowerCase();
+    if (enc.includes("base64")) {
+      try {
+        return Buffer.from(body.replace(/\s+/g, ""), "base64").toString("utf8");
+      } catch {
+        return body;
+      }
+    }
+    if (enc.includes("quoted-printable")) {
+      return decodeQuotedPrintable(body);
+    }
+    return body;
+  };
+
+  if (!boundaryMatch) {
+    const decoded = decodeBody(bodyBlock, headers["content-transfer-encoding"] || "");
+    if (contentType.toLowerCase().includes("text/html")) {
+      return { headers, text: null, html: decoded.trim() || null };
+    }
+    return { headers, text: decoded.trim() || null, html: null };
+  }
+
+  const boundary = boundaryMatch[1];
+  const parts = bodyBlock.split(`--${boundary}`);
+  let text: string | null = null;
+  let html: string | null = null;
+
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (!trimmed || trimmed === "--") continue;
+    const pSplit = trimmed.indexOf("\n\n");
+    if (pSplit < 0) continue;
+    const pHeadersRaw = trimmed.slice(0, pSplit).replace(/\n[ \t]+/g, " ");
+    const pBody = trimmed.slice(pSplit + 2);
+    const pHeaders: Record<string, string> = {};
+    for (const l of pHeadersRaw.split("\n")) {
+      const c = l.indexOf(":");
+      if (c > 0) pHeaders[l.slice(0, c).trim().toLowerCase()] = l.slice(c + 1).trim();
+    }
+    const pCt = (pHeaders["content-type"] || "text/plain").toLowerCase();
+    const pCte = pHeaders["content-transfer-encoding"] || "";
+
+    if (pCt.includes("multipart/")) {
+      const nested = parseRawMime(`${pHeadersRaw}\n\n${pBody}`);
+      if (!text && nested.text) text = nested.text;
+      if (!html && nested.html) html = nested.html;
+    } else if (pCt.includes("text/plain") && !text) {
+      text = decodeBody(pBody, pCte).trim() || null;
+    } else if (pCt.includes("text/html") && !html) {
+      html = decodeBody(pBody, pCte).trim() || null;
+    }
+  }
+
+  return { headers, text, html };
+}
+
+/**
+ * Routes an inbound email to matching domain-linked inbox(es) (exact match first, then catch-all `*@domain`),
+ * stores in `inbound_messages`, and runs optional auto-forwarding and auto-reply.
+ */
+export async function deliverInboundMessage(payload: InboundPayload): Promise<{
+  deliveredCount: number;
+  messageIds: string[];
+}> {
+  const sender = extractBareAddress(payload.fromEmail);
+  const recipients = payload.toEmails
+    .map((r) => extractBareAddress(r).email)
+    .filter((e) => e.includes("@"));
+
+  if (recipients.length === 0) {
+    return { deliveredCount: 0, messageIds: [] };
+  }
+
+  const deliveredIds: string[] = [];
+  const seenInboxIds = new Set<string>();
+
+  for (const rcpt of recipients) {
+    const [, domainPart] = rcpt.split("@");
+    if (!domainPart) continue;
+
+    // 1. Exact inbox match first, else catch-all for that domain
+    const inboxRes = await query(
+      `SELECT i.*, d.domain AS domain_name, d.status AS domain_status, d.ses_configuration_set
+         FROM inboxes i
+         JOIN domains d ON i.domain_id = d.id
+        WHERE i.is_active = TRUE
+          AND (
+            LOWER(i.address) = $1
+            OR (i.is_catch_all = TRUE AND LOWER(d.domain) = $2)
+          )
+        ORDER BY CASE WHEN LOWER(i.address) = $1 THEN 0 ELSE 1 END ASC
+        LIMIT 1`,
+      [rcpt.toLowerCase(), domainPart.toLowerCase()]
+    );
+
+    if (inboxRes.rows.length === 0) continue;
+    const inbox = inboxRes.rows[0] as {
+      id: string;
+      user_id: string;
+      domain_id: string;
+      address: string;
+      display_name?: string;
+      domain_name: string;
+      domain_status: string;
+      ses_configuration_set?: string | null;
+      forward_to?: string | null;
+      auto_reply_enabled?: boolean;
+      auto_reply_subject?: string | null;
+      auto_reply_body?: string | null;
+    };
+
+    if (seenInboxIds.has(inbox.id)) continue;
+    seenInboxIds.add(inbox.id);
+
+    const subject = (payload.subject || "(no subject)").trim() || "(no subject)";
+    const messageId = payload.messageId || `<inb-${crypto.randomUUID()}@${inbox.domain_name}>`;
+    const threadKey =
+      payload.inReplyTo ||
+      crypto
+        .createHash("sha256")
+        .update(`${inbox.id}:${subject.replace(/^(re|fwd):\s*/i, "").toLowerCase()}`)
+        .digest("hex")
+        .slice(0, 32);
+
+    const ins = await query(
+      `INSERT INTO inbound_messages
+         (user_id, inbox_id, domain_id, direction, from_email, from_name, to_emails, cc_emails, reply_to,
+          subject, text_content, html_content, headers, message_id, in_reply_to, thread_id, folder, is_read)
+       VALUES ($1,$2,$3,'inbound',$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,'inbox',FALSE)
+       RETURNING id`,
+      [
+        inbox.user_id,
+        inbox.id,
+        inbox.domain_id,
+        sender.email,
+        payload.fromName || sender.name || null,
+        recipients,
+        payload.ccEmails || [],
+        payload.replyTo || sender.email,
+        subject,
+        payload.text || null,
+        payload.html || null,
+        JSON.stringify(payload.headers || {}),
+        messageId,
+        payload.inReplyTo || null,
+        threadKey,
+      ]
+    );
+    deliveredIds.push(ins.rows[0].id);
+
+    // Avoid auto-forward/auto-reply loops on automated mail
+    const autoSubmitted = (payload.headers?.["auto-submitted"] || "").toLowerCase();
+    const precedence = (payload.headers?.["precedence"] || "").toLowerCase();
+    const isAutoMail =
+      (autoSubmitted && autoSubmitted !== "no") ||
+      precedence === "bulk" ||
+      precedence === "auto_reply" ||
+      sender.email === inbox.address.toLowerCase();
+
+    // Best-effort Auto-Forward via SES if domain is verified
+    if (inbox.forward_to && inbox.domain_status === "verified" && !isAutoMail) {
+      const fromAddr = inbox.address.startsWith("*@")
+        ? `inbox@${inbox.domain_name}`
+        : inbox.address;
+      void sendEmail({
+        from: `${inbox.display_name || inbox.domain_name} <${fromAddr}>`,
+        to: [inbox.forward_to],
+        replyTo: [sender.email],
+        subject: `Fwd: ${subject}`,
+        text: `Forwarded from ${rcpt} (original sender: ${sender.email}):\n\n${payload.text || ""}`,
+        html: payload.html
+          ? `<p style="font-size:12px;color:#666;">Forwarded from <strong>${rcpt}</strong> (from ${sender.email})</p><hr/>${payload.html}`
+          : undefined,
+        configurationSet: inbox.ses_configuration_set || undefined,
+        headers: { "Auto-Submitted": "auto-forwarded" },
+      }).catch((e) => console.error("[Inbox] Auto-forward failed:", e));
+    }
+
+    // Best-effort Auto-Reply via SES if enabled & domain is verified
+    if (
+      inbox.auto_reply_enabled &&
+      inbox.auto_reply_body &&
+      inbox.domain_status === "verified" &&
+      !isAutoMail &&
+      sender.email.includes("@")
+    ) {
+      const fromAddr = inbox.address.startsWith("*@")
+        ? `noreply@${inbox.domain_name}`
+        : inbox.address;
+      void sendEmail({
+        from: `${inbox.display_name || inbox.domain_name} <${fromAddr}>`,
+        to: [sender.email],
+        subject: inbox.auto_reply_subject || `Re: ${subject}`,
+        text: inbox.auto_reply_body,
+        configurationSet: inbox.ses_configuration_set || undefined,
+        headers: {
+          "Auto-Submitted": "auto-replied",
+          "In-Reply-To": messageId,
+        },
+      }).catch((e) => console.error("[Inbox] Auto-reply failed:", e));
+    }
+  }
+
+  return { deliveredCount: deliveredIds.length, messageIds: deliveredIds };
+}

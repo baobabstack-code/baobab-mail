@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileCode2,
   Globe,
+  Inbox,
   KeyRound,
   LogOut,
   Mail,
@@ -31,6 +32,7 @@ import DomainsTab, { type ProviderInfo } from "./DomainsTab";
 import ApiKeysTab from "./ApiKeysTab";
 import EmailLogsTab from "./EmailLogsTab";
 import QuickstartTab from "./dashboard/QuickstartTab";
+import InboxesTab from "./dashboard/InboxesTab";
 import BroadcastsTab from "./dashboard/BroadcastsTab";
 import TemplatesTab from "./dashboard/TemplatesTab";
 import AudiencesTab from "./dashboard/AudiencesTab";
@@ -45,6 +47,7 @@ import CommandPalette from "./dashboard/CommandPalette";
 type NavKey =
   | "quickstart"
   | "emails"
+  | "inboxes"
   | "broadcasts"
   | "templates"
   | "audiences"
@@ -78,6 +81,12 @@ const NAV_ITEMS: Array<{
     tip: "Send, schedule, and inspect transactional emails",
     icon: <Mail size={16} />,
     group: "Messaging",
+  },
+  {
+    key: "inboxes",
+    label: "Inboxes",
+    tip: "Receive, forward, and reply on custom domain mailboxes",
+    icon: <Inbox size={16} />,
   },
   {
     key: "broadcasts",
@@ -490,6 +499,7 @@ export default function Dashboard() {
             <QuickstartTab onNavigate={navigateTo} onStartTour={startTour} />
           )}
           {active === "emails" && <EmailLogsTab />}
+          {active === "inboxes" && <InboxesTab onNavigate={navigateTo} />}
           {active === "broadcasts" && <BroadcastsTab />}
           {active === "templates" && <TemplatesTab />}
           {active === "audiences" && <AudiencesTab />}

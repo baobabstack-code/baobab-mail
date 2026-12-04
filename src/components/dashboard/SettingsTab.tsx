@@ -390,107 +390,116 @@ export default function SettingsTab({ provider: _provider }: { provider?: Provid
                 </div>
               </PanelCard>
 
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                  gap: 14,
-                }}
-              >
-                {billing.plans
-                  .filter((p) => p.id !== "free")
-                  .map((plan) => {
-                    const isCurrent = billing.usage.plan.id === plan.id;
-                    const isSelfServe = plan.id === "pro" || plan.id === "scale";
-                    return (
-                      <PanelCard
-                        key={plan.id}
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          justifyContent: "space-between",
-                          gap: 14,
-                          borderColor: isCurrent ? "var(--accent)" : undefined,
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <h3 className="rs-h3" style={{ margin: 0 }}>
-                              {plan.name}
-                            </h3>
-                            {isCurrent ? (
-                              <Badge tone="success">
-                                <CheckCircle2 size={11} /> Current
-                              </Badge>
-                            ) : null}
-                          </div>
-                          <div style={{ fontSize: 24, fontWeight: 700, margin: "8px 0" }}>
-                            {plan.priceMonthly === null ? "Custom" : `$${plan.priceMonthly}`}
-                            {plan.priceMonthly !== null ? (
-                              <span style={{ fontSize: 13, fontWeight: 400, color: "var(--text-muted)" }}> /mo</span>
-                            ) : null}
-                          </div>
-                          <ul
+              {billing.usage.isSuperAdmin ? (
+                <Alert intent="success" title="Super Admin · Unrestricted Platform Access">
+                  All email sending limits, daily caps, domain limits, contact limits, and feature gates are permanently
+                  disabled for this account.
+                </Alert>
+              ) : (
+                <>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                      gap: 14,
+                    }}
+                  >
+                    {billing.plans
+                      .filter((p) => p.id !== "free")
+                      .map((plan) => {
+                        const isCurrent = billing.usage.plan.id === plan.id;
+                        const isSelfServe = plan.id === "pro" || plan.id === "scale";
+                        return (
+                          <PanelCard
+                            key={plan.id}
                             style={{
-                              margin: 0,
-                              paddingLeft: 18,
-                              fontSize: 13,
-                              color: "var(--text-secondary)",
                               display: "flex",
                               flexDirection: "column",
-                              gap: 4,
+                              justifyContent: "space-between",
+                              gap: 14,
+                              borderColor: isCurrent ? "var(--accent)" : undefined,
                             }}
                           >
-                            <li>
-                              {plan.monthlyEmailLimit === null
-                                ? "Unlimited monthly emails"
-                                : `${plan.monthlyEmailLimit.toLocaleString()} emails / month`}
-                            </li>
-                            <li>No daily sending cap</li>
-                            <li>
-                              {plan.domainLimit === null
-                                ? "Unlimited custom domains"
-                                : `Up to ${plan.domainLimit.toLocaleString()} domains`}
-                            </li>
-                            <li>{plan.logRetentionDays}-day log retention</li>
-                          </ul>
-                        </div>
+                            <div>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <h3 className="rs-h3" style={{ margin: 0 }}>
+                                  {plan.name}
+                                </h3>
+                                {isCurrent ? (
+                                  <Badge tone="success">
+                                    <CheckCircle2 size={11} /> Current
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <div style={{ fontSize: 24, fontWeight: 700, margin: "8px 0" }}>
+                                {plan.priceMonthly === null ? "Custom" : `$${plan.priceMonthly}`}
+                                {plan.priceMonthly !== null ? (
+                                  <span style={{ fontSize: 13, fontWeight: 400, color: "var(--text-muted)" }}> /mo</span>
+                                ) : null}
+                              </div>
+                              <ul
+                                style={{
+                                  margin: 0,
+                                  paddingLeft: 18,
+                                  fontSize: 13,
+                                  color: "var(--text-secondary)",
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: 4,
+                                }}
+                              >
+                                <li>
+                                  {plan.monthlyEmailLimit === null
+                                    ? "Unlimited monthly emails"
+                                    : `${plan.monthlyEmailLimit.toLocaleString()} emails / month`}
+                                </li>
+                                <li>No daily sending cap</li>
+                                <li>
+                                  {plan.domainLimit === null
+                                    ? "Unlimited custom domains"
+                                    : `Up to ${plan.domainLimit.toLocaleString()} domains`}
+                                </li>
+                                <li>{plan.logRetentionDays}-day log retention</li>
+                              </ul>
+                            </div>
 
-                        {isCurrent ? (
-                          <Button variant="secondary" disabled>
-                            Active plan
-                          </Button>
-                        ) : isSelfServe && billing.stripeConfigured ? (
-                          <Button
-                            variant="primary"
-                            loading={checkoutPlan === plan.id}
-                            onClick={() => handleUpgrade(plan.id as "pro" | "scale")}
-                          >
-                            <Sparkles size={14} /> Upgrade to {plan.name}
-                          </Button>
-                        ) : (
-                          <a
-                            href={site.contactUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="rs-btn rs-btn-secondary"
-                            style={{ textDecoration: "none", justifyContent: "center" }}
-                          >
-                            Contact sales <ExternalLink size={13} />
-                          </a>
-                        )}
-                      </PanelCard>
-                    );
-                  })}
-              </div>
+                            {isCurrent ? (
+                              <Button variant="secondary" disabled>
+                                Active plan
+                              </Button>
+                            ) : isSelfServe && billing.stripeConfigured ? (
+                              <Button
+                                variant="primary"
+                                loading={checkoutPlan === plan.id}
+                                onClick={() => handleUpgrade(plan.id as "pro" | "scale")}
+                              >
+                                <Sparkles size={14} /> Upgrade to {plan.name}
+                              </Button>
+                            ) : (
+                              <a
+                                href={site.contactUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rs-btn rs-btn-secondary"
+                                style={{ textDecoration: "none", justifyContent: "center" }}
+                              >
+                                Contact sales <ExternalLink size={13} />
+                              </a>
+                            )}
+                          </PanelCard>
+                        );
+                      })}
+                  </div>
 
-              {!billing.stripeConfigured ? (
-                <Alert intent="info" title="Stripe self-serve checkout">
-                  Add <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_WEBHOOK_SECRET</code>,{" "}
-                  <code>STRIPE_PRICE_PRO</code>, and <code>STRIPE_PRICE_SCALE</code> in Vercel environment variables to
-                  enable instant card upgrades.
-                </Alert>
-              ) : null}
+                  {!billing.stripeConfigured ? (
+                    <Alert intent="info" title="Stripe self-serve checkout">
+                      Add <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_WEBHOOK_SECRET</code>,{" "}
+                      <code>STRIPE_PRICE_PRO</code>, and <code>STRIPE_PRICE_SCALE</code> in Vercel environment variables to
+                      enable instant card upgrades.
+                    </Alert>
+                  ) : null}
+                </>
+              )}
             </>
           ) : (
             <Alert intent="warning">Unable to load billing information right now.</Alert>

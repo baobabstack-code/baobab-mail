@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createUser, generateJWT } from "@/lib/auth";
 import { query } from "@/lib/database";
+import { isSuperAdminEmail } from "@/lib/superadmin";
 import { sendEmailVerificationEmail } from "@/lib/transactional-auth";
 import { site } from "@/config/site";
 
@@ -23,19 +24,35 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await createUser(email, body.password, body.name?.trim());
+    const superAdmin = isSuperAdminEmail(email);
     const token = generateJWT({ id: user.id, email: user.email, name: user.name });
 
-    // Best-effort email verification token & welcome verification email
-    const verifyToken = crypto.randomBytes(32).toString("hex");
-    await query("UPDATE users SET verification_token = $1 WHERE id = $2", [verifyToken, user.id]).catch(() => {});
-    const base = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
-    void sendEmailVerificationEmail(user.email, `${base}/verify-email?token=${encodeURIComponent(verifyToken)}`);
+    if (superAdmin) {
+      await query(
+        "UPDATE users SET plan = 'enterprise', is_admin = TRUE, email_verified = TRUE WHERE id = $1",
+        [user.id]
+      ).catch(() => {});
+    } else {
+      // Best-effort email verification token & welcome verification email
+      const verifyToken = crypto.randomBytes(32).toString("hex");
+      await query("UPDATE users SET verification_token = $1 WHERE id = $2", [verifyToken, user.id]).catch(() => {});
+      const base = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
+      void sendEmailVerificationEmail(user.email, `${base}/verify-email?token=${encodeURIComponent(verifyToken)}`);
+    }
 
     return NextResponse.json(
       {
         success: true,
         data: {
-          user: { id: user.id, email: user.email, name: user.name },
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            is_admin: superAdmin,
+            is_super_admin: superAdmin,
+            plan: superAdmin ? "enterprise" : "free",
+            email_verified: superAdmin,
+          },
           token,
         },
       },

@@ -66,6 +66,14 @@ export default function CommandPalette({
         run: () => onNavigate("emails"),
       },
       {
+        id: "inboxes",
+        label: "Inboxes — Domain Mailboxes & Inbound Mail",
+        group: "Navigate",
+        keywords: "inbox receive mailbox catch-all reply forward",
+        icon: <Mail size={15} />,
+        run: () => onNavigate("inboxes"),
+      },
+      {
         id: "domains",
         label: "Domains — DNS, Tracking & SMTP",
         group: "Navigate",

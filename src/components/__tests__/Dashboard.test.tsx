@@ -62,6 +62,8 @@ jest.mock("@/lib/api", () => ({
         stripeConfigured: false,
       },
     }),
+    getInboxes: jest.fn().mockResolvedValue({ data: { inboxes: [], totalUnread: 0 } }),
+    getInboxMessages: jest.fn().mockResolvedValue({ data: { messages: [] } }),
   },
 }));
 
@@ -73,6 +75,7 @@ describe("Dashboard (Baobab Mail Console)", () => {
     const expectedNav = [
       "Getting Started",
       "Emails",
+      "Inboxes",
       "Broadcasts",
       "Templates",
       "Audiences",
@@ -90,6 +93,9 @@ describe("Dashboard (Baobab Mail Console)", () => {
     }
 
     expect(await screen.findByRole("heading", { level: 1, name: "Emails" })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Inboxes" })[0]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Inboxes" })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: "Getting Started" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Getting Started" })).toBeInTheDocument();

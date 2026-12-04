@@ -9,6 +9,8 @@ export interface User {
   name?: string;
   email_verified?: boolean;
   plan?: string;
+  is_admin?: boolean;
+  is_super_admin?: boolean;
 }
 
 interface AuthContextType {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyJWT } from "@/lib/auth";
 import { query } from "@/lib/database";
+import { isSuperAdminEmail } from "@/lib/superadmin";
 
 function cors(response: NextResponse) {
   response.headers.set("Access-Control-Allow-Origin", "*");
@@ -33,19 +34,32 @@ export async function GET(request: NextRequest) {
       ));
     }
 
-    let enriched: Record<string, unknown> = { ...user };
+    const superAdmin = isSuperAdminEmail(user.email);
+    let enriched: Record<string, unknown> = {
+      ...user,
+      is_super_admin: superAdmin,
+      is_admin: superAdmin,
+      ...(superAdmin ? { email_verified: true, plan: "enterprise" } : {}),
+    };
     try {
       const res = await query(
-        "SELECT name, email_verified, plan FROM users WHERE id = $1 LIMIT 1",
+        "SELECT name, email_verified, plan, is_admin FROM users WHERE id = $1 LIMIT 1",
         [user.id]
       );
       if (res.rows[0]) {
-        const row = res.rows[0] as { name?: string; email_verified?: boolean; plan?: string };
+        const row = res.rows[0] as {
+          name?: string;
+          email_verified?: boolean;
+          plan?: string;
+          is_admin?: boolean;
+        };
         enriched = {
           ...user,
           name: row.name ?? user.name,
-          email_verified: Boolean(row.email_verified),
-          plan: row.plan || "free",
+          email_verified: superAdmin ? true : Boolean(row.email_verified),
+          plan: superAdmin ? "enterprise" : row.plan || "free",
+          is_admin: superAdmin || Boolean(row.is_admin),
+          is_super_admin: superAdmin,
         };
       }
     } catch {

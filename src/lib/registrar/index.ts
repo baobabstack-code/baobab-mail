@@ -1,4 +1,5 @@
 import { query } from "@/lib/database";
+import { isSuperAdminEmail } from "@/lib/superadmin";
 import { DnaRegistrarProvider } from "./dna-provider";
 import { MockRegistrarProvider } from "./mock-provider";
 import type { RegistrarProvider } from "./types";
@@ -40,11 +41,14 @@ export function extractTld(domainName: string): string {
 /**
  * Checks whether the authenticated user has admin access for the Beta TLD Pricing Panel.
  * Grants access if:
+ *  - User is a platform Super Admin (`nyasha@baobabstack.co.zw`), OR
  *  - `users.is_admin = true`, OR
  *  - `user.email` matches `ADMIN_EMAIL` env var, OR
  *  - No admin exists yet and this user is the earliest created workspace owner.
  */
 export async function isResellerAdmin(userId: string, userEmail?: string): Promise<boolean> {
+  if (isSuperAdminEmail(userEmail)) return true;
+
   const envAdmin = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
   if (envAdmin && userEmail && userEmail.trim().toLowerCase() === envAdmin) {
     return true;
@@ -53,6 +57,7 @@ export async function isResellerAdmin(userId: string, userEmail?: string): Promi
   try {
     const res = await query("SELECT is_admin, email FROM users WHERE id = $1 LIMIT 1", [userId]);
     const row = res.rows[0] as { is_admin?: boolean; email?: string } | undefined;
+    if (isSuperAdminEmail(row?.email)) return true;
     if (row?.is_admin) return true;
     if (envAdmin && row?.email && row.email.trim().toLowerCase() === envAdmin) return true;
 

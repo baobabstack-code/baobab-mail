@@ -1,4 +1,5 @@
 import { query, type PlanTier } from "./database";
+import { isSuperAdminEmail, isSuperAdminUser } from "./superadmin";
 
 export interface PlanSpec {
   id: PlanTier;
@@ -57,8 +58,20 @@ export const PLANS: Record<PlanTier, PlanSpec> = {
   },
 };
 
+export const SUPER_ADMIN_PLAN: PlanSpec = {
+  id: "enterprise",
+  name: "Super Admin",
+  priceMonthly: null,
+  monthlyEmailLimit: null,
+  dailyEmailLimit: null,
+  domainLimit: null,
+  contactLimit: null,
+  logRetentionDays: 3650,
+};
+
 export interface WorkspaceUsage {
   plan: PlanSpec;
+  isSuperAdmin: boolean;
   subscriptionStatus: string;
   currentPeriodEnd: string | null;
   hasStripeCustomer: boolean;
@@ -85,7 +98,7 @@ export async function getWorkspaceUsage(userId: string): Promise<WorkspaceUsage>
 
   const [userRes, monthRes, dayRes, domRes, contactRes] = await Promise.all([
     query(
-      `SELECT plan, subscription_status, current_period_end, stripe_customer_id
+      `SELECT email, plan, subscription_status, current_period_end, stripe_customer_id
          FROM users WHERE id = $1 LIMIT 1`,
       [userId]
     ).catch(() => ({ rows: [{}] })),
@@ -116,14 +129,16 @@ export async function getWorkspaceUsage(userId: string): Promise<WorkspaceUsage>
   ]);
 
   const u = (userRes.rows[0] || {}) as {
+    email?: string;
     plan?: string;
     subscription_status?: string;
     current_period_end?: string | null;
     stripe_customer_id?: string | null;
   };
 
-  const tier = normalizePlanTier(u.plan);
-  const plan = PLANS[tier];
+  const superAdmin = isSuperAdminEmail(u.email);
+  const tier = superAdmin ? "enterprise" : normalizePlanTier(u.plan);
+  const plan = superAdmin ? SUPER_ADMIN_PLAN : PLANS[tier];
   const emailsThisMonth = Number(monthRes.rows[0]?.count ?? 0);
   const emailsToday = Number(dayRes.rows[0]?.count ?? 0);
   const domainsCount = Number(domRes.rows[0]?.count ?? 0);
@@ -138,8 +153,9 @@ export async function getWorkspaceUsage(userId: string): Promise<WorkspaceUsage>
 
   return {
     plan,
-    subscriptionStatus: u.subscription_status || "active",
-    currentPeriodEnd: u.current_period_end || null,
+    isSuperAdmin: superAdmin,
+    subscriptionStatus: superAdmin ? "unlimited" : u.subscription_status || "active",
+    currentPeriodEnd: superAdmin ? null : u.current_period_end || null,
     hasStripeCustomer: Boolean(u.stripe_customer_id),
     emailsThisMonth,
     emailsToday,
@@ -160,7 +176,10 @@ export class QuotaExceededError extends Error {
 /** Check if the workspace is allowed to send `count` additional emails under its current plan. */
 export async function assertCanSendEmails(userId: string, count = 1): Promise<void> {
   if (process.env.ENFORCE_PLAN_QUOTAS === "false") return;
+  if (await isSuperAdminUser(userId)) return;
+
   const usage = await getWorkspaceUsage(userId);
+  if (usage.isSuperAdmin) return;
   const { plan } = usage;
 
   if (plan.dailyEmailLimit !== null && usage.emailsToday + count > plan.dailyEmailLimit) {
@@ -178,6 +197,8 @@ export async function assertCanSendEmails(userId: string, count = 1): Promise<vo
 /** Check if the workspace can add another sending domain under its current plan. */
 export async function assertCanAddDomain(userId: string, domainName: string): Promise<void> {
   if (process.env.ENFORCE_PLAN_QUOTAS === "false") return;
+  if (await isSuperAdminUser(userId)) return;
+
   // Re-adding an already owned domain does not consume a new slot
   const existing = await query(
     "SELECT id FROM domains WHERE user_id = $1 AND LOWER(domain) = LOWER($2) LIMIT 1",
@@ -186,6 +207,7 @@ export async function assertCanAddDomain(userId: string, domainName: string): Pr
   if (existing.rows.length > 0) return;
 
   const usage = await getWorkspaceUsage(userId);
+  if (usage.isSuperAdmin) return;
   const { plan } = usage;
   if (plan.domainLimit !== null && usage.domainsCount >= plan.domainLimit) {
     throw new QuotaExceededError(

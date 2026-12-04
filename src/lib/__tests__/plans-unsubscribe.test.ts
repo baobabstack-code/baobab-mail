@@ -69,3 +69,52 @@ describe("SaaS plans & quota definitions", () => {
     expect(PLANS.enterprise.monthlyEmailLimit).toBeNull();
   });
 });
+
+import { isSuperAdminEmail } from "../superadmin";
+import { extractBareAddress, parseRawMime } from "../inboxes";
+
+describe("Super Admin unrestricted access", () => {
+  it("recognizes nyasha@baobabstack.co.zw case-insensitively and rejects others", () => {
+    expect(isSuperAdminEmail("nyasha@baobabstack.co.zw")).toBe(true);
+    expect(isSuperAdminEmail("NYASHA@BaobabStack.co.zw")).toBe(true);
+    expect(isSuperAdminEmail("user@example.com")).toBe(false);
+    expect(isSuperAdminEmail(null)).toBe(false);
+  });
+});
+
+describe("Domain Inboxes MIME parser", () => {
+  it("extracts display name and bare email address", () => {
+    expect(extractBareAddress('"Jane Doe" <Jane@Example.com>')).toEqual({
+      name: "Jane Doe",
+      email: "jane@example.com",
+    });
+    expect(extractBareAddress("support@pianolingo.online")).toEqual({
+      name: "",
+      email: "support@pianolingo.online",
+    });
+  });
+
+  it("parses multipart MIME email with plain text and HTML parts", () => {
+    const raw = [
+      "From: Alice <alice@example.com>",
+      "To: support@pianolingo.online",
+      "Subject: Need help",
+      'Content-Type: multipart/alternative; boundary="bnd123"',
+      "",
+      "--bnd123",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Hello plain text!",
+      "--bnd123",
+      "Content-Type: text/html; charset=utf-8",
+      "",
+      "<p>Hello <b>HTML</b>!</p>",
+      "--bnd123--",
+    ].join("\r\n");
+
+    const parsed = parseRawMime(raw);
+    expect(parsed.headers.subject).toBe("Need help");
+    expect(parsed.text).toBe("Hello plain text!");
+    expect(parsed.html).toBe("<p>Hello <b>HTML</b>!</p>");
+  });
+});
