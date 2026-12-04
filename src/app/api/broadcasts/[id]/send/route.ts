@@ -6,6 +6,8 @@ import { parseAddress } from "@/lib/email-provider/brevo";
 import { renderTemplateString } from "@/lib/template-engine";
 import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { findSuppressedRecipients } from "@/lib/suppressions";
+import { assertCanSendEmails, QuotaExceededError } from "@/lib/plans";
+import { buildListUnsubscribeHeaders, buildUnsubscribeUrl } from "@/lib/unsubscribe";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -75,6 +77,15 @@ export async function POST(
       );
     }
 
+    try {
+      await assertCanSendEmails(auth.userId, recipients.length);
+    } catch (qErr) {
+      if (qErr instanceof QuotaExceededError) {
+        return cors(NextResponse.json({ error: qErr.message }, { status: 429 }));
+      }
+      throw qErr;
+    }
+
     await query(
       "UPDATE broadcasts SET status = 'sending', domain_id = $1, total_recipients = $2 WHERE id = $3",
       [domain.id, recipients.length, id]
@@ -85,12 +96,22 @@ export async function POST(
     let failedCount = 0;
 
     for (const contact of recipients) {
+      const unsubPayload = {
+        u: auth.userId,
+        e: contact.email,
+        a: broadcast.audience_id,
+        c: contact.id,
+      };
+      const unsubscribeUrl = buildUnsubscribeUrl(unsubPayload);
+      const unsubHeaders = buildListUnsubscribeHeaders(unsubPayload);
+
       const vars = {
         email: contact.email,
         first_name: contact.first_name || "",
         last_name: contact.last_name || "",
         FIRST_NAME: contact.first_name || "",
         LAST_NAME: contact.last_name || "",
+        unsubscribe_url: unsubscribeUrl,
       };
 
       const renderedSubject = renderTemplateString(broadcast.subject, vars);
@@ -109,6 +130,8 @@ export async function POST(
           subject: renderedSubject,
           html: renderedHtml,
           text: renderedText,
+          headers: unsubHeaders,
+          configurationSet: domain.ses_configuration_set || undefined,
         });
 
         await query(

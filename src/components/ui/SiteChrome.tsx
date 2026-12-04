@@ -13,7 +13,7 @@ import { site } from "@/config/site";
 
 export const NAV_LINKS = [
   { href: "/#features", label: "Features" },
-  { href: "/#integrate", label: "Developers" },
+  { href: "/docs", label: "Docs" },
   { href: "/pricing", label: "Pricing" },
   { href: "/tools/email-dns-checker", label: "DNS Checker" },
 ] as const;
@@ -122,7 +122,10 @@ export function SiteFooter() {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)" }}>Tools</div>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)" }}>Developers</div>
+            <AppLink href="/docs" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              API documentation
+            </AppLink>
             <AppLink
               href="/tools/email-dns-checker"
               style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}

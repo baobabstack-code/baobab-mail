@@ -7,6 +7,7 @@ const pages: Array<{
   priority: number;
 }> = [
   { path: "", changeFrequency: "weekly", priority: 1 },
+  { path: "/docs", changeFrequency: "weekly", priority: 0.9 },
   { path: "/pricing", changeFrequency: "monthly", priority: 0.9 },
   { path: "/tools/email-dns-checker", changeFrequency: "monthly", priority: 0.75 },
 ];

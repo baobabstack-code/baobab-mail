@@ -386,6 +386,43 @@ class ApiClient {
     return this.request(`/suppressions/${id}`, { method: "DELETE" });
   }
 
+  // Billing & Quotas
+  async getBilling() {
+    return this.request("/billing");
+  }
+
+  async createCheckoutSession(plan: "pro" | "scale") {
+    return this.request("/billing/checkout", { method: "POST", body: JSON.stringify({ plan }) });
+  }
+
+  async createBillingPortal() {
+    return this.request("/billing/portal", { method: "POST" });
+  }
+
+  // Auth Recovery & Verification
+  async forgotPassword(email: string) {
+    return this.request("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) });
+  }
+
+  async resetPassword(token: string, password: string) {
+    return this.request("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    });
+  }
+
+  async verifyEmailToken(token: string) {
+    return this.request("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) });
+  }
+
+  async resendVerificationEmail() {
+    return this.request("/auth/resend-verification", { method: "POST" });
+  }
+
+  async processScheduledEmails() {
+    return this.request("/cron/process-scheduled", { method: "POST" });
+  }
+
   // Provider
   async getProvider(): Promise<{
     data: { name: "ses" | "brevo"; label: string; smtpMode: "per-domain" | "shared" };

@@ -1,0 +1,323 @@
+"use client";
+
+import { useState } from "react";
+import { ArrowRight, BookOpen, Check, Copy, Play, Terminal } from "lucide-react";
+import { SiteShell } from "./ui/SiteChrome";
+import { Container, Eyebrow } from "./ui/Layout";
+import { LinkButton } from "./ui/links";
+import { Badge, Button, Field } from "./ui/primitives";
+import CopyField, { copyText } from "./ui/CopyField";
+import { useNotify } from "./ui/toast";
+import { site } from "@/config/site";
+
+const API_BASE = `${site.url}/api`;
+
+const ENDPOINTS = [
+  {
+    id: "send-email",
+    method: "POST",
+    path: "/api/emails",
+    title: "Send an email",
+    summary: "Send a single transactional email, attach files, schedule for later, or render a saved template. Supports Idempotency-Key header.",
+    body: {
+      from: "Hello <hello@yourdomain.com>",
+      to: ["customer@example.com"],
+      subject: "Welcome to Baobab Mail",
+      html: "<h1>Welcome!</h1><p>Your account is ready.</p>",
+      reply_to: ["support@yourdomain.com"],
+      tags: [{ name: "category", value: "onboarding" }],
+    },
+    response: {
+      id: "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794",
+      from: "Hello <hello@yourdomain.com>",
+      to: ["customer@example.com"],
+      created_at: "2026-12-04T10:30:00.000Z",
+    },
+  },
+  {
+    id: "batch-emails",
+    method: "POST",
+    path: "/api/emails/batch",
+    title: "Send batch emails (up to 100)",
+    summary: "Trigger up to 100 transactional emails in one HTTP call. Suppressed recipients and plan quotas are checked automatically.",
+    body: [
+      {
+        from: "Hello <hello@yourdomain.com>",
+        to: ["alice@example.com"],
+        subject: "Invoice #1042",
+        html: "<p>Your receipt is attached.</p>",
+      },
+      {
+        from: "Hello <hello@yourdomain.com>",
+        to: ["bob@example.com"],
+        subject: "Invoice #1043",
+        html: "<p>Your receipt is attached.</p>",
+      },
+    ],
+    response: {
+      data: [{ id: "e1b8..." }, { id: "c9d2..." }],
+    },
+  },
+  {
+    id: "schedule-email",
+    method: "POST",
+    path: "/api/emails (scheduled_at)",
+    title: "Schedule & cancel emails",
+    summary: "Pass an ISO-8601 scheduled_at timestamp to queue an email for future delivery. Cancel anytime via POST /api/emails/:id/cancel.",
+    body: {
+      from: "Hello <hello@yourdomain.com>",
+      to: ["customer@example.com"],
+      subject: "Your trial ends tomorrow",
+      html: "<p>Upgrade anytime from your workspace.</p>",
+      scheduled_at: "2026-12-05T09:00:00Z",
+    },
+    response: {
+      id: "7bc1...",
+      scheduled_at: "2026-12-05T09:00:00.000Z",
+      created_at: "2026-12-04T10:30:00.000Z",
+    },
+  },
+  {
+    id: "templates",
+    method: "POST",
+    path: "/api/templates",
+    title: "Templates & variables",
+    summary: "Save reusable HTML templates with {{variable}} placeholders and pass template_id + variables when calling POST /api/emails.",
+    body: {
+      name: "Welcome Email",
+      subject: "Welcome {{first_name}}!",
+      html_content: "<h1>Hi {{first_name}}</h1><p>Welcome to {{product}}.</p>",
+      status: "published",
+    },
+    response: {
+      object: "template",
+      data: { id: "tpl_...", name: "Welcome Email", status: "published" },
+    },
+  },
+  {
+    id: "audiences",
+    method: "POST",
+    path: "/api/audiences/:id/contacts",
+    title: "Audiences & contacts",
+    summary: "Sync subscribers into Audiences for Broadcasts. Broadcasts automatically attach RFC 8058 one-click List-Unsubscribe headers.",
+    body: {
+      email: "tariro@example.com",
+      first_name: "Tariro",
+      last_name: "Moyo",
+      unsubscribed: false,
+    },
+    response: {
+      object: "contact",
+      data: { id: "ct_...", email: "tariro@example.com", unsubscribed: false },
+    },
+  },
+  {
+    id: "suppressions",
+    method: "GET",
+    path: "/api/suppressions",
+    title: "Suppression list",
+    summary: "Inspect or manage hard bounces, complaints, unsubscribes, and manual blocks. All sends check this list automatically.",
+    body: {
+      email: "bounced@example.com",
+      reason: "manual",
+      note: "User requested opt-out",
+    },
+    response: {
+      object: "list",
+      data: [{ id: "sup_...", email: "bounced@example.com", reason: "hard_bounce" }],
+    },
+  },
+  {
+    id: "webhooks",
+    method: "POST",
+    path: "/api/webhooks",
+    title: "Outbound webhooks (HMAC-SHA256)",
+    summary: "Subscribe your backend to email.sent, email.delivered, email.bounced, email.complained, email.opened, and email.clicked events.",
+    body: {
+      endpoint_url: "https://api.yourdomain.com/webhooks/baobab",
+      events: ["email.delivered", "email.bounced", "email.complained"],
+      description: "Production handler",
+    },
+    response: {
+      object: "webhook",
+      data: { id: "wh_...", signing_secret: "whsec_...", enabled: true },
+    },
+  },
+] as const;
+
+export default function DocsPageBody() {
+  const notify = useNotify();
+  const [selectedId, setSelectedId] = useState<string>(ENDPOINTS[0].id);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Interactive cURL Playground state
+  const [playFrom, setPlayFrom] = useState("Hello <hello@yourdomain.com>");
+  const [playTo, setPlayTo] = useState("customer@example.com");
+  const [playSubject, setPlaySubject] = useState("Hello from Baobab Mail");
+  const [playHtml, setPlayHtml] = useState("<strong>It works!</strong>");
+
+  const active = ENDPOINTS.find((e) => e.id === selectedId) ?? ENDPOINTS[0];
+
+  const liveCurl = `curl -X POST "${API_BASE}/emails" \\
+  -H "Authorization: Bearer $BAOBAB_MAIL_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '${JSON.stringify(
+    {
+      from: playFrom,
+      to: [playTo],
+      subject: playSubject,
+      html: playHtml,
+    },
+    null,
+    2
+  )}'`;
+
+  const onCopy = async (id: string, text: string) => {
+    if (await copyText(text)) {
+      setCopiedId(id);
+      notify.success("Copied to clipboard");
+      setTimeout(() => setCopiedId(null), 1600);
+    }
+  };
+
+  return (
+    <SiteShell>
+      <section style={{ padding: "56px 0 36px", background: "var(--bg-hero)", borderBottom: "1px solid var(--border-subtle)" }}>
+        <Container>
+          <div style={{ maxWidth: 740, display: "flex", flexDirection: "column", gap: 14 }}>
+            <Eyebrow>
+              <BookOpen size={13} /> API Documentation
+            </Eyebrow>
+            <h1 className="rs-h1" style={{ fontSize: "clamp(32px, 4.5vw, 48px)" }}>
+              {site.name} API Reference
+            </h1>
+            <p className="rs-lead">
+              Drop-in Resend-compatible REST API and SMTP relay. Authenticate with a <code className="rs-mono">bm_...</code>{" "}
+              Bearer token from your dashboard and start sending in minutes.
+            </p>
+            <div style={{ maxWidth: 460 }}>
+              <CopyField label="Base URL (RESEND_BASE_URL)" value={API_BASE} />
+            </div>
+          </div>
+        </Container>
+      </section>
+
+      <section style={{ padding: "44px 0 80px" }}>
+        <Container>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24, alignItems: "start" }}>
+            {/* Endpoint Index */}
+            <div className="rs-card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+              <div className="rs-nav-group-label" style={{ paddingTop: 4 }}>
+                Endpoints
+              </div>
+              {ENDPOINTS.map((ep) => (
+                <button
+                  key={ep.id}
+                  type="button"
+                  className="rs-nav-item"
+                  aria-current={ep.id === active.id ? "page" : undefined}
+                  onClick={() => setSelectedId(ep.id)}
+                  style={{ justifyContent: "space-between" }}
+                >
+                  <span>{ep.title}</span>
+                  <Badge tone={ep.method === "POST" ? "info" : "success"}>
+                    <span className="rs-mono">{ep.method}</span>
+                  </Badge>
+                </button>
+              ))}
+              <div style={{ height: 1, background: "var(--border-subtle)", margin: "10px 4px" }} />
+              <LinkButton href="/login?mode=signup" variant="primary" size="sm" icon={<ArrowRight size={13} />} iconPosition="after">
+                Get your API key
+              </LinkButton>
+            </div>
+
+            {/* Active Endpoint Details */}
+            <div style={{ gridColumn: "span 2", display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
+              <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <Badge tone={active.method === "POST" ? "info" : "success"}>
+                    <span className="rs-mono">{active.method}</span>
+                  </Badge>
+                  <code className="rs-mono" style={{ fontSize: 13.5, color: "var(--text-primary)" }}>
+                    {active.path}
+                  </code>
+                </div>
+                <h2 className="rs-h3" style={{ fontSize: 22 }}>
+                  {active.title}
+                </h2>
+                <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14.5 }}>{active.summary}</p>
+
+                <div className="rs-code-window">
+                  <div className="rs-code-head">
+                    <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                      Request payload
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onCopy(`req-${active.id}`, JSON.stringify(active.body, null, 2))}
+                    >
+                      {copiedId === `req-${active.id}` ? <Check size={13} /> : <Copy size={13} />} Copy
+                    </Button>
+                  </div>
+                  <pre className="rs-code-pre">
+                    <code>{JSON.stringify(active.body, null, 2)}</code>
+                  </pre>
+                </div>
+
+                <div className="rs-code-window">
+                  <div className="rs-code-head">
+                    <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                      200 OK Response
+                    </span>
+                  </div>
+                  <pre className="rs-code-pre">
+                    <code>{JSON.stringify(active.response, null, 2)}</code>
+                  </pre>
+                </div>
+              </div>
+
+              {/* Interactive cURL Playground */}
+              <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Play size={16} style={{ color: "var(--accent-emerald)" }} />
+                  <h2 className="rs-h3">Interactive Request Builder</h2>
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
+                  Customize the fields below to generate a ready-to-run cURL request for your terminal.
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+                  <Field label="From">
+                    <input className="rs-input" value={playFrom} onChange={(e) => setPlayFrom(e.target.value)} />
+                  </Field>
+                  <Field label="To">
+                    <input className="rs-input" value={playTo} onChange={(e) => setPlayTo(e.target.value)} />
+                  </Field>
+                  <Field label="Subject">
+                    <input className="rs-input" value={playSubject} onChange={(e) => setPlaySubject(e.target.value)} />
+                  </Field>
+                  <Field label="HTML">
+                    <input className="rs-input" value={playHtml} onChange={(e) => setPlayHtml(e.target.value)} />
+                  </Field>
+                </div>
+                <div className="rs-code-window">
+                  <div className="rs-code-head">
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)" }}>
+                      <Terminal size={13} /> cURL command
+                    </span>
+                    <Button variant="ghost" size="sm" onClick={() => onCopy("curl-play", liveCurl)}>
+                      {copiedId === "curl-play" ? <Check size={13} /> : <Copy size={13} />} Copy cURL
+                    </Button>
+                  </div>
+                  <pre className="rs-code-pre">
+                    <code>{liveCurl}</code>
+                  </pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Container>
+      </section>
+    </SiteShell>
+  );
+}

@@ -232,6 +232,31 @@ export default function EmailLogsTab() {
     }
   };
 
+  const [processingScheduled, setProcessingScheduled] = useState(false);
+
+  const handleProcessScheduled = async () => {
+    setProcessingScheduled(true);
+    try {
+      const res = await api.processScheduledEmails();
+      const sent = Number(res?.sent ?? 0);
+      const failed = Number(res?.failed ?? 0);
+      if (sent === 0 && failed === 0) {
+        notify.info("No scheduled emails are due right now");
+      } else {
+        notify.success(
+          `Processed scheduled queue`,
+          `${sent} sent${failed > 0 ? `, ${failed} failed` : ""}`
+        );
+        load();
+      }
+    } catch (error) {
+      notify.error("Couldn't process scheduled emails", errorMessage(error));
+    } finally {
+      setProcessingScheduled(false);
+    }
+  };
+
+  const hasScheduled = emails.some((e) => e.status === "scheduled") || filters.status === "scheduled";
   const verifiedDomains = domains.filter((d) => d.status === "verified");
 
   return (
@@ -241,6 +266,13 @@ export default function EmailLogsTab() {
         description="Inspect every transactional and broadcast email, delivery timelines, and send test emails."
         actions={
           <>
+            {hasScheduled ? (
+              <Tooltip content="Dispatch all scheduled emails whose send time has arrived">
+                <Button variant="secondary" loading={processingScheduled} onClick={handleProcessScheduled}>
+                  <Clock size={14} /> Send due scheduled
+                </Button>
+              </Tooltip>
+            ) : null}
             <Button variant="secondary" onClick={load} disabled={loading}>
               <RefreshCw size={14} /> Refresh
             </Button>

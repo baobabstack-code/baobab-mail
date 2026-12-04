@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Lock, Mail, User } from "lucide-react";
+import { ArrowLeft, Lock, Mail, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { api } from "@/lib/api";
 import { site } from "@/config/site";
 import BrandLogo from "./ui/BrandLogo";
 import { AppLink } from "./ui/links";
@@ -11,17 +12,19 @@ import ThemeToggle from "./ui/ThemeToggle";
 
 export default function LoginForm() {
   const { login, register } = useAuth();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get("mode") === "signup") setMode("signup");
+      if (sp.get("mode") === "forgot") setMode("forgot");
     }
   }, []);
 
@@ -29,8 +32,15 @@ export default function LoginForm() {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setNotice("");
     try {
-      if (mode === "signup") {
+      if (mode === "forgot") {
+        const res = await api.forgotPassword(email.trim());
+        setNotice(
+          res?.message ||
+            "If an account exists for that email, a password reset link has been sent."
+        );
+      } else if (mode === "signup") {
         await register(email, password, name);
       } else {
         await login(email, password);
@@ -71,41 +81,52 @@ export default function LoginForm() {
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, textAlign: "center" }}>
           <BrandLogo size="large" href="/" />
           <h1 style={{ margin: "4px 0 0", fontSize: 21, fontWeight: 600, letterSpacing: "-0.02em" }}>
-            {mode === "signup" ? `Create your ${site.name} account` : `Sign in to ${site.name}`}
+            {mode === "forgot"
+              ? "Reset your password"
+              : mode === "signup"
+              ? `Create your ${site.name} account`
+              : `Sign in to ${site.name}`}
           </h1>
           <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-            {mode === "signup"
+            {mode === "forgot"
+              ? "Enter your account email and we will send you a secure password reset link."
+              : mode === "signup"
               ? "Start sending transactional emails and broadcasts in minutes."
               : "Manage emails, broadcasts, templates, audiences, domains, and API keys."}
           </p>
         </div>
 
-        <div className="rs-segmented" style={{ width: "100%", display: "grid", gridTemplateColumns: "1fr 1fr" }}>
-          <button
-            type="button"
-            className="rs-seg-btn"
-            aria-pressed={mode === "signin"}
-            onClick={() => {
-              setMode("signin");
-              setError("");
-            }}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            className="rs-seg-btn"
-            aria-pressed={mode === "signup"}
-            onClick={() => {
-              setMode("signup");
-              setError("");
-            }}
-          >
-            Create account
-          </button>
-        </div>
+        {mode !== "forgot" ? (
+          <div className="rs-segmented" style={{ width: "100%", display: "grid", gridTemplateColumns: "1fr 1fr" }}>
+            <button
+              type="button"
+              className="rs-seg-btn"
+              aria-pressed={mode === "signin"}
+              onClick={() => {
+                setMode("signin");
+                setError("");
+                setNotice("");
+              }}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              className="rs-seg-btn"
+              aria-pressed={mode === "signup"}
+              onClick={() => {
+                setMode("signup");
+                setError("");
+                setNotice("");
+              }}
+            >
+              Create account
+            </button>
+          </div>
+        ) : null}
 
         {error ? <Alert intent="error">{error}</Alert> : null}
+        {notice ? <Alert intent="success">{notice}</Alert> : null}
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {mode === "signup" ? (
@@ -147,47 +168,101 @@ export default function LoginForm() {
             </div>
           </Field>
 
-          <Field
-            label="Password"
-            required
-            hint={mode === "signup" ? "Minimum 8 characters." : undefined}
-          >
-            <div className="rs-input-wrap">
-              <span className="rs-input-icon-left">
-                <Lock size={15} />
-              </span>
-              <input
-                type="password"
-                name="password"
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                className="rs-input rs-input-with-left"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={loading}
-                required
-                minLength={mode === "signup" ? 8 : 1}
-              />
+          {mode !== "forgot" ? (
+            <Field
+              label="Password"
+              required
+              hint={mode === "signup" ? "Minimum 8 characters." : undefined}
+            >
+              <div className="rs-input-wrap">
+                <span className="rs-input-icon-left">
+                  <Lock size={15} />
+                </span>
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  className="rs-input rs-input-with-left"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
+                  required
+                  minLength={mode === "signup" ? 8 : 1}
+                />
+              </div>
+            </Field>
+          ) : null}
+
+          {mode === "signin" ? (
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: -6 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("forgot");
+                  setError("");
+                  setNotice("");
+                }}
+                style={{
+                  background: "none",
+                  border: "none",
+                  padding: 0,
+                  color: "var(--accent)",
+                  fontSize: 12.5,
+                  cursor: "pointer",
+                }}
+              >
+                Forgot password?
+              </button>
             </div>
-          </Field>
+          ) : null}
 
           <Button
             type="submit"
             variant="primary"
             size="lg"
             loading={loading}
-            disabled={!email || !password}
+            disabled={!email || (mode !== "forgot" && !password)}
             style={{ width: "100%", marginTop: 4 }}
           >
-            {mode === "signup" ? "Create account" : "Sign in"}
+            {mode === "forgot"
+              ? "Send reset link"
+              : mode === "signup"
+              ? "Create account"
+              : "Sign in"}
           </Button>
         </form>
 
-        <div style={{ textAlign: "center", fontSize: 13 }}>
-          <AppLink href="/" style={{ color: "var(--text-secondary)" }}>
-            ← Back to {site.name}
-          </AppLink>
-        </div>
+        {mode === "forgot" ? (
+          <div style={{ textAlign: "center" }}>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setError("");
+                setNotice("");
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                color: "var(--text-secondary)",
+                fontSize: 13,
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
+              <ArrowLeft size={13} /> Back to sign in
+            </button>
+          </div>
+        ) : (
+          <div style={{ textAlign: "center", fontSize: 13 }}>
+            <AppLink href="/" style={{ color: "var(--text-secondary)" }}>
+              ← Back to {site.name}
+            </AppLink>
+          </div>
+        )}
       </div>
     </div>
   );

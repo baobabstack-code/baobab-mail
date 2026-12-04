@@ -1,0 +1,89 @@
+import { query } from "./database";
+import { getEmailProvider } from "./email-provider";
+import { site } from "@/config/site";
+
+/**
+ * Resolve a verified sender address for system auth emails (password reset,
+ * email verification). Uses AUTH_FROM_EMAIL if configured, otherwise picks
+ * the earliest verified sending domain in the workspace.
+ */
+async function resolveSystemFromAddress(): Promise<string | null> {
+  if (process.env.AUTH_FROM_EMAIL) {
+    return process.env.AUTH_FROM_EMAIL;
+  }
+  try {
+    const res = await query(
+      "SELECT domain FROM domains WHERE status = 'verified' ORDER BY created_at ASC LIMIT 1"
+    );
+    if (res.rows[0]?.domain) {
+      return `${site.name} <no-reply@${res.rows[0].domain}>`;
+    }
+  } catch {
+    // Ignore DB lookup errors
+  }
+  return null;
+}
+
+export async function sendPasswordResetEmail(toEmail: string, resetUrl: string): Promise<boolean> {
+  const from = await resolveSystemFromAddress();
+  if (!from) {
+    console.warn("No verified domain or AUTH_FROM_EMAIL configured to deliver password reset email.");
+    return false;
+  }
+
+  try {
+    await getEmailProvider().sendEmail({
+      from,
+      to: [toEmail],
+      subject: `Reset your ${site.name} password`,
+      html: `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:32px;color:#111113;">
+          <h1 style="font-size:20px;margin:0 0 12px;">Reset your ${site.name} password</h1>
+          <p style="font-size:14px;line-height:1.6;color:#3f3f46;margin:0 0 20px;">
+            We received a request to reset your password. Click the button below to choose a new password. This link expires in 1 hour.
+          </p>
+          <a href="${resetUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:500;font-size:14px;">
+            Reset password →
+          </a>
+          <p style="font-size:12px;color:#71717a;margin-top:24px;">
+            If you didn&apos;t request this, you can safely ignore this email.
+          </p>
+        </div>
+      `,
+      text: `Reset your ${site.name} password: ${resetUrl}\n\nThis link expires in 1 hour.`,
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to send password reset email:", err);
+    return false;
+  }
+}
+
+export async function sendEmailVerificationEmail(toEmail: string, verifyUrl: string): Promise<boolean> {
+  const from = await resolveSystemFromAddress();
+  if (!from) return false;
+
+  try {
+    await getEmailProvider().sendEmail({
+      from,
+      to: [toEmail],
+      subject: `Verify your ${site.name} email address`,
+      html: `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:32px;color:#111113;">
+          <h1 style="font-size:20px;margin:0 0 12px;">Verify your email address</h1>
+          <p style="font-size:14px;line-height:1.6;color:#3f3f46;margin:0 0 20px;">
+            Welcome to ${site.name}! Click the button below to verify your workspace email address.
+          </p>
+          <a href="${verifyUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:500;font-size:14px;">
+            Verify email →
+          </a>
+        </div>
+      `,
+      text: `Verify your ${site.name} email address: ${verifyUrl}`,
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to send verification email:", err);
+    return false;
+  }
+}

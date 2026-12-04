@@ -162,6 +162,16 @@ export default function CommandPalette({
         run: () => onStartTour(),
       },
       {
+        id: "api-docs",
+        label: "Open API Documentation & SDK Guide",
+        group: "Actions",
+        keywords: "docs api reference curl sdk webhooks smtp",
+        icon: <ExternalLink size={15} />,
+        run: () => {
+          window.location.href = "/docs";
+        },
+      },
+      {
         id: "dns-checker",
         label: "Open Email DNS Readiness Checker",
         group: "Actions",

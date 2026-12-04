@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyJWT } from "@/lib/auth";
+import { query } from "@/lib/database";
 
 function cors(response: NextResponse) {
   response.headers.set("Access-Control-Allow-Origin", "*");
@@ -8,12 +9,11 @@ function cors(response: NextResponse) {
   return response;
 }
 
-export async function GET(request: NextRequest) {
-  // Handle CORS preflight
-  if (request.method === "OPTIONS") {
-    return cors(new NextResponse(null, { status: 200 }));
-  }
+export async function OPTIONS() {
+  return cors(new NextResponse(null, { status: 200 }));
+}
 
+export async function GET(request: NextRequest) {
   try {
     // Check authorization
     const authHeader = request.headers.get("authorization");
@@ -33,10 +33,29 @@ export async function GET(request: NextRequest) {
       ));
     }
 
+    let enriched: Record<string, unknown> = { ...user };
+    try {
+      const res = await query(
+        "SELECT name, email_verified, plan FROM users WHERE id = $1 LIMIT 1",
+        [user.id]
+      );
+      if (res.rows[0]) {
+        const row = res.rows[0] as { name?: string; email_verified?: boolean; plan?: string };
+        enriched = {
+          ...user,
+          name: row.name ?? user.name,
+          email_verified: Boolean(row.email_verified),
+          plan: row.plan || "free",
+        };
+      }
+    } catch {
+      // Fall back gracefully to JWT payload if extra columns aren't present yet
+    }
+
     return cors(NextResponse.json({
       success: true,
       data: {
-        user: user,
+        user: enriched,
       },
     }));
   } catch (error) {

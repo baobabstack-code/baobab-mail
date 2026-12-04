@@ -9,6 +9,7 @@ import { logApiRequest } from "@/lib/api-logs";
 import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { renderTemplateString } from "@/lib/template-engine";
 import { findSuppressedRecipients } from "@/lib/suppressions";
+import { assertCanSendEmails, QuotaExceededError } from "@/lib/plans";
 
 const attachmentSchema = z.object({
   filename: z.string(),
@@ -257,6 +258,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    try {
+      await assertCanSendEmails(auth.userId, 1);
+    } catch (qErr) {
+      if (qErr instanceof QuotaExceededError) {
+        return cors(NextResponse.json({ error: qErr.message }, { status: 429 }));
+      }
+      throw qErr;
+    }
+
     const { record: tagRecord, list: tagList } = normalizeTags(tags);
     const provider = getEmailProvider();
 
@@ -376,7 +386,9 @@ export async function POST(request: NextRequest) {
         text,
         attachments: providerAttachments,
         replyTo: reply_to,
+        headers,
         tags: tagRecord,
+        configurationSet: domain.ses_configuration_set || undefined,
       });
     } catch (sendError) {
       const reason = sendError instanceof Error ? sendError.message : String(sendError);

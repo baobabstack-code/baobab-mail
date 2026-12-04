@@ -45,11 +45,22 @@ export async function transaction<T>(
 }
 
 // Database types (kept from Supabase version)
+export type PlanTier = "free" | "pro" | "scale" | "enterprise";
+
 export interface User {
   id: string;
   email: string;
   password_hash: string;
   name?: string;
+  plan?: PlanTier;
+  stripe_customer_id?: string | null;
+  stripe_subscription_id?: string | null;
+  subscription_status?: string | null;
+  current_period_end?: string | null;
+  email_verified?: boolean;
+  verification_token?: string | null;
+  reset_token?: string | null;
+  reset_token_expires_at?: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -8,6 +8,7 @@ import { query } from "@/lib/database";
 import { logApiRequest } from "@/lib/api-logs";
 import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { findSuppressedRecipients } from "@/lib/suppressions";
+import { assertCanSendEmails, QuotaExceededError } from "@/lib/plans";
 import { sendEmailSchema } from "../route";
 
 const batchSchema = z.array(sendEmailSchema).min(1).max(100);
@@ -28,6 +29,16 @@ export async function POST(request: NextRequest) {
   try {
     rawBody = await request.json();
     const items = batchSchema.parse(rawBody);
+
+    try {
+      await assertCanSendEmails(auth.userId, items.length);
+    } catch (qErr) {
+      if (qErr instanceof QuotaExceededError) {
+        return cors(NextResponse.json({ error: qErr.message }, { status: 429 }));
+      }
+      throw qErr;
+    }
+
     const provider = getEmailProvider();
 
     const userDomainsRes = await query("SELECT * FROM domains WHERE user_id = $1 AND status = 'verified'", [
@@ -78,6 +89,8 @@ export async function POST(request: NextRequest) {
         html: item.html,
         text: item.text,
         replyTo: item.reply_to,
+        headers: item.headers,
+        configurationSet: domain.ses_configuration_set || undefined,
       });
 
       const logged = await query(

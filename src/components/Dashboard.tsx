@@ -146,6 +146,12 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
   const [active, setActive] = useState<NavKey>("emails");
   const [provider, setProvider] = useState<ProviderInfo | null>(null);
+  const [usage, setUsage] = useState<{
+    planName: string;
+    emailsThisMonth: number;
+    monthlyLimit: number | null;
+    monthlyPercent: number;
+  } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Command palette & guided product tour
@@ -158,6 +164,20 @@ export default function Dashboard() {
       .getProvider()
       .then((r) => setProvider(r.data))
       .catch(() => setProvider(null));
+    api
+      .getBilling?.()
+      ?.then((r) => {
+        const u = r?.data?.usage;
+        if (u?.plan) {
+          setUsage({
+            planName: u.plan.name,
+            emailsThisMonth: u.emailsThisMonth ?? 0,
+            monthlyLimit: u.plan.monthlyEmailLimit ?? null,
+            monthlyPercent: u.monthlyPercent ?? 0,
+          });
+        }
+      })
+      .catch(() => setUsage(null));
   }, []);
 
   // Global Cmd+K / Ctrl+K shortcut for Command Palette
@@ -228,23 +248,78 @@ export default function Dashboard() {
       </nav>
 
       <div className="rs-sidebar-foot">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "6px 8px",
-            borderRadius: 8,
-            background: "var(--bg-subtle)",
-            border: "1px solid var(--border-subtle)",
-            fontSize: 12,
-          }}
-        >
-          <span style={{ color: "var(--text-muted)" }}>API Status</span>
-          <Badge tone="success" dot>
-            Operational
-          </Badge>
-        </div>
+        {usage ? (
+          <button
+            type="button"
+            onClick={() => {
+              setActive("settings");
+              onSelect?.();
+            }}
+            title="View plan & usage details in Settings → Billing & Usage"
+            style={{
+              width: "100%",
+              textAlign: "left",
+              padding: "8px 10px",
+              borderRadius: 8,
+              background: "var(--bg-subtle)",
+              border: "1px solid var(--border-subtle)",
+              cursor: "pointer",
+              display: "flex",
+              flexDirection: "column",
+              gap: 5,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5 }}>
+              <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{usage.planName} Plan</span>
+              <span style={{ color: "var(--text-muted)" }}>
+                {usage.emailsThisMonth.toLocaleString()}
+                {usage.monthlyLimit !== null ? ` / ${usage.monthlyLimit.toLocaleString()}` : " sent"}
+              </span>
+            </div>
+            {usage.monthlyLimit !== null ? (
+              <div
+                style={{
+                  height: 5,
+                  borderRadius: 999,
+                  background: "var(--bg-surface)",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    height: "100%",
+                    width: `${Math.min(100, usage.monthlyPercent)}%`,
+                    background:
+                      usage.monthlyPercent >= 90
+                        ? "var(--accent-rose)"
+                        : usage.monthlyPercent >= 75
+                        ? "var(--accent-amber)"
+                        : "var(--accent)",
+                    borderRadius: 999,
+                  }}
+                />
+              </div>
+            ) : null}
+          </button>
+        ) : (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "6px 8px",
+              borderRadius: 8,
+              background: "var(--bg-subtle)",
+              border: "1px solid var(--border-subtle)",
+              fontSize: 12,
+            }}
+          >
+            <span style={{ color: "var(--text-muted)" }}>API Status</span>
+            <Badge tone="success" dot>
+              Operational
+            </Badge>
+          </div>
+        )}
 
         <button
           type="button"
@@ -258,6 +333,15 @@ export default function Dashboard() {
           <Compass size={14} />
           <span>Product Tour</span>
         </button>
+
+        <Link
+          href="/docs"
+          className="rs-nav-item"
+          style={{ textDecoration: "none", fontSize: 12.5 }}
+        >
+          <ExternalLink size={14} />
+          <span>API Docs</span>
+        </Link>
 
         <Link
           href="/tools/email-dns-checker"
@@ -360,6 +444,14 @@ export default function Dashboard() {
             </Tooltip>
 
             <ThemeToggle />
+
+            <Link
+              href="/docs"
+              className="rs-btn rs-btn-ghost rs-btn-sm"
+              style={{ textDecoration: "none" }}
+            >
+              Docs
+            </Link>
 
             <Link
               href="/pricing"

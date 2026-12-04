@@ -35,6 +35,33 @@ jest.mock("@/lib/api", () => ({
     getApiKeys: jest.fn().mockResolvedValue({ data: { apiKeys: [] } }),
     getTeamMembers: jest.fn().mockResolvedValue({ data: { members: [] } }),
     getSuppressions: jest.fn().mockResolvedValue({ data: [] }),
+    getBilling: jest.fn().mockResolvedValue({
+      data: {
+        usage: {
+          plan: {
+            id: "free",
+            name: "Free",
+            priceMonthly: 0,
+            monthlyEmailLimit: 3000,
+            dailyEmailLimit: 100,
+            domainLimit: 1,
+            contactLimit: 1000,
+            logRetentionDays: 1,
+          },
+          subscriptionStatus: "active",
+          currentPeriodEnd: null,
+          hasStripeCustomer: false,
+          emailsThisMonth: 12,
+          emailsToday: 2,
+          domainsCount: 1,
+          contactsCount: 5,
+          monthlyPercent: 1,
+          dailyPercent: 2,
+        },
+        plans: [],
+        stripeConfigured: false,
+      },
+    }),
   },
 }));
 

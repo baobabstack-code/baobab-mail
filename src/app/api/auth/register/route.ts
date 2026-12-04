@@ -1,7 +1,10 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createUser, generateJWT } from "@/lib/auth";
 import { query } from "@/lib/database";
+import { sendEmailVerificationEmail } from "@/lib/transactional-auth";
+import { site } from "@/config/site";
 
 const registerSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -21,6 +24,12 @@ export async function POST(request: NextRequest) {
 
     const user = await createUser(email, body.password, body.name?.trim());
     const token = generateJWT({ id: user.id, email: user.email, name: user.name });
+
+    // Best-effort email verification token & welcome verification email
+    const verifyToken = crypto.randomBytes(32).toString("hex");
+    await query("UPDATE users SET verification_token = $1 WHERE id = $2", [verifyToken, user.id]).catch(() => {});
+    const base = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
+    void sendEmailVerificationEmail(user.email, `${base}/verify-email?token=${encodeURIComponent(verifyToken)}`);
 
     return NextResponse.json(
       {

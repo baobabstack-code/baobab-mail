@@ -34,7 +34,9 @@ export interface SendEmailOptions {
   text?: string;
   attachments?: EmailAttachment[];
   replyTo?: string[];
+  headers?: Record<string, string>;
   tags?: Record<string, string>;
+  configurationSet?: string;
 }
 
 export interface SESVerificationResult {
@@ -43,12 +45,15 @@ export interface SESVerificationResult {
 }
 
 export async function sendEmail(options: SendEmailOptions): Promise<string> {
-  const { from, to, cc, bcc, subject, html, text, replyTo, tags } = options;
+  const { from, to, cc, bcc, subject, html, text, replyTo, tags, headers, configurationSet } = options;
 
-  if (options.attachments && options.attachments.length > 0) {
-    // Use raw email for attachments
+  const hasCustomHeaders = headers && Object.keys(headers).length > 0;
+  if ((options.attachments && options.attachments.length > 0) || hasCustomHeaders) {
+    // Use raw email when attachments or custom headers (e.g. List-Unsubscribe) are present
     return sendRawEmail(options);
   }
+
+  const configSet = configurationSet || process.env.SES_CONFIGURATION_SET || undefined;
 
   const command = new SendEmailCommand({
     Source: from,
@@ -78,6 +83,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<string> {
       },
     },
     ReplyToAddresses: replyTo,
+    ConfigurationSetName: configSet,
     Tags: tags
       ? Object.entries(tags).map(([Name, Value]) => ({ Name, Value }))
       : undefined,
@@ -98,22 +104,36 @@ export async function sendRawEmail(options: SendEmailOptions): Promise<string> {
     text,
     attachments = [],
     replyTo,
+    headers,
+    tags,
+    configurationSet,
   } = options;
 
-  // Build raw email
-  const boundary = `----=_NextPart_${Date.now()}_${Math.random().toString(36)}`;
+  // Build raw MIME email
+  const boundary = `----=_NextPart_${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const recipients = [...to, ...(cc || []), ...(bcc || [])];
 
   let rawMessage = "";
 
-  // Headers
+  // Standard headers
   rawMessage += `From: ${from}\r\n`;
   rawMessage += `To: ${to.join(", ")}\r\n`;
   if (cc && cc.length > 0) rawMessage += `Cc: ${cc.join(", ")}\r\n`;
-  if (replyTo && replyTo.length > 0)
-    rawMessage += `Reply-To: ${replyTo.join(", ")}\r\n`;
-  rawMessage += `Subject: ${subject}\r\n`;
+  if (replyTo && replyTo.length > 0) rawMessage += `Reply-To: ${replyTo.join(", ")}\r\n`;
+  rawMessage += `Subject: ${subject.replace(/[\r\n]+/g, " ")}\r\n`;
   rawMessage += `MIME-Version: 1.0\r\n`;
+
+  // Custom headers (sanitized against header injection)
+  if (headers) {
+    for (const [k, v] of Object.entries(headers)) {
+      const safeKey = k.replace(/[\r\n:]+/g, "").trim();
+      const safeVal = String(v).replace(/[\r\n]+/g, " ").trim();
+      if (safeKey && safeVal) {
+        rawMessage += `${safeKey}: ${safeVal}\r\n`;
+      }
+    }
+  }
+
   rawMessage += `Content-Type: multipart/mixed; boundary="${boundary}"\r\n\r\n`;
 
   // Body parts
@@ -145,9 +165,15 @@ export async function sendRawEmail(options: SendEmailOptions): Promise<string> {
 
   rawMessage += `--${boundary}--\r\n`;
 
+  const configSet = configurationSet || process.env.SES_CONFIGURATION_SET || undefined;
+
   const command = new SendRawEmailCommand({
     Source: from,
     Destinations: recipients,
+    ConfigurationSetName: configSet,
+    Tags: tags
+      ? Object.entries(tags).map(([Name, Value]) => ({ Name, Value }))
+      : undefined,
     RawMessage: {
       Data: new TextEncoder().encode(rawMessage),
     },

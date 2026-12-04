@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
 import { addDomain, getUserDomains } from "@/lib/domains";
+import { assertCanAddDomain, QuotaExceededError } from "@/lib/plans";
 
 const addDomainSchema = z.object({
   domain: z.string().min(1, "Domain is required"),
@@ -59,6 +60,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validatedData = addDomainSchema.parse(body);
     const { domain } = validatedData;
+
+    try {
+      await assertCanAddDomain(auth.userId, domain);
+    } catch (qErr) {
+      if (qErr instanceof QuotaExceededError) {
+        return cors(NextResponse.json({ error: qErr.message }, { status: 403 }));
+      }
+      throw qErr;
+    }
 
     const result = await addDomain(auth.userId, domain);
 
