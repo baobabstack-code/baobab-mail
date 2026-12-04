@@ -10,7 +10,7 @@ jest.mock("@/lib/api", () => ({
     verifyDomain: jest.fn(),
     deleteDomain: jest.fn(),
     updateDomain: jest.fn(),
-    retryDigitalOceanDNS: jest.fn(),
+    refreshDomainDns: jest.fn(),
     createSmtpCredentials: jest.fn(),
     deleteSmtpCredentials: jest.fn(),
   },

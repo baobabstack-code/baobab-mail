@@ -3,19 +3,16 @@ import { query } from "@/lib/database";
 import { getEmailProvider } from "@/lib/email-provider";
 import { assertDomainProvider } from "@/lib/domains";
 import type { Domain } from "@/lib/database";
-import { verifyJWT } from "@/lib/auth";
+import { resolveRequestAuth, cors } from "@/lib/middleware";
 
 export const dynamic = "force-dynamic";
 
-function cors(response: NextResponse) {
-  response.headers.set("Access-Control-Allow-Origin", "*");
-  response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
-  return response;
+export async function OPTIONS() {
+  return cors(new NextResponse(null, { status: 200 }));
 }
 
 /**
- * Generate SMTP credentials for a domain
+ * Generate or retrieve SMTP credentials for a verified domain
  * POST /api/domains/:id/smtp
  */
 export async function POST(
@@ -25,106 +22,104 @@ export async function POST(
   try {
     const { id } = await params;
 
-    // Check authorization
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return cors(NextResponse.json(
-        { error: "Missing or invalid authorization header" },
-        { status: 401 }
-      ));
+    const auth = await resolveRequestAuth(req);
+    if (!auth) {
+      return cors(
+        NextResponse.json(
+          { error: "Missing or invalid authorization header" },
+          { status: 401 }
+        )
+      );
     }
 
-    const token = authHeader.substring(7);
-    const user = verifyJWT(token);
-    if (!user) {
-      return cors(NextResponse.json(
-        { error: "Invalid or expired token" },
-        { status: 401 }
-      ));
-    }
-
-    // Get domain details
     const domainResult = await query(
       "SELECT * FROM domains WHERE id = $1 AND user_id = $2",
-      [id, user.id]
+      [id, auth.userId]
     );
 
     if (domainResult.rows.length === 0) {
-      return cors(NextResponse.json(
-        { error: "Domain not found" },
-        { status: 404 }
-      ));
+      return cors(
+        NextResponse.json({ error: "Domain not found" }, { status: 404 })
+      );
     }
 
     const domain = domainResult.rows[0];
 
-    // Check if domain is verified
     if (domain.status !== "verified") {
-      return cors(NextResponse.json(
-        { error: "Domain must be verified before creating SMTP credentials" },
-        { status: 400 }
-      ));
+      return cors(
+        NextResponse.json(
+          { error: "Domain must be verified before creating SMTP credentials" },
+          { status: 400 }
+        )
+      );
     }
 
     const provider = getEmailProvider();
     try {
       assertDomainProvider(domain as Domain);
     } catch (e) {
-      return cors(NextResponse.json({ error: (e as Error).message }, { status: 409 }));
+      return cors(
+        NextResponse.json({ error: (e as Error).message }, { status: 409 })
+      );
     }
 
-    // Account-wide SMTP login (Brevo): return it, never store it per domain
+    // Account-wide SMTP login: return it without storing per domain
     if (provider.smtpMode === "shared") {
       const shared = provider.getSharedSmtpCredentials?.() ?? null;
       if (!shared) {
-        return cors(NextResponse.json(
-          {
-            error: `${provider.label} SMTP is not configured. Set BREVO_SMTP_LOGIN and BREVO_SMTP_KEY to enable it.`,
-          },
-          { status: 400 }
-        ));
+        return cors(
+          NextResponse.json(
+            { error: "SMTP relay is not configured for this workspace." },
+            { status: 400 }
+          )
+        );
       }
       return cors(NextResponse.json({ success: true, credentials: shared }));
     }
 
-    // Check if SMTP credentials already exist
+    // Return existing per-domain SMTP credentials idempotently if already saved
     if (domain.smtp_credentials) {
-      return cors(NextResponse.json(
-        {
-          error: "SMTP credentials already exist for this domain",
-          credentials: domain.smtp_credentials
-        },
-        { status: 400 }
-      ));
+      return cors(
+        NextResponse.json({
+          success: true,
+          credentials: domain.smtp_credentials,
+        })
+      );
     }
 
-    // Create SMTP credentials
+    // Create or derive SMTP credentials
     const smtpCreds = await provider.createSmtpCredentials!(domain.domain);
 
-    // Store credentials in database
-    await query(
-      "UPDATE domains SET smtp_credentials = $1 WHERE id = $2",
-      [JSON.stringify(smtpCreds), id]
-    );
+    // Only persist per-domain credentials; shared/derived credentials are computed dynamically
+    if (!smtpCreds.shared) {
+      await query("UPDATE domains SET smtp_credentials = $1 WHERE id = $2", [
+        JSON.stringify(smtpCreds),
+        id,
+      ]);
+    }
 
-    return cors(NextResponse.json({
-      success: true,
-      credentials: smtpCreds
-    }));
+    return cors(
+      NextResponse.json({
+        success: true,
+        credentials: smtpCreds,
+      })
+    );
   } catch (error) {
     console.error("Error creating SMTP credentials:", error);
-    return cors(NextResponse.json(
-      {
-        error: "Failed to create SMTP credentials",
-        details: error instanceof Error ? error.message : String(error)
-      },
-      { status: 500 }
-    ));
+    return cors(
+      NextResponse.json(
+        {
+          error: "Failed to load SMTP credentials",
+          details: error instanceof Error ? error.message : String(error),
+        },
+        { status: 500 }
+      )
+    );
   }
 }
 
 /**
- * Delete SMTP credentials for a domain
+ * Delete per-domain SMTP credentials for a domain
  * DELETE /api/domains/:id/smtp
  */
 export async function DELETE(
@@ -134,70 +129,63 @@ export async function DELETE(
   try {
     const { id } = await params;
 
-    // Check authorization
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return cors(NextResponse.json(
-        { error: "Missing or invalid authorization header" },
-        { status: 401 }
-      ));
+    const auth = await resolveRequestAuth(req);
+    if (!auth) {
+      return cors(
+        NextResponse.json(
+          { error: "Missing or invalid authorization header" },
+          { status: 401 }
+        )
+      );
     }
 
-    const token = authHeader.substring(7);
-    const user = verifyJWT(token);
-    if (!user) {
-      return cors(NextResponse.json(
-        { error: "Invalid or expired token" },
-        { status: 401 }
-      ));
-    }
-
-    // Get domain details
     const domainResult = await query(
       "SELECT * FROM domains WHERE id = $1 AND user_id = $2",
-      [id, user.id]
+      [id, auth.userId]
     );
 
     if (domainResult.rows.length === 0) {
-      return cors(NextResponse.json(
-        { error: "Domain not found" },
-        { status: 404 }
-      ));
+      return cors(
+        NextResponse.json({ error: "Domain not found" }, { status: 404 })
+      );
     }
 
     const domain = domainResult.rows[0];
-
     const provider = getEmailProvider();
-    if (provider.smtpMode === "shared") {
-      return cors(NextResponse.json(
-        {
-          error: `${provider.label} uses one SMTP login for the whole account. Manage it in your ${provider.label} dashboard.`,
-        },
-        { status: 400 }
-      ));
+
+    if (provider.smtpMode === "shared" || !domain.smtp_credentials) {
+      return cors(
+        NextResponse.json(
+          {
+            error: "Shared workspace SMTP credentials cannot be revoked per domain.",
+          },
+          { status: 400 }
+        )
+      );
     }
 
-    // Delete SMTP credentials from AWS
-    await provider.deleteSmtpCredentials!(domain.domain);
+    await provider.deleteSmtpCredentials?.(domain.domain);
 
-    // Remove credentials from database
-    await query(
-      "UPDATE domains SET smtp_credentials = NULL WHERE id = $1",
-      [id]
+    await query("UPDATE domains SET smtp_credentials = NULL WHERE id = $1", [
+      id,
+    ]);
+
+    return cors(
+      NextResponse.json({
+        success: true,
+        message: "SMTP credentials deleted successfully",
+      })
     );
-
-    return cors(NextResponse.json({
-      success: true,
-      message: "SMTP credentials deleted successfully"
-    }));
   } catch (error) {
     console.error("Error deleting SMTP credentials:", error);
-    return cors(NextResponse.json(
-      {
-        error: "Failed to delete SMTP credentials",
-        details: error instanceof Error ? error.message : String(error)
-      },
-      { status: 500 }
-    ));
+    return cors(
+      NextResponse.json(
+        {
+          error: "Failed to delete SMTP credentials",
+          details: error instanceof Error ? error.message : String(error),
+        },
+        { status: 500 }
+      )
+    );
   }
 }

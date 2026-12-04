@@ -63,7 +63,8 @@ function formatDate(value: string) {
   });
 }
 
-export default function DomainsTab({ provider }: { provider?: ProviderInfo | null }) {
+export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
+  void _props;
   const notify = useNotify();
 
   const [domains, setDomains] = useState<Domain[]>([]);
@@ -77,8 +78,6 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
   const [smtp, setSmtp] = useState<{ domain: Domain; credentials: SmtpCredentials } | null>(null);
   const [toDelete, setToDelete] = useState<Domain | null>(null);
   const [smtpToDelete, setSmtpToDelete] = useState<Domain | null>(null);
-
-  const providerLabel = provider?.label ?? "your email provider";
 
   const load = useCallback(async () => {
     try {
@@ -138,9 +137,9 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
   const refreshDns = async (domain: Domain) => {
     setBusyId(domain.id);
     try {
-      const response = await api.retryDigitalOceanDNS(domain.id);
+      const response = await api.refreshDomainDns(domain.id);
       if (response.data?.dnsRecords) replaceDomain({ id: domain.id, dns_records: response.data.dnsRecords });
-      notify.success("DNS records synced", response.message);
+      notify.success("DNS records refreshed", response.message);
     } catch (error) {
       await load();
       notify.warning("Records refreshed", errorMessage(error));
@@ -511,11 +510,12 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
         {smtp ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {smtp.credentials.shared ? (
-              <Alert intent="info" title="Shared provider SMTP">
-                These SMTP credentials are shared across your {providerLabel} account.
+              <Alert intent="info" title="SMTP relay credentials">
+                Use these credentials with STARTTLS on port {smtp.credentials.port} to send from{" "}
+                {smtp.domain.domain}.
               </Alert>
             ) : (
-              <Alert intent="success" title="Per-domain IAM SMTP credentials">
+              <Alert intent="success" title="Domain SMTP credentials">
                 <ShieldCheck size={14} style={{ verticalAlign: "middle", marginRight: 4 }} />
                 Scoped exclusively to {smtp.domain.domain}.
               </Alert>

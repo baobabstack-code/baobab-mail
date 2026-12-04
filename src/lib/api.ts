@@ -116,7 +116,7 @@ class ApiClient {
     return this.request(`/domains/${id}/verify`, { method: "POST" });
   }
 
-  async retryDigitalOceanDNS(id: string) {
+  async refreshDomainDns(id: string) {
     return this.request(`/domains/${id}/retry-dns`, { method: "POST" });
   }
 

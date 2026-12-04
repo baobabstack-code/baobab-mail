@@ -251,20 +251,21 @@ export function generateDNSRecords(
   verificationToken: string,
   dkimTokens: string[] = []
 ) {
+  const region = process.env.AWS_REGION || "us-east-1";
   const records = [
     {
       type: "TXT",
       name: `_amazonses.${domain}`,
       value: verificationToken,
       ttl: 300,
-      description: "SES Domain Verification",
+      description: "Domain Verification",
     },
     {
       type: "MX",
       name: domain,
-      value: "10 inbound-smtp.us-east-1.amazonaws.com.", // Trailing dot required by Digital Ocean
+      value: `10 inbound-smtp.${region}.amazonaws.com.`,
       ttl: 300,
-      description: "SES Inbound Email",
+      description: "Inbound Mail (MX)",
     },
     {
       type: "TXT",

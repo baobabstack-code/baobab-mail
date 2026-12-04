@@ -1,11 +1,6 @@
 import { query } from "./database";
 import { getEmailProvider, getProviderName } from "./email-provider";
 import type { ProviderName } from "./email-provider";
-import {
-  setupDomainDNS,
-  verifyDomainOwnership,
-  type DODomainRecord,
-} from "./digitalocean";
 import type { Domain } from "./database";
 
 export interface DNSRecord {
@@ -20,7 +15,6 @@ export interface DomainSetupResult {
   domain: Domain;
   dnsRecords: DNSRecord[];
   sesConfigurationSet?: string;
-  digitalOceanRecords?: DNSRecord[];
   setupInstructions: string;
 }
 
@@ -38,15 +32,6 @@ function safeParseDNSRecords(dnsRecords: unknown): DNSRecord[] {
     return dnsRecords;
   }
   return [];
-}
-
-function convertDORecordToDNSRecord(doRecord: DODomainRecord): DNSRecord {
-  return {
-    type: doRecord.type,
-    name: doRecord.name,
-    value: doRecord.data,
-    ttl: doRecord.ttl,
-  };
 }
 
 function withParsedRecords(row: Domain): Domain {
@@ -71,35 +56,8 @@ export function assertDomainProvider(domain: Domain): void {
   }
 }
 
-/** Push records to DigitalOcean when the domain is hosted there. Never throws. */
-export async function syncDnsToDigitalOcean(
-  domainName: string,
-  dnsRecords: DNSRecord[]
-): Promise<{ records: DNSRecord[]; instructions: string }> {
-  try {
-    if (!(await verifyDomainOwnership(domainName))) {
-      return {
-        records: [],
-        instructions:
-          "Add the DNS records below at your DNS provider, then click Verify.",
-      };
-    }
-    const doRecords = await setupDomainDNS(
-      domainName,
-      dnsRecords.map((r) => ({ ...r, ttl: r.ttl ?? 300 }))
-    );
-    return {
-      records: doRecords.map(convertDORecordToDNSRecord),
-      instructions: "DNS records have been created automatically in DigitalOcean.",
-    };
-  } catch (error) {
-    console.warn("DigitalOcean DNS setup failed:", error);
-    return {
-      records: [],
-      instructions: "Add the DNS records below at your DNS provider, then click Verify.",
-    };
-  }
-}
+const DEFAULT_DNS_INSTRUCTIONS =
+  "Publish the DNS records below at your DNS provider, then click Verify.";
 
 export async function addDomain(
   userId: string,
@@ -120,7 +78,6 @@ export async function addDomain(
   try {
     const setup = await provider.setupDomain(domainName, existing?.verification_token);
     const dnsRecords: DNSRecord[] = setup.dnsRecords;
-    const dns = await syncDnsToDigitalOcean(domainName, dnsRecords);
 
     const result = existing
       ? await query(
@@ -160,10 +117,9 @@ export async function addDomain(
       domain: withParsedRecords(result.rows[0]),
       dnsRecords,
       sesConfigurationSet: setup.configurationSet,
-      digitalOceanRecords: dns.records,
       setupInstructions: existing
-        ? `Domain already exists. ${dns.instructions}`
-        : dns.instructions,
+        ? `Domain already exists. ${DEFAULT_DNS_INSTRUCTIONS}`
+        : DEFAULT_DNS_INSTRUCTIONS,
     };
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error);

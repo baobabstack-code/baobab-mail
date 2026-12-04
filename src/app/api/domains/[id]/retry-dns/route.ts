@@ -1,19 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
-import {
-  getDomainById,
-  refreshDomainDnsRecords,
-  syncDnsToDigitalOcean,
-} from "@/lib/domains";
-import { verifyDomainOwnership } from "@/lib/digitalocean";
+import { getDomainById, refreshDomainDnsRecords } from "@/lib/domains";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
 }
 
 /**
- * Refresh a domain's required DNS records (SPF, DKIM, DMARC, verification)
- * and optionally auto-sync them if the domain is managed via DigitalOcean.
+ * Refresh a domain's required DNS records (SPF, DKIM, DMARC, verification).
  * POST /api/domains/:id/retry-dns
  */
 export async function POST(
@@ -43,20 +37,8 @@ export async function POST(
 
     try {
       const dnsRecords = await refreshDomainDnsRecords(domain);
-
-      let createdRecords: unknown[] = [];
-      let setupInstructions =
+      const setupInstructions =
         "Publish the DNS records below at your DNS provider (Cloudflare, Namecheap, GoDaddy, Route 53, etc.), then click Verify.";
-      let message = `DNS records refreshed for ${domainName}.`;
-
-      if (process.env.DO_API_TOKEN && (await verifyDomainOwnership(domainName))) {
-        const dns = await syncDnsToDigitalOcean(domainName, dnsRecords);
-        createdRecords = dns.records;
-        setupInstructions = dns.instructions;
-        if (dns.records.length > 0) {
-          message = `DNS records refreshed and synced (${dns.records.length} records).`;
-        }
-      }
 
       return cors(
         NextResponse.json({
@@ -64,10 +46,9 @@ export async function POST(
           data: {
             domain: domainName,
             dnsRecords,
-            createdRecords,
             setupInstructions,
           },
-          message,
+          message: `DNS records refreshed for ${domainName}.`,
         })
       );
     } catch (error: unknown) {
