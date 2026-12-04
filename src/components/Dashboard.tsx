@@ -155,6 +155,7 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
   const [active, setActive] = useState<NavKey>("overview");
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
+  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [provider, setProvider] = useState<ProviderInfo | null>(null);
   const [usage, setUsage] = useState<{
     planName: string;
@@ -215,6 +216,11 @@ export default function Dashboard() {
     }
     const valid = NAV_ITEMS.find((n) => n.key === tab);
     if (valid) setActive(valid.key);
+  }, []);
+
+  const handleUseTemplate = useCallback((templateId: string, target: "inboxes" | "emails" = "inboxes") => {
+    setPendingTemplateId(templateId);
+    setActive(target);
   }, []);
 
   const startTour = useCallback(() => {
@@ -511,10 +517,21 @@ export default function Dashboard() {
 
         <main className="rs-dash-content">
           {active === "overview" && <OverviewTab onNavigate={navigateTo} />}
-          {active === "emails" && <EmailLogsTab />}
-          {active === "inboxes" && <InboxesTab onNavigate={navigateTo} />}
+          {active === "emails" && (
+            <EmailLogsTab
+              initialTemplateId={pendingTemplateId}
+              onConsumedInitialTemplate={() => setPendingTemplateId(null)}
+            />
+          )}
+          {active === "inboxes" && (
+            <InboxesTab
+              onNavigate={navigateTo}
+              initialTemplateId={pendingTemplateId}
+              onConsumedInitialTemplate={() => setPendingTemplateId(null)}
+            />
+          )}
           {active === "broadcasts" && <BroadcastsTab />}
-          {active === "templates" && <TemplatesTab />}
+          {active === "templates" && <TemplatesTab onUseTemplate={handleUseTemplate} />}
           {active === "audiences" && <AudiencesTab />}
           {active === "domains" && <DomainsTab provider={provider} />}
           {active === "suppressions" && <SuppressionsTab />}

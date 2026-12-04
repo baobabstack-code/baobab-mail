@@ -11,6 +11,7 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  Send,
   Smartphone,
   Sparkles,
   Trash2,
@@ -52,7 +53,11 @@ const SAMPLE_TEMPLATES_CSV = `name,subject,domain,category,html_content,status
 PianoLingo Welcome,Welcome to PianoLingo {{first_name}}!,pianolingo.online,welcome,"<h1>Welcome {{first_name}}!</h1><p>Start your first piano lesson today.</p>",published
 Scholaris Parent Alert,Term update for {{student_name}},scholaris.co.zw,newsletter,"<h2>Term Update</h2><p>Hi {{first_name}}, view progress for {{student_name}}.</p>",published`;
 
-export default function TemplatesTab() {
+export default function TemplatesTab({
+  onUseTemplate,
+}: {
+  onUseTemplate?: (templateId: string, target?: "inboxes" | "emails") => void;
+} = {}) {
   const notify = useNotify();
   const [viewMode, setViewMode] = useViewMode("templates");
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -331,8 +336,7 @@ export default function TemplatesTab() {
     setEditorOpen(true);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveTemplate = async (andUseInInbox = false) => {
     if (!form.name.trim()) return;
     setSaving(true);
     try {
@@ -342,20 +346,30 @@ export default function TemplatesTab() {
         from_email: form.from_email.trim() || null,
         variables: detectedVars.map((key) => ({ key, fallback: testValues[key] || "", type: "string" })),
       };
+      let savedId = editingId;
       if (editingId) {
         await api.updateTemplate(editingId, payload);
         notify.success("Template updated");
       } else {
-        await api.createTemplate(payload);
-        notify.success("Template created");
+        const created = await api.createTemplate(payload);
+        savedId = created?.data?.id || created?.id || null;
+        notify.success("Template created — ready to use in Inbox & Emails");
       }
       setEditorOpen(false);
-      load();
+      await load();
+      if (andUseInInbox && savedId && onUseTemplate) {
+        onUseTemplate(savedId, "inboxes");
+      }
     } catch (error) {
       notify.error("Couldn't save template", errorMessage(error));
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveTemplate(false);
   };
 
   const handleDelete = async () => {
@@ -533,7 +547,12 @@ export default function TemplatesTab() {
                 <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
                   Updated {new Date(t.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                 </span>
-                <div style={{ display: "flex", gap: 6 }}>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {onUseTemplate ? (
+                    <Button variant="primary" size="sm" onClick={() => onUseTemplate(t.id, "inboxes")}>
+                      <Send size={13} /> Use
+                    </Button>
+                  ) : null}
                   <Button variant="secondary" size="sm" onClick={() => setSnippetTemplate(t)}>
                     <Code2 size={13} /> API
                   </Button>
@@ -613,6 +632,11 @@ export default function TemplatesTab() {
                     </td>
                     <td>
                       <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
+                        {onUseTemplate ? (
+                          <Button variant="primary" size="sm" onClick={() => onUseTemplate(t.id, "inboxes")}>
+                            <Send size={13} /> Use
+                          </Button>
+                        ) : null}
                         <Button variant="secondary" size="sm" onClick={() => setSnippetTemplate(t)}>
                           <Code2 size={13} /> API
                         </Button>
@@ -969,6 +993,17 @@ export default function TemplatesTab() {
             <Button variant="secondary" onClick={() => setEditorOpen(false)} disabled={saving}>
               Cancel
             </Button>
+            {onUseTemplate ? (
+              <Button
+                type="button"
+                variant="secondary"
+                loading={saving}
+                disabled={!form.name.trim() || !form.subject.trim()}
+                onClick={() => void saveTemplate(true)}
+              >
+                <Send size={13} /> Save &amp; Use in Inbox
+              </Button>
+            ) : null}
             <Button type="submit" form="template-form" variant="primary" loading={saving}>
               Save template
             </Button>

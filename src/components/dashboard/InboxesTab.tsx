@@ -6,12 +6,15 @@ import {
   ArrowLeft,
   AtSign,
   Code2,
+  Eye,
+  FileCode2,
   FileText,
   Forward,
   Globe,
   Inbox as InboxIcon,
   Mail,
   MailOpen,
+  PenSquare,
   Plus,
   RefreshCw,
   Reply,
@@ -31,6 +34,14 @@ import { PageHeader, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import CopyField from "../ui/CopyField";
 import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
+import {
+  TemplatePickerSelect,
+  TemplateVariableInputs,
+  buildTemplateVarDefaults,
+  renderComposedTemplate,
+  stripHtmlToText,
+  type TemplateOption,
+} from "../ui/TemplatePicker";
 import { errorMessage, useNotify } from "../ui/toast";
 
 const SAMPLE_INBOXES_CSV = `address,display_name,forward_to
@@ -142,11 +153,20 @@ function formatShortDate(iso: string): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) => void }) {
+export default function InboxesTab({
+  onNavigate,
+  initialTemplateId,
+  onConsumedInitialTemplate,
+}: {
+  onNavigate?: (tab: string) => void;
+  initialTemplateId?: string | null;
+  onConsumedInitialTemplate?: () => void;
+}) {
   const notify = useNotify();
 
   const [domains, setDomains] = useState<DomainOption[]>([]);
   const [inboxes, setInboxes] = useState<InboxItem[]>([]);
+  const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [messages, setMessages] = useState<MessageSummary[]>([]);
   const [loadingInboxes, setLoadingInboxes] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -164,7 +184,26 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [viewMode, setViewMode] = useState<"html" | "text">("html");
   const [replyText, setReplyText] = useState("");
+  const [replyTemplateId, setReplyTemplateId] = useState("");
+  const [replyHtml, setReplyHtml] = useState("");
+  const [replyVars, setReplyVars] = useState<Record<string, string>>({});
+  const [replyEditHtml, setReplyEditHtml] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
+
+  // Compose Email modal (with instant template support)
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composeSending, setComposeSending] = useState(false);
+  const [composeMode, setComposeMode] = useState<"write" | "preview">("write");
+  const [composeForm, setComposeForm] = useState({
+    from: "",
+    inbox_id: "",
+    to: "",
+    subject: "",
+    html: "",
+    text: "",
+    template_id: "",
+  });
+  const [composeVars, setComposeVars] = useState<Record<string, string>>({});
 
   // Drawers & Modals
   const [manageOpen, setManageOpen] = useState(false);
@@ -189,10 +228,15 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
   const loadBase = useCallback(async () => {
     setLoadingInboxes(true);
     try {
-      const [domRes, inbRes] = await Promise.all([api.getDomains(), api.getInboxes()]);
+      const [domRes, inbRes, tplRes] = await Promise.all([
+        api.getDomains(),
+        api.getInboxes(),
+        api.getTemplates().catch(() => ({ data: [] })),
+      ]);
       const domList: DomainOption[] = domRes.data?.domains || [];
       setDomains(domList);
       setInboxes(inbRes.data?.inboxes || []);
+      setTemplates(Array.isArray(tplRes?.data) ? tplRes.data : []);
       if (domList.length > 0) {
         setInboxForm((f) => (f.domain_id ? f : { ...f, domain_id: domList[0].id }));
       }
@@ -254,6 +298,10 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
     setSelectedId(msg.id);
     setLoadingDetail(true);
     setReplyText("");
+    setReplyTemplateId("");
+    setReplyHtml("");
+    setReplyVars({});
+    setReplyEditHtml(false);
     try {
       const res = await api.getInboxMessage(msg.id);
       const detail: FullMessage = res.data.message;
@@ -388,14 +436,63 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
     }
   };
 
+  const activeReplyTemplate = useMemo(
+    () => templates.find((t) => t.id === replyTemplateId) || null,
+    [templates, replyTemplateId]
+  );
+
+  const renderedReply = useMemo(
+    () =>
+      renderComposedTemplate(
+        { html: replyHtml, text: replyText },
+        replyVars,
+        activeReplyTemplate?.variables
+      ),
+    [replyHtml, replyText, replyVars, activeReplyTemplate]
+  );
+
+  const handleSelectReplyTemplate = (id: string, tpl: TemplateOption | null) => {
+    setReplyTemplateId(id);
+    if (!tpl) {
+      setReplyHtml("");
+      setReplyVars({});
+      setReplyEditHtml(false);
+      return;
+    }
+    const senderRaw = (selectedMsg?.from_name || selectedMsg?.from_email?.split("@")[0] || "").trim();
+    const firstName = senderRaw.split(/[\s._-]+/)[0] || "";
+    const seed: Record<string, string> = {};
+    if (firstName) seed.first_name = firstName.charAt(0).toUpperCase() + firstName.slice(1);
+    if (selectedMsg?.from_email) seed.email = selectedMsg.from_email;
+    setReplyHtml(tpl.html_content || "");
+    setReplyText(tpl.text_content || "");
+    setReplyVars(buildTemplateVarDefaults(tpl, seed));
+    setReplyEditHtml(false);
+  };
+
   const sendReply = async () => {
-    if (!selectedMsg || !replyText.trim() || sendingReply) return;
+    if (!selectedMsg || sendingReply) return;
+    const hasTemplateHtml = Boolean(replyTemplateId && renderedReply.html.trim());
+    const hasPlainText = Boolean(replyText.trim());
+    if (!hasTemplateHtml && !hasPlainText) return;
+
     setSendingReply(true);
     try {
-      const res = await api.replyToInboxMessage(selectedMsg.id, { text: replyText.trim() });
+      const payload = hasTemplateHtml
+        ? {
+            html: renderedReply.html,
+            text: renderedReply.text || stripHtmlToText(renderedReply.html),
+          }
+        : { text: replyText.trim() };
+
+      const res = await api.replyToInboxMessage(selectedMsg.id, payload);
       const sentReply: ThreadMessage = res.data.reply;
       setThread((t) => [...t, sentReply]);
       setReplyText("");
+      setReplyTemplateId("");
+      setReplyHtml("");
+      setReplyVars({});
+      setReplyEditHtml(false);
       notify.success(`Reply sent from ${selectedMsg.inbox_address}`);
     } catch (err) {
       notify.error("Couldn't send reply", errorMessage(err));
@@ -409,16 +506,203 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
     await sendReply();
   };
 
+  const resolveSenderForDomain = useCallback(
+    (domainId?: string | null, domainName?: string | null) => {
+      const matchingInbox =
+        (domainId && inboxes.find((i) => i.domain_id === domainId && !i.is_catch_all)) ||
+        (domainId && inboxes.find((i) => i.domain_id === domainId)) ||
+        (domainName && inboxes.find((i) => i.domain_name.toLowerCase() === domainName.toLowerCase())) ||
+        null;
+      if (matchingInbox) {
+        const addr = matchingInbox.is_catch_all
+          ? `hello@${matchingInbox.domain_name}`
+          : matchingInbox.address;
+        const from = matchingInbox.display_name ? `${matchingInbox.display_name} <${addr}>` : addr;
+        return { from, inbox_id: matchingInbox.id };
+      }
+      if (domainName) {
+        return { from: `hello@${domainName}`, inbox_id: "" };
+      }
+      const curInbox = inboxes.find((i) => i.id === selectedInboxId) || inboxes[0] || null;
+      if (curInbox) {
+        const addr = curInbox.is_catch_all ? `hello@${curInbox.domain_name}` : curInbox.address;
+        return {
+          from: curInbox.display_name ? `${curInbox.display_name} <${addr}>` : addr,
+          inbox_id: curInbox.id,
+        };
+      }
+      const verified = domains.find((d) => d.status === "verified") || domains[0];
+      return { from: verified ? `hello@${verified.domain}` : "", inbox_id: "" };
+    },
+    [inboxes, selectedInboxId, domains]
+  );
+
+  const openComposeModal = useCallback(
+    async (preselectTemplateId?: string) => {
+      // Always refresh templates so newly created ones appear right away
+      let tplList = templates;
+      try {
+        const r = await api.getTemplates();
+        if (Array.isArray(r?.data)) {
+          tplList = r.data;
+          setTemplates(tplList);
+        }
+      } catch {
+        // Use cached list
+      }
+
+      const preTpl = preselectTemplateId ? tplList.find((t) => t.id === preselectTemplateId) || null : null;
+      const sender = resolveSenderForDomain(preTpl?.domain_id, preTpl?.domain_name);
+
+      if (preTpl) {
+        setComposeForm({
+          from: sender.from,
+          inbox_id: sender.inbox_id,
+          to: "",
+          subject: preTpl.subject || "",
+          html: preTpl.html_content || "",
+          text: preTpl.text_content || "",
+          template_id: preTpl.id,
+        });
+        setComposeVars(buildTemplateVarDefaults(preTpl));
+        setComposeMode("preview");
+      } else {
+        setComposeForm({
+          from: sender.from,
+          inbox_id: sender.inbox_id,
+          to: "",
+          subject: "",
+          html: "",
+          text: "",
+          template_id: "",
+        });
+        setComposeVars({});
+        setComposeMode("write");
+      }
+      setComposeOpen(true);
+    },
+    [templates, resolveSenderForDomain]
+  );
+
+  useEffect(() => {
+    if (!loadingInboxes && initialTemplateId) {
+      void openComposeModal(initialTemplateId);
+      onConsumedInitialTemplate?.();
+    }
+  }, [loadingInboxes, initialTemplateId, openComposeModal, onConsumedInitialTemplate]);
+
+  const activeComposeTemplate = useMemo(
+    () => templates.find((t) => t.id === composeForm.template_id) || null,
+    [templates, composeForm.template_id]
+  );
+
+  const renderedCompose = useMemo(
+    () =>
+      renderComposedTemplate(
+        { subject: composeForm.subject, html: composeForm.html, text: composeForm.text },
+        composeVars,
+        activeComposeTemplate?.variables
+      ),
+    [composeForm.subject, composeForm.html, composeForm.text, composeVars, activeComposeTemplate]
+  );
+
+  const handleSelectComposeTemplate = (id: string, tpl: TemplateOption | null) => {
+    if (!tpl) {
+      setComposeForm((f) => ({ ...f, template_id: "" }));
+      setComposeVars({});
+      return;
+    }
+    const sender = tpl.domain_id || tpl.domain_name ? resolveSenderForDomain(tpl.domain_id, tpl.domain_name) : null;
+    setComposeForm((f) => ({
+      ...f,
+      template_id: id,
+      from: sender?.from || f.from,
+      inbox_id: sender?.inbox_id ?? f.inbox_id,
+      subject: tpl.subject || f.subject,
+      html: tpl.html_content || f.html,
+      text: tpl.text_content || "",
+    }));
+    setComposeVars(buildTemplateVarDefaults(tpl));
+    setComposeMode("preview");
+  };
+
+  const handleSendCompose = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const toList = composeForm.to
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (!composeForm.from.trim() || toList.length === 0) return;
+
+    setComposeSending(true);
+    try {
+      const finalSubject = renderedCompose.subject.trim() || composeForm.subject.trim();
+      const finalHtml = renderedCompose.html.trim() || undefined;
+      const finalText = renderedCompose.text.trim() || (finalHtml ? stripHtmlToText(finalHtml) : undefined);
+
+      await api.sendEmail({
+        from: composeForm.from.trim(),
+        to: toList,
+        subject: finalSubject,
+        html: finalHtml,
+        text: finalText,
+        template_id: composeForm.template_id || undefined,
+        variables: Object.keys(composeVars).length > 0 ? composeVars : undefined,
+        inbox_id: composeForm.inbox_id || undefined,
+      });
+
+      notify.success(`Email sent from ${composeForm.from.trim()}`);
+      setComposeOpen(false);
+      await loadMessages();
+      await loadBase();
+    } catch (err) {
+      notify.error("Couldn't send email", errorMessage(err));
+    } finally {
+      setComposeSending(false);
+    }
+  };
+
   const origin = typeof window !== "undefined" ? window.location.origin : site.url;
   const inboundWebhookUrl = `${origin}/api/webhooks/inbound`;
   const selectedDomain = domains.find((d) => d.id === inboxForm.domain_id);
   const activeInbox = inboxes.find((i) => i.id === selectedInboxId) || null;
 
+  const senderOptions = useMemo(() => {
+    const opts: Array<{ label: string; from: string; inbox_id: string; domain_name: string }> = [];
+    const seen = new Set<string>();
+    for (const inb of inboxes) {
+      const addr = inb.is_catch_all ? `hello@${inb.domain_name}` : inb.address;
+      const from = inb.display_name ? `${inb.display_name} <${addr}>` : addr;
+      if (!seen.has(addr.toLowerCase())) {
+        seen.add(addr.toLowerCase());
+        opts.push({
+          label: inb.is_catch_all ? `${addr} (via ${inb.address})` : from,
+          from,
+          inbox_id: inb.id,
+          domain_name: inb.domain_name,
+        });
+      }
+    }
+    for (const d of domains) {
+      const addr = `hello@${d.domain}`;
+      if (!seen.has(addr.toLowerCase())) {
+        seen.add(addr.toLowerCase());
+        opts.push({ label: addr, from: addr, inbox_id: "", domain_name: d.domain });
+      }
+    }
+    return opts;
+  }, [inboxes, domains]);
+
+  const composeFromDomain = useMemo(() => {
+    const m = composeForm.from.match(/@([a-zA-Z0-9.-]+)/);
+    return m ? m[1].toLowerCase() : activeInbox?.domain_name || "";
+  }, [composeForm.from, activeInbox]);
+
   return (
     <>
       <PageHeader
         title="Inboxes"
-        description="Unified mailboxes linked automatically to your domains — receive, organize, forward, and reply directly."
+        description="Unified mailboxes linked automatically to your domains — compose with templates, receive, organize, and reply directly."
         actions={
           <>
             <Button variant="secondary" onClick={() => setManageOpen(true)} disabled={domains.length === 0}>
@@ -442,8 +726,11 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
             <Button variant="secondary" onClick={() => setBulkOpen(true)} disabled={domains.length === 0}>
               <Upload size={14} /> Bulk import
             </Button>
-            <Button variant="primary" onClick={openCreateModal} disabled={domains.length === 0}>
+            <Button variant="secondary" onClick={openCreateModal} disabled={domains.length === 0}>
               <Plus size={14} /> New inbox
+            </Button>
+            <Button variant="primary" onClick={() => openComposeModal()} disabled={domains.length === 0}>
+              <PenSquare size={14} /> Compose
             </Button>
           </>
         }
@@ -910,8 +1197,8 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
                   {/* Docked Inline Reply Composer */}
                   <form className="rs-inbox-reply-dock" onSubmit={handleSendReply}>
                     <div className="rs-inbox-reply-box">
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "var(--text-muted)" }}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: "var(--text-muted)" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                           <Reply size={12} /> Reply as{" "}
                           <strong style={{ color: "var(--text-primary)" }}>
                             {selectedMsg.inbox_is_catch_all
@@ -920,36 +1207,118 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
                           </strong>{" "}
                           to <strong style={{ color: "var(--text-primary)" }}>{selectedMsg.reply_to || selectedMsg.from_email}</strong>
                         </span>
-                        {selectedMsg.domain_status !== "verified" ? (
-                          <Badge tone="warning">Verify domain to reply</Badge>
-                        ) : null}
+
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          {templates.length > 0 ? (
+                            <div style={{ minWidth: 210, maxWidth: 280 }}>
+                              <TemplatePickerSelect
+                                templates={templates}
+                                value={replyTemplateId}
+                                onChange={handleSelectReplyTemplate}
+                                preferredDomainId={selectedMsg.domain_id}
+                                preferredDomainName={selectedMsg.domain_name}
+                                emptyLabel="Use email template…"
+                                compact
+                                disabled={sendingReply}
+                                ariaLabel="Insert template into reply"
+                              />
+                            </div>
+                          ) : null}
+                          {selectedMsg.domain_status !== "verified" ? (
+                            <Badge tone="warning">Verify domain to reply</Badge>
+                          ) : null}
+                        </div>
                       </div>
 
-                      <textarea
-                        placeholder="Write your reply… (Ctrl+Enter or ⌘+Enter to send)"
-                        value={replyText}
-                        onChange={(e) => setReplyText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                            e.preventDefault();
-                            void sendReply();
-                          }
-                        }}
-                        disabled={sendingReply}
-                      />
+                      {replyTemplateId ? (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                          <TemplateVariableInputs
+                            variables={replyVars}
+                            onChange={setReplyVars}
+                            templateName={activeReplyTemplate?.name}
+                            onClear={() => handleSelectReplyTemplate("", null)}
+                            compact
+                          />
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                            <span style={{ fontSize: 11.5, color: "var(--text-muted)", display: "inline-flex", alignItems: "center", gap: 5 }}>
+                              <FileCode2 size={12} /> Branded HTML template reply
+                            </span>
+                            <div className="rs-segmented">
+                              <button
+                                type="button"
+                                className="rs-seg-btn"
+                                aria-pressed={!replyEditHtml}
+                                onClick={() => setReplyEditHtml(false)}
+                              >
+                                <Eye size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                                Preview
+                              </button>
+                              <button
+                                type="button"
+                                className="rs-seg-btn"
+                                aria-pressed={replyEditHtml}
+                                onClick={() => setReplyEditHtml(true)}
+                              >
+                                Edit HTML
+                              </button>
+                            </div>
+                          </div>
+                          {replyEditHtml ? (
+                            <textarea
+                              className="rs-textarea rs-mono"
+                              rows={6}
+                              value={replyHtml}
+                              onChange={(e) => setReplyHtml(e.target.value)}
+                              disabled={sendingReply}
+                            />
+                          ) : (
+                            <iframe
+                              title="Reply template preview"
+                              srcDoc={renderedReply.html || "<p style='color:#71717a;font-family:sans-serif;'>Empty template</p>"}
+                              sandbox=""
+                              referrerPolicy="no-referrer"
+                              style={{
+                                width: "100%",
+                                height: 180,
+                                border: "1px solid var(--border-subtle)",
+                                borderRadius: 8,
+                                background: "#ffffff",
+                              }}
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <textarea
+                          placeholder="Write your reply… (Ctrl+Enter or ⌘+Enter to send)"
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                              e.preventDefault();
+                              void sendReply();
+                            }
+                          }}
+                          disabled={sendingReply}
+                        />
+                      )}
 
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                          Delivered via verified SES domain with thread headers
+                          {replyTemplateId
+                            ? "Sends rich branded HTML + plain-text fallback with thread headers"
+                            : "Delivered via verified SES domain with thread headers"}
                         </span>
                         <Button
                           type="submit"
                           variant="primary"
                           size="sm"
                           loading={sendingReply}
-                          disabled={!replyText.trim() || selectedMsg.domain_status !== "verified"}
+                          disabled={
+                            selectedMsg.domain_status !== "verified" ||
+                            (replyTemplateId ? !renderedReply.html.trim() : !replyText.trim())
+                          }
                         >
-                          <Send size={13} /> Send reply
+                          <Send size={13} /> {replyTemplateId ? "Send template reply" : "Send reply"}
                         </Button>
                       </div>
                     </div>
@@ -1193,6 +1562,175 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
           <CopyField label="MX Record (Host: @, Priority: 10)" value="inbound-smtp.us-east-1.amazonaws.com" />
           <CopyField label="Inbound Webhook Endpoint (Platform)" value={inboundWebhookUrl} />
         </div>
+      </Modal>
+
+      {/* Inbox Compose Email Modal (with instant Templates) */}
+      <Modal
+        open={composeOpen}
+        onClose={() => !composeSending && setComposeOpen(false)}
+        size="lg"
+        title="Compose Email"
+        subtitle="Send a new email or branded template straight from your domain inbox."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setComposeOpen(false)} disabled={composeSending}>
+              Cancel
+            </Button>
+            <Button type="submit" form="inbox-compose-form" variant="primary" loading={composeSending}>
+              <Send size={14} /> Send email
+            </Button>
+          </>
+        }
+      >
+        <form id="inbox-compose-form" onSubmit={handleSendCompose} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+            <Field label="From Mailbox" required>
+              {senderOptions.length > 0 ? (
+                <select
+                  className="rs-select"
+                  value={composeForm.from}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const match = senderOptions.find((o) => o.from === val);
+                    setComposeForm((f) => ({ ...f, from: val, inbox_id: match?.inbox_id || "" }));
+                  }}
+                >
+                  {!senderOptions.some((o) => o.from === composeForm.from) && composeForm.from ? (
+                    <option value={composeForm.from}>{composeForm.from}</option>
+                  ) : null}
+                  {senderOptions.map((opt) => (
+                    <option key={opt.from} value={opt.from}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  className="rs-input"
+                  placeholder="hello@yourdomain.com"
+                  value={composeForm.from}
+                  onChange={(e) => setComposeForm((f) => ({ ...f, from: e.target.value }))}
+                  required
+                />
+              )}
+            </Field>
+
+            <Field label="To" required hint="Comma-separated for multiple recipients">
+              <input
+                type="text"
+                className="rs-input"
+                placeholder="recipient@example.com"
+                value={composeForm.to}
+                onChange={(e) => setComposeForm((f) => ({ ...f, to: e.target.value }))}
+                required
+              />
+            </Field>
+          </div>
+
+          <Field
+            label="Email Template"
+            hint={
+              templates.length > 0
+                ? "Templates for the active domain appear first — pick one to load its branded design immediately."
+                : "Create or generate branded templates on the Templates tab to use them here."
+            }
+          >
+            <TemplatePickerSelect
+              templates={templates}
+              value={composeForm.template_id}
+              onChange={handleSelectComposeTemplate}
+              preferredDomainName={composeFromDomain}
+              emptyLabel="Blank email (no template)"
+              disabled={composeSending}
+            />
+          </Field>
+
+          {composeForm.template_id ? (
+            <TemplateVariableInputs
+              variables={composeVars}
+              onChange={setComposeVars}
+              templateName={activeComposeTemplate?.name}
+              onClear={() => handleSelectComposeTemplate("", null)}
+            />
+          ) : null}
+
+          <Field label="Subject" required>
+            <input
+              type="text"
+              className="rs-input"
+              placeholder="Hello from our team"
+              value={composeForm.subject}
+              onChange={(e) => setComposeForm((f) => ({ ...f, subject: e.target.value }))}
+              required
+            />
+          </Field>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span className="rs-label">Message Body (HTML)</span>
+              <div className="rs-segmented">
+                <button
+                  type="button"
+                  className="rs-seg-btn"
+                  aria-pressed={composeMode === "write"}
+                  onClick={() => setComposeMode("write")}
+                >
+                  Edit HTML
+                </button>
+                <button
+                  type="button"
+                  className="rs-seg-btn"
+                  aria-pressed={composeMode === "preview"}
+                  onClick={() => setComposeMode("preview")}
+                >
+                  <Eye size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                  Live Preview
+                </button>
+              </div>
+            </div>
+            {composeMode === "write" ? (
+              <textarea
+                className="rs-textarea rs-mono"
+                rows={7}
+                placeholder="Write HTML or plain message content, or pick a template above…"
+                value={composeForm.html}
+                onChange={(e) => setComposeForm((f) => ({ ...f, html: e.target.value }))}
+              />
+            ) : (
+              <div
+                style={{
+                  background: "var(--bg-code-inset)",
+                  border: "1px solid var(--border-subtle)",
+                  borderRadius: 10,
+                  padding: 12,
+                }}
+              >
+                {renderedCompose.subject ? (
+                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginBottom: 8 }}>
+                    <strong>Subject preview:</strong> {renderedCompose.subject}
+                  </div>
+                ) : null}
+                <iframe
+                  title="Inbox compose preview"
+                  srcDoc={
+                    renderedCompose.html ||
+                    "<p style='color:#71717a;font-family:sans-serif;'>Select a template or write your message to preview it here.</p>"
+                  }
+                  sandbox=""
+                  referrerPolicy="no-referrer"
+                  style={{
+                    width: "100%",
+                    height: 260,
+                    background: "#ffffff",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 8,
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        </form>
       </Modal>
 
       <BulkImportModal

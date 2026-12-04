@@ -187,6 +187,7 @@ class ApiClient {
     template_id?: string;
     variables?: Record<string, string>;
     tags?: Array<{ name: string; value: string }>;
+    inbox_id?: string;
   }) {
     return this.request("/emails", {
       method: "POST",

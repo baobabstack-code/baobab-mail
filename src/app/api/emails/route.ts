@@ -56,6 +56,7 @@ export const sendEmailSchema = z
     scheduled_at: z.string().optional(),
     template_id: z.string().uuid().optional(),
     variables: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+    inbox_id: z.string().uuid().optional(),
   })
   .refine((data) => data.html || data.text || data.template_id, {
     message: "Either html, text, or template_id is required",
@@ -192,9 +193,10 @@ export async function POST(request: NextRequest) {
       scheduled_at,
       template_id,
       variables,
+      inbox_id,
     } = validatedData;
 
-    // Optional template resolution
+    // Optional template resolution (also interpolates variables into edited overrides)
     if (template_id) {
       const tplRes = await query(
         "SELECT * FROM templates WHERE id = $1 AND user_id = $2 LIMIT 1",
@@ -205,9 +207,14 @@ export async function POST(request: NextRequest) {
       }
       const tpl = tplRes.rows[0];
       const tplVars = Array.isArray(tpl.variables) ? tpl.variables : [];
-      subject = subject || renderTemplateString(tpl.subject || "", variables, { fallbacks: tplVars });
-      html = html || renderTemplateString(tpl.html_content || "", variables, { escape: true, fallbacks: tplVars });
-      text = text || (tpl.text_content ? renderTemplateString(tpl.text_content, variables, { fallbacks: tplVars }) : undefined);
+      subject = renderTemplateString(subject || tpl.subject || "", variables, { fallbacks: tplVars });
+      html = renderTemplateString(html || tpl.html_content || "", variables, { escape: true, fallbacks: tplVars });
+      const rawText = text || tpl.text_content || "";
+      text = rawText ? renderTemplateString(rawText, variables, { fallbacks: tplVars }) : undefined;
+    } else if (variables && Object.keys(variables).length > 0) {
+      if (subject) subject = renderTemplateString(subject, variables);
+      if (html) html = renderTemplateString(html, variables, { escape: true });
+      if (text) text = renderTemplateString(text, variables);
     }
 
     if (!subject || !subject.trim()) {
@@ -413,6 +420,52 @@ export async function POST(request: NextRequest) {
     }
 
     const emailLog = await logEmail("sent", messageId, null);
+
+    // Record a sent copy in the linked Inbox Sent folder when composed from workspace / inbox
+    const recordInboxSent = async () => {
+      if (!inbox_id && auth.apiKey) return;
+      const fromParsed = parseAddress(from);
+      let targetInboxId = inbox_id || null;
+      if (targetInboxId) {
+        const chk = await query(
+          "SELECT id FROM inboxes WHERE id = $1 AND user_id = $2 LIMIT 1",
+          [targetInboxId, auth.userId]
+        );
+        if (chk.rows.length === 0) targetInboxId = null;
+      }
+      if (!targetInboxId) {
+        const match = await query(
+          `SELECT id FROM inboxes
+            WHERE user_id = $1 AND domain_id = $2 AND is_active = TRUE
+            ORDER BY (LOWER(address) = LOWER($3)) DESC, is_catch_all DESC, created_at ASC
+            LIMIT 1`,
+          [auth.userId, domain.id, fromParsed.email]
+        );
+        targetInboxId = match.rows[0]?.id || null;
+      }
+      if (!targetInboxId) return;
+      const outMsgId = messageId ? `<${messageId}@${domain.domain}>` : `<out-${emailLog?.id || Date.now()}@${domain.domain}>`;
+      await query(
+        `INSERT INTO inbound_messages
+           (user_id, inbox_id, domain_id, direction, from_email, from_name, to_emails, subject,
+            text_content, html_content, message_id, thread_id, folder, is_read)
+         VALUES ($1,$2,$3,'outbound',$4,$5,$6,$7,$8,$9,$10,$11,'sent',TRUE)`,
+        [
+          auth.userId,
+          targetInboxId,
+          domain.id,
+          fromParsed.email,
+          fromParsed.name || null,
+          to,
+          subject,
+          text || null,
+          html || null,
+          outMsgId,
+          emailLog?.id || outMsgId,
+        ]
+      );
+    };
+
     const responsePayload = {
       id: emailLog?.id || messageId,
       from,
@@ -421,6 +474,7 @@ export async function POST(request: NextRequest) {
     };
 
     await Promise.allSettled([
+      recordInboxSent(),
       logApiRequest({
         req: request,
         userId: auth.userId,

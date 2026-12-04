@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -21,6 +21,13 @@ import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Toolti
 import StatusBadge from "./ui/StatusBadge";
 import CopyField from "./ui/CopyField";
 import ViewToggle, { useViewMode } from "./ui/ViewToggle";
+import {
+  TemplatePickerSelect,
+  TemplateVariableInputs,
+  buildTemplateVarDefaults,
+  renderComposedTemplate,
+  type TemplateOption,
+} from "./ui/TemplatePicker";
 import { errorMessage, useNotify } from "./ui/toast";
 
 type Status = "pending" | "scheduled" | "sent" | "failed" | "delivered" | "bounced" | "complained" | "cancelled";
@@ -62,13 +69,6 @@ interface Domain {
   status?: string;
 }
 
-interface TemplateOption {
-  id: string;
-  name: string;
-  subject: string;
-  html_content: string;
-}
-
 interface Pagination {
   page: number;
   limit: number;
@@ -88,7 +88,13 @@ function formatDateTime(value: string) {
   });
 }
 
-export default function EmailLogsTab() {
+export default function EmailLogsTab({
+  initialTemplateId,
+  onConsumedInitialTemplate,
+}: {
+  initialTemplateId?: string | null;
+  onConsumedInitialTemplate?: () => void;
+} = {}) {
   const notify = useNotify();
   const [viewMode, setViewMode] = useViewMode("emails");
 
@@ -109,6 +115,7 @@ export default function EmailLogsTab() {
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeMode, setComposeMode] = useState<"write" | "preview">("write");
   const [sending, setSending] = useState(false);
+  const [composeVars, setComposeVars] = useState<Record<string, string>>({});
   const [compose, setCompose] = useState({
     from: "",
     to: "",
@@ -139,6 +146,74 @@ export default function EmailLogsTab() {
       .then((r) => setTemplates(r.data || []))
       .catch(() => setTemplates([]));
   }, []);
+
+  const refreshTemplates = useCallback(async (): Promise<TemplateOption[]> => {
+    try {
+      const r = await api.getTemplates();
+      const list = Array.isArray(r?.data) ? r.data : [];
+      setTemplates(list);
+      return list;
+    } catch {
+      return templates;
+    }
+  }, [templates]);
+
+  const applyTemplateToCompose = useCallback((id: string, tpl: TemplateOption | null) => {
+    if (!tpl) {
+      setCompose((c) => ({ ...c, template_id: "" }));
+      setComposeVars({});
+      return;
+    }
+    setCompose((c) => ({
+      ...c,
+      template_id: id,
+      from: tpl.domain_name ? `hello@${tpl.domain_name}` : c.from,
+      subject: tpl.subject || c.subject,
+      html: tpl.html_content || c.html,
+      text: tpl.text_content || "",
+    }));
+    setComposeVars(buildTemplateVarDefaults(tpl));
+    setComposeMode("preview");
+  }, []);
+
+  const openComposeModal = useCallback(
+    async (preselectTemplateId?: string) => {
+      const latest = await refreshTemplates();
+      if (preselectTemplateId) {
+        const tpl = latest.find((t) => t.id === preselectTemplateId) || null;
+        if (tpl) applyTemplateToCompose(tpl.id, tpl);
+      }
+      setComposeOpen(true);
+    },
+    [refreshTemplates, applyTemplateToCompose]
+  );
+
+  useEffect(() => {
+    if (initialTemplateId) {
+      void openComposeModal(initialTemplateId);
+      onConsumedInitialTemplate?.();
+    }
+  }, [initialTemplateId, openComposeModal, onConsumedInitialTemplate]);
+
+  const activeTemplate = useMemo(
+    () => templates.find((t) => t.id === compose.template_id) || null,
+    [templates, compose.template_id]
+  );
+
+  const renderedCompose = useMemo(
+    () =>
+      renderComposedTemplate(
+        { subject: compose.subject, html: compose.html, text: compose.text },
+        composeVars,
+        activeTemplate?.variables
+      ),
+    [compose.subject, compose.html, compose.text, composeVars, activeTemplate]
+  );
+
+  const composeFromDomain = useMemo(() => {
+    const m = compose.from.match(/@([a-zA-Z0-9.-]+)/);
+    return m ? m[1].toLowerCase() : "";
+  }, [compose.from]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -194,12 +269,17 @@ export default function EmailLogsTab() {
 
     setSending(true);
     try {
+      const hasVars = Object.keys(composeVars).length > 0;
+      const finalSubject = (hasVars ? renderedCompose.subject : compose.subject).trim() || undefined;
+      const finalHtml = (hasVars ? renderedCompose.html : compose.html).trim() || undefined;
+      const finalText = (hasVars ? renderedCompose.text : compose.text).trim() || undefined;
+
       const payload: Parameters<typeof api.sendEmail>[0] = {
         from: compose.from.trim(),
         to: toList,
-        subject: compose.subject.trim() || undefined,
-        html: compose.html.trim() || undefined,
-        text: compose.text.trim() || undefined,
+        subject: finalSubject,
+        html: finalHtml,
+        text: finalText,
       };
       if (compose.cc.trim()) {
         payload.cc = compose.cc
@@ -221,6 +301,9 @@ export default function EmailLogsTab() {
       }
       if (compose.template_id) {
         payload.template_id = compose.template_id;
+      }
+      if (hasVars) {
+        payload.variables = composeVars;
       }
 
       await api.sendEmail(payload);
@@ -279,7 +362,7 @@ export default function EmailLogsTab() {
             <Button variant="secondary" onClick={load} disabled={loading}>
               <RefreshCw size={14} /> Refresh
             </Button>
-            <Button variant="primary" onClick={() => setComposeOpen(true)}>
+            <Button variant="primary" onClick={() => openComposeModal()}>
               <Send size={14} /> Send email
             </Button>
           </>
@@ -795,27 +878,14 @@ export default function EmailLogsTab() {
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <Field label="Template (optional)">
-              <select
-                className="rs-select"
+              <TemplatePickerSelect
+                templates={templates}
                 value={compose.template_id}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  const tpl = templates.find((t) => t.id === id);
-                  setCompose((c) => ({
-                    ...c,
-                    template_id: id,
-                    subject: tpl ? tpl.subject : c.subject,
-                    html: tpl ? tpl.html_content : c.html,
-                  }));
-                }}
-              >
-                <option value="">Custom email (no template)</option>
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+                onChange={applyTemplateToCompose}
+                preferredDomainName={composeFromDomain}
+                emptyLabel="Custom email (no template)"
+                disabled={sending}
+              />
             </Field>
             <Field label="Schedule at (optional)" hint="Leave blank to send immediately">
               <input
@@ -826,6 +896,15 @@ export default function EmailLogsTab() {
               />
             </Field>
           </div>
+
+          {compose.template_id ? (
+            <TemplateVariableInputs
+              variables={composeVars}
+              onChange={setComposeVars}
+              templateName={activeTemplate?.name}
+              onClear={() => applyTemplateToCompose("", null)}
+            />
+          ) : null}
 
           <Field label="Subject" required={!compose.template_id}>
             <input
@@ -877,13 +956,21 @@ export default function EmailLogsTab() {
                   padding: 12,
                 }}
               >
+                {renderedCompose.subject && Object.keys(composeVars).length > 0 ? (
+                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginBottom: 8 }}>
+                    <strong>Subject preview:</strong> {renderedCompose.subject}
+                  </div>
+                ) : null}
                 <iframe
                   title="Composer HTML preview"
-                  srcDoc={compose.html || "<p style='color:#71717a;font-family:sans-serif;'>Empty HTML body</p>"}
+                  srcDoc={
+                    (Object.keys(composeVars).length > 0 ? renderedCompose.html : compose.html) ||
+                    "<p style='color:#71717a;font-family:sans-serif;'>Empty HTML body</p>"
+                  }
                   sandbox=""
                   style={{
                     width: "100%",
-                    height: 220,
+                    height: 240,
                     background: "#ffffff",
                     border: "1px solid var(--border-subtle)",
                     borderRadius: 8,

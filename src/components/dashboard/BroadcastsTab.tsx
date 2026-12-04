@@ -9,6 +9,7 @@ import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner } from "../ui/p
 import StatusBadge from "../ui/StatusBadge";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ViewToggle, { useViewMode } from "../ui/ViewToggle";
+import { TemplatePickerSelect, type TemplateOption } from "../ui/TemplatePicker";
 import { errorMessage, useNotify } from "../ui/toast";
 
 const DEFAULT_HTML = `<!doctype html>
@@ -31,6 +32,8 @@ export default function BroadcastsTab() {
   const [viewMode, setViewMode] = useViewMode("broadcasts");
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [audiences, setAudiences] = useState<Audience[]>([]);
+  const [templates, setTemplates] = useState<TemplateOption[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [verifiedDomain, setVerifiedDomain] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
@@ -56,13 +59,15 @@ export default function BroadcastsTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [bRes, aRes, dRes] = await Promise.all([
+      const [bRes, aRes, dRes, tRes] = await Promise.all([
         api.getBroadcasts(),
         api.getAudiences(),
         api.getDomains(),
+        api.getTemplates().catch(() => ({ data: [] })),
       ]);
       setBroadcasts(bRes.data || []);
       setAudiences(aRes.data || []);
+      setTemplates(Array.isArray(tRes?.data) ? tRes.data : []);
       const verified = (dRes.data?.domains || []).find((d: { status: string; domain: string }) => d.status === "verified");
       if (verified) setVerifiedDomain(verified.domain);
     } catch (error) {
@@ -79,6 +84,7 @@ export default function BroadcastsTab() {
 
   const openCreate = () => {
     setEditingId(null);
+    setSelectedTemplateId("");
     setForm({
       name: "",
       audience_id: audiences[0]?.id ?? "",
@@ -89,11 +95,13 @@ export default function BroadcastsTab() {
       html_content: DEFAULT_HTML,
       text_content: "",
     });
+    api.getTemplates().then((r) => setTemplates(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
     setEditorOpen(true);
   };
 
   const openEdit = (b: Broadcast) => {
     setEditingId(b.id);
+    setSelectedTemplateId("");
     setForm({
       name: b.name,
       audience_id: b.audience_id || "",
@@ -104,6 +112,7 @@ export default function BroadcastsTab() {
       html_content: b.html_content || DEFAULT_HTML,
       text_content: b.text_content || "",
     });
+    api.getTemplates().then((r) => setTemplates(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
     setEditorOpen(true);
   };
 
@@ -348,6 +357,33 @@ export default function BroadcastsTab() {
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 20 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {templates.length > 0 ? (
+                <Field
+                  label="Start from Template (optional)"
+                  hint="Pick any saved or domain-branded template to populate subject and HTML immediately."
+                >
+                  <TemplatePickerSelect
+                    templates={templates}
+                    value={selectedTemplateId}
+                    preferredDomainName={verifiedDomain}
+                    emptyLabel="Custom broadcast HTML"
+                    onChange={(id, tpl) => {
+                      setSelectedTemplateId(id);
+                      if (tpl) {
+                        setForm((f) => ({
+                          ...f,
+                          name: f.name || tpl.name,
+                          from_email: tpl.domain_name ? `updates@${tpl.domain_name}` : f.from_email,
+                          subject: tpl.subject || f.subject,
+                          html_content: tpl.html_content || f.html_content,
+                          text_content: tpl.text_content || f.text_content,
+                        }));
+                      }
+                    }}
+                  />
+                </Field>
+              ) : null}
+
               <Field label="Campaign name" required>
                 <input
                   className="rs-input"

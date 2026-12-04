@@ -155,6 +155,7 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
             text: { type: "string", example: "Welcome! Your account is ready." },
             template_id: { type: "string", description: "Optional saved template UUID" },
             variables: { type: "object", additionalProperties: { type: "string" } },
+            inbox_id: { type: "string", format: "uuid", description: "Optional inbox UUID to record a Sent copy in Inboxes" },
             scheduled_at: { type: "string", format: "date-time", description: "Optional ISO-8601 timestamp for delayed sending" },
             headers: { type: "object", additionalProperties: { type: "string" } },
             tags: { type: "array", items: { $ref: "#/components/schemas/EmailTag" } },
