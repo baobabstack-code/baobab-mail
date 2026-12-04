@@ -1693,6 +1693,48 @@ textarea {
   }
 }
 
+/* Swagger UI Container */
+.rs-swagger-shell {
+  background: #ffffff;
+  color: #18181b;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  padding: 8px 16px 24px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.rs-swagger-shell .swagger-ui {
+  font-family: var(--font-sans);
+}
+
+.rs-swagger-shell .swagger-ui .topbar {
+  display: none;
+}
+
+.rs-swagger-shell .swagger-ui .info {
+  margin: 20px 0 18px;
+}
+
+.rs-swagger-shell .swagger-ui .scheme-container {
+  background: #f8fafc;
+  border-radius: 10px;
+  box-shadow: none;
+  border: 1px solid #e2e8f0;
+  padding: 14px 16px;
+}
+
+.rs-swagger-shell .swagger-ui .opblock {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.rs-swagger-shell .swagger-ui input[type="text"],
+.rs-swagger-shell .swagger-ui textarea,
+.rs-swagger-shell .swagger-ui select {
+  border-radius: 8px;
+}
+
 @media print {
   .no-print {
     display: none !important;

@@ -1,62 +1,119 @@
 # Baobab Mail
 
-**Modern developer email platform by [Baobab Stack](https://www.baobabstack.co.zw).**
+**Full-stack developer email platform, domain-linked inbound webmail, and domain reseller storefront by [Baobab Stack](https://www.baobabstack.co.zw).**
 
-Live at **https://mail.baobabstack.co.zw**.
+- **Production App:** https://mail.baobabstack.co.zw
+- **API Guides:** https://mail.baobabstack.co.zw/docs
+- **Interactive Swagger UI (OpenAPI 3.0.3):** https://mail.baobabstack.co.zw/docs/swagger (also at `/swagger`)
+- **OpenAPI JSON Schema:** https://mail.baobabstack.co.zw/api/openapi.json
+- **Domain Reseller Storefront (Beta):** https://mail.baobabstack.co.zw/domains-beta
+
+---
+
+## Documentation Index
+
+| Document | Contents |
+| --- | --- |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System architecture, Mermaid flow diagrams, Next.js 15 layout, PostgreSQL schema, AWS SES/SNS pipelines, and security model |
+| [docs/API_REFERENCE.md](./docs/API_REFERENCE.md) | Resend SDK drop-in setup, Node.js / Python / cURL / SMTP examples, Swagger UI & OpenAPI 3.0.3 usage, idempotency, and HMAC webhook verification |
+| [docs/INBOXES_AND_DOMAINS.md](./docs/INBOXES_AND_DOMAINS.md) | Zero-AWS-effort domain onboarding, SPF/DKIM/DMARC/MX verification, Catch-All & dedicated inboxes, SES inbound rules, forwarding, and inline replies |
+| [docs/DOMAIN_RESELLER.md](./docs/DOMAIN_RESELLER.md) | DomainNameAPI (DNA) REST API v1 integration, OTE vs. Live safety guards, wholesale TLD catalogue sync, orders, and idempotent provisioning |
+| [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Production deployment runbook for Vercel, Neon PostgreSQL, AWS SES/SNS, Vercel Cron jobs, Stripe billing, and environment variables |
+| [CLAUDE.md](./CLAUDE.md) | Engineering conventions and codebase map for contributors and AI agents |
+
+---
 
 ## Platform Capabilities
 
-- **Resend-compatible API & SDK** — Drop-in support for single, batch (`POST /api/emails/batch`), scheduled (`scheduled_at` + cancel/reschedule), and templated emails with idempotency keys via `RESEND_BASE_URL`.
-- **Getting Started & Interactive Product Tour** — Live 4-step workspace setup checklist, pre-filled multi-language SDK/SMTP snippets, guided 9-step Product Tour, tooltips, and `⌘K` / `Ctrl+K` Command Palette.
-- **Dark & Light Themes** — Instant obsidian dark and crisp light themes persisted across landing, login, pricing, tools, and dashboard.
-- **Broadcasts & Audiences** — Manage subscriber Audiences, import/export RFC 4180 CSV contacts, personalize campaigns with `{{first_name}}` / `{{email}}`, and send bulk broadcasts.
-- **Reusable Templates** — HTML/text editor with automatic `{{variable}}` extraction, fallback defaults, and Desktop/Mobile live preview.
-- **Domains, SMTP & Suppressions** — Automated SPF, 2048-bit DKIM, and DMARC DNS setup, click/open tracking controls, enforced TLS, SMTP port 587 relay credentials, and automatic bounce/complaint Suppression List enforcement.
-- **Outbound Webhooks** — Svix-compatible HMAC-SHA256 signed webhook endpoints (`whsec_...`), granular event subscriptions, test event triggers, and delivery logs.
-- **API Logs & Metrics** — Full HTTP request/response JSON inspection alongside real-time deliverability charts and per-domain health metrics.
-- **Workspace & Team Management** — Full access vs. domain-scoped Sending access API keys (`bm_...`), team roles, and account security controls.
+### 1. Resend-Compatible Transactional Email API & SMTP
+- Drop-in compatibility with the official `resend` SDK (`RESEND_BASE_URL=https://mail.baobabstack.co.zw/api`).
+- Single sends (`POST /api/emails`), batch sends up to 100 (`POST /api/emails/batch`), attachments, tags, custom headers, and `Idempotency-Key` deduplication.
+- Delayed scheduling (`scheduled_at`) with reschedule (`PATCH /api/emails/:id`), cancel (`POST /api/emails/:id/cancel`), and automated Vercel Cron dispatch (`/api/cron/process-scheduled`).
+- Per-domain SMTP relay credentials (port `587` STARTTLS).
 
-## Local Development
+### 2. Domain-Linked Inboxes (Inbound Webmail)
+- **Automatic Catch-All Inbox (`*@yourdomain.com`)** provisioned for every verified domain.
+- Dedicated mailboxes (`hello@`, `support@`, `billing@`, etc.) with loop-safe **auto-forwarding** (`keep_copy` toggle) and **auto-reply** rules.
+- Full 2-pane webmail interface with horizontal mailbox pills, folders (`inbox`, `archived`, `spam`, `trash`), search, star/read toggles, and inline replies sent via Amazon SES (`Ctrl+Enter`).
+- Native webhook ingestion at `POST /api/webhooks/inbound` supporting **AWS SES → SNS** (with automatic `SubscriptionConfirmation`) and **Cloudflare Email Workers**.
+
+### 3. Zero-AWS-Effort Domain Onboarding & DNS Health
+- Adding a domain automatically creates the Amazon SES identity, 2048-bit Easy DKIM tokens, SES configuration set with attached SNS delivery-tracking topic (`AWS_SES_EVENTS_SNS_TOPIC_ARN`), and Catch-All inbox.
+- Detects the user's DNS provider (`Hostinger`, `Cloudflare`, `Vercel DNS`, `GoDaddy`, `Namecheap`, `Dynadot`, `Route 53`, etc.) and renders direct provider deep links, 1-click Copy buttons, live per-record green checkmarks, and 15-second auto-verification.
+- Supports optional **Entri Connect** OAuth DNS sync and collapsed **Advanced API Token Sync** (Cloudflare, Vercel, Hostinger, Route 53).
+- Public **Email DNS Health Checker** at `/tools/email-dns-checker`.
+
+### 4. Broadcasts, Audiences, Templates & Deliverability
+- **Templates:** HTML/plain-text editor with automatic `{{variable}}` extraction, fallback defaults, and live Desktop/Mobile preview.
+- **Audiences & Contacts:** Subscriber management with RFC 4180 CSV bulk import/export.
+- **Broadcasts:** Personalized bulk campaigns (`{{first_name}}`, `{{email}}`) with automatic **RFC 8058 One-Click Unsubscribe** (`List-Unsubscribe` + `List-Unsubscribe-Post` + `/unsubscribe/[token]`).
+- **Suppression List:** Automatic enforcement for hard bounces, complaints, unsubscribes, and manual opt-outs.
+- **Outbound Webhooks:** Svix-compatible HMAC-SHA256 signed webhooks (`whsec_...`) with test triggers and delivery logs.
+- **API Logs & Metrics:** Full HTTP request/response JSON inspection and real-time deliverability charts.
+
+### 5. Domain Reseller Platform (Beta)
+- Powered by **DomainNameAPI (DNA) REST API v1** (`api.domainresellerapi.com` live / `ote.domainresellerapi.com` sandbox / zero-cost `MockRegistrarProvider`).
+- Public domain search storefront (`/domains-beta`), persistent shopping cart, ICANN registrant contact profiles, and customer domain management dashboard (`/dashboard`) with nameservers, WHOIS privacy, transfer lock, auto-renew, and renewals.
+- Admin pricing console (`/admin`) with 1-click wholesale TLD catalogue sync and margin guards.
+
+### 6. SaaS Auth, Billing, Teams & UX
+- Email/password registration, JWT authentication, email verification (`/verify-email`), password reset (`/reset-password`), scoped API keys (`bm_...` full vs. domain-scoped sending access), and team roles.
+- Plan tiers & quotas (`free`, `pro`, `scale`, `enterprise`) with Stripe Checkout & Customer Portal integration (`/api/billing/*`, `/api/webhooks/stripe`).
+- Native OS system typography, Obsidian Dark & Crisp Light themes, 4-step workspace onboarding checklist, guided 9-step Product Tour, and `⌘K` / `Ctrl+K` Command Palette.
+
+---
+
+## Quick Start (Local Development)
+
+### Prerequisites
+- Node.js `22+` (`.nvmrc` pinned)
+- PostgreSQL `15+` (Neon, Supabase, or local Postgres)
+- AWS SES credentials (or Brevo fallback) for sending emails
+
+### 1. Install dependencies
 
 ```bash
 npm install
-npm run dev       # Start dev server (Turbopack)
-npm test          # Run Jest test suite
-npm run lint      # Run ESLint
-npm run build     # Production Next.js build
 ```
 
-### Environment Variables
+### 2. Configure environment variables
+
+Create `.env.local` in the repository root (see [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) for the complete reference):
 
 ```env
-DATABASE_URL=postgresql://...
-NEXTAUTH_SECRET=...
-NEXTAUTH_URL=https://mail.baobabstack.co.zw
+DATABASE_URL=postgresql://user:pass@host/dbname?sslmode=require
+NEXTAUTH_SECRET=replace-with-32-byte-random-secret
+NEXTAUTH_URL=http://localhost:3000
+
 EMAIL_PROVIDER=ses
 AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
-# Optional: Stripe billing & scheduled email worker
-STRIPE_SECRET_KEY=...
-STRIPE_WEBHOOK_SECRET=...
-STRIPE_PRICE_PRO=...
-STRIPE_PRICE_SCALE=...
-CRON_SECRET=...
-# Optional: Domain Reseller (Beta) — DomainNameAPI (DNA) REST API v1
-# Leave unset to run in safe zero-cost Mock sandbox mode
+AWS_SES_EVENTS_SNS_TOPIC_ARN=arn:aws:sns:us-east-1:ACCOUNT_ID:baobab-ses-events
+
+# Cron jobs (Vercel Cron or manual trigger)
+CRON_SECRET=replace-with-random-secret
+
+# Optional: Stripe SaaS billing & live reseller checkout
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+PAYMENT_WEBHOOK_SECRET=
+STRIPE_PRICE_PRO=
+STRIPE_PRICE_SCALE=
+
+# Optional: Domain Reseller (Beta) — defaults to safe Mock sandbox if unset
 REGISTRAR_PROVIDER=mock
 DNA_API_BASE_URL=https://ote.domainresellerapi.com
-DNA_API_KEY=...
-DNA_RESELLER_ID=...
-ADMIN_EMAIL=...
-# Optional: Entri Connect (Resend-style 1-click "Sign in to DNS Provider" with zero API tokens)
-ENTRI_APPLICATION_ID=...
-ENTRI_SECRET=...
+DNA_API_KEY=
+DNA_RESELLER_ID=
+ADMIN_EMAIL=
+
+# Optional: Entri Connect 1-click OAuth DNS
+ENTRI_APPLICATION_ID=
+ENTRI_SECRET=
 ```
 
-### Database Schema
-
-Apply the schema / migrations against PostgreSQL:
+### 3. Apply database schema & migrations
 
 ```bash
 psql "$DATABASE_URL" -f database.sql
@@ -66,3 +123,51 @@ psql "$DATABASE_URL" -f migrations/2026-12-04-saas-billing-auth.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-domain-reseller-beta.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-inboxes.sql
 ```
+
+### 4. Run dev server, tests & production build
+
+```bash
+npm run dev       # Start Next.js 15 dev server (Turbopack) on http://localhost:3000
+npm run lint      # ESLint check
+npm test          # Run full Jest test suite (including OpenAPI coverage guard)
+npm run build     # Production Next.js build & TypeScript check
+```
+
+Open http://localhost:3000/docs/swagger locally to explore and test all 74 API endpoints interactively with Swagger UI.
+
+---
+
+## Send Your First Email (30 Seconds)
+
+```bash
+curl -X POST "https://mail.baobabstack.co.zw/api/emails" \
+  -H "Authorization: Bearer bm_your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "from": "Hello <hello@yourdomain.com>",
+    "to": ["customer@example.com"],
+    "subject": "Welcome to Baobab Mail",
+    "html": "<h1>It works!</h1><p>Sent via Baobab Mail.</p>"
+  }'
+```
+
+Or use the official **Resend Node.js SDK** with zero code changes:
+
+```ts
+process.env.RESEND_BASE_URL = "https://mail.baobabstack.co.zw/api";
+import { Resend } from "resend";
+
+const resend = new Resend(process.env.BAOBAB_MAIL_API_KEY);
+await resend.emails.send({
+  from: "Hello <hello@yourdomain.com>",
+  to: ["customer@example.com"],
+  subject: "Hello from Baobab Mail",
+  html: "<p>Drop-in Resend SDK compatibility!</p>",
+});
+```
+
+---
+
+## License
+
+MIT © [Baobab Stack](https://www.baobabstack.co.zw). Originally derived from FreeResend by Emad Ibrahim.

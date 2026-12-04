@@ -143,6 +143,55 @@ const ENDPOINTS = [
       data: { id: "wh_...", signing_secret: "whsec_...", enabled: true },
     },
   },
+  {
+    id: "inboxes",
+    method: "POST",
+    path: "/api/inboxes",
+    title: "Domain-linked inboxes",
+    summary: "Every verified domain automatically gets a Catch-All inbox (*@yourdomain.com). Create dedicated mailboxes with forwarding, auto-replies, and direct SES replies.",
+    body: {
+      domain_id: "dom_...",
+      local_part: "support",
+      display_name: "Support Desk",
+      forward_to: "team@yourdomain.com",
+      keep_copy: true,
+    },
+    response: {
+      inbox: { id: "inb_...", address: "support@yourdomain.com", is_active: true },
+    },
+  },
+  {
+    id: "domains",
+    method: "POST",
+    path: "/api/domains",
+    title: "Domains & DNS verification",
+    summary: "Register a sending domain to automatically provision SES 2048-bit DKIM tokens, SNS event tracking, Catch-All inbox routing, and required SPF/DMARC/MX records.",
+    body: {
+      domain: "yourdomain.com",
+      region: "us-east-1",
+    },
+    response: {
+      domain: { id: "dom_...", domain: "yourdomain.com", status: "pending" },
+    },
+  },
+  {
+    id: "domain-search",
+    method: "GET",
+    path: "/api/domains/search?q=baobabcloud",
+    title: "Domain Reseller search (Beta)",
+    summary: "Public live ICANN domain availability & pricing lookup across active TLDs powered by DomainNameAPI.",
+    body: {
+      query: "baobabcloud",
+    },
+    response: {
+      success: true,
+      data: {
+        provider: "dna",
+        mode: "live",
+        results: [{ domainName: "baobabcloud.com", status: "AVAILABLE", registerPrice: 14.99, renewPrice: 15.99 }],
+      },
+    },
+  },
 ] as const;
 
 export default function DocsPageBody() {
@@ -184,17 +233,31 @@ export default function DocsPageBody() {
     <SiteShell>
       <section style={{ padding: "56px 0 36px", background: "var(--bg-hero)", borderBottom: "1px solid var(--border-subtle)" }}>
         <Container>
-          <div style={{ maxWidth: 740, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ maxWidth: 780, display: "flex", flexDirection: "column", gap: 14 }}>
             <Eyebrow>
-              <BookOpen size={13} /> API Documentation
+              <BookOpen size={13} /> API Documentation & OpenAPI 3.0.3
             </Eyebrow>
             <h1 className="rs-h1" style={{ fontSize: "clamp(32px, 4.5vw, 48px)" }}>
               {site.name} API Reference
             </h1>
             <p className="rs-lead">
-              Drop-in Resend-compatible REST API and SMTP relay. Authenticate with a <code className="rs-mono">bm_...</code>{" "}
-              Bearer token from your dashboard and start sending in minutes.
+              Drop-in Resend-compatible REST API, domain-linked inbound email, DomainNameAPI reseller endpoints, and SMTP relay. Authenticate with a <code className="rs-mono">bm_...</code>{" "}
+              Bearer token from your dashboard or test live inside Swagger UI.
             </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+              <LinkButton href="/docs/swagger" variant="primary" size="md" icon={<Play size={14} />}>
+                Open Interactive Swagger UI
+              </LinkButton>
+              <a
+                href="/api/openapi.json"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rs-btn rs-btn-secondary"
+                style={{ textDecoration: "none" }}
+              >
+                OpenAPI 3.0.3 JSON
+              </a>
+            </div>
             <div style={{ maxWidth: 460 }}>
               <CopyField label="Base URL (RESEND_BASE_URL)" value={API_BASE} />
             </div>
@@ -208,7 +271,7 @@ export default function DocsPageBody() {
             {/* Endpoint Index */}
             <div className="rs-card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 4 }}>
               <div className="rs-nav-group-label" style={{ paddingTop: 4 }}>
-                Endpoints
+                Quick Reference
               </div>
               {ENDPOINTS.map((ep) => (
                 <button
@@ -226,6 +289,9 @@ export default function DocsPageBody() {
                 </button>
               ))}
               <div style={{ height: 1, background: "var(--border-subtle)", margin: "10px 4px" }} />
+              <LinkButton href="/docs/swagger" variant="secondary" size="sm" icon={<Play size={13} />}>
+                All 74 endpoints in Swagger UI
+              </LinkButton>
               <LinkButton href="/login?mode=signup" variant="primary" size="sm" icon={<ArrowRight size={13} />} iconPosition="after">
                 Get your API key
               </LinkButton>

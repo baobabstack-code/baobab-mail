@@ -1,0 +1,123 @@
+# Deployment & Operations Runbook
+
+Production architecture for **Baobab Mail** (`https://mail.baobabstack.co.zw`) runs on **Vercel** + **Neon PostgreSQL** + **Amazon SES / SNS (`us-east-1`)** + **DomainNameAPI**.
+
+---
+
+## 1. Environment Variables Reference
+
+### Required Core Variables
+
+| Variable | Example / Format | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgresql://...?sslmode=require` | Neon / PostgreSQL connection string |
+| `NEXTAUTH_SECRET` | 32+ byte random hex | JWT session signing & CSRF token encryption |
+| `NEXTAUTH_URL` | `https://mail.baobabstack.co.zw` | Canonical public URL for links, OAuth, Stripe redirects, and unsubscribe URLs |
+| `EMAIL_PROVIDER` | `ses` (or `brevo`) | Active outbound mail transport |
+| `AWS_REGION` | `us-east-1` | AWS SES / SNS region |
+| `AWS_ACCESS_KEY_ID` | `AKIA...` | IAM user with SES + SNS permissions |
+| `AWS_SECRET_ACCESS_KEY` | `...` | IAM secret key |
+| `AWS_SES_EVENTS_SNS_TOPIC_ARN` | `arn:aws:sns:us-east-1:ACCOUNT:baobab-ses-events` | Auto-attached to every new domain's SES configuration set for delivery/bounce/open/click tracking |
+| `CRON_SECRET` | 32-byte random hex | Authorizes Vercel Cron calls to `/api/cron/*` |
+
+### Optional Integrations
+
+| Variable | Purpose |
+| --- | --- |
+| `REGISTRAR_PROVIDER` | `dna` (DomainNameAPI) or `mock` (default zero-cost sandbox) |
+| `DNA_API_BASE_URL` | `https://ote.domainresellerapi.com` (test) or `https://api.domainresellerapi.com` (live) |
+| `DNA_API_KEY` | DomainNameAPI key matching `DNA_API_BASE_URL` (OTE and Live keys are separate) |
+| `DNA_RESELLER_ID` | DomainNameAPI reseller GUID (`__reseller` header) |
+| `ADMIN_EMAIL` | Additional admin email granted access to `/admin` (Super Admins in `src/lib/superadmin.ts` always have access) |
+| `STRIPE_SECRET_KEY` | Enables SaaS plan upgrades (`/api/billing/*`) and live domain checkout (`/api/reseller/orders`) |
+| `STRIPE_WEBHOOK_SECRET` | Verifies Stripe subscription events at `POST /api/webhooks/stripe` |
+| `PAYMENT_WEBHOOK_SECRET` | Verifies Stripe domain payment events at `POST /api/webhooks/payment` (falls back to `STRIPE_WEBHOOK_SECRET`) |
+| `STRIPE_PRICE_PRO` / `STRIPE_PRICE_SCALE` | Stripe recurring Price IDs for Pro (\$20/mo) and Scale (\$90/mo) plans |
+| `ENTRI_APPLICATION_ID` / `ENTRI_SECRET` | Enables optional Entri Connect 1-click OAuth DNS popup in Domains tab |
+| `BREVO_API_KEY` | Required only if `EMAIL_PROVIDER=brevo` |
+
+---
+
+## 2. Database Setup & Migrations
+
+Run against a fresh PostgreSQL database in exact chronological order:
+
+```bash
+psql "$DATABASE_URL" -f database.sql
+psql "$DATABASE_URL" -f migrations/2026-12-03-resend-full-platform.sql
+psql "$DATABASE_URL" -f migrations/2026-12-04-suppressions.sql
+psql "$DATABASE_URL" -f migrations/2026-12-04-saas-billing-auth.sql
+psql "$DATABASE_URL" -f migrations/2026-12-04-domain-reseller-beta.sql
+psql "$DATABASE_URL" -f migrations/2026-12-04-inboxes.sql
+```
+
+All migrations use `IF NOT EXISTS` / idempotent DDL and are safe to re-run.
+
+---
+
+## 3. AWS SES & SNS Setup (`us-east-1`)
+
+1. **SES Production Access:** Request production access in `us-east-1` (removes sandbox recipient restriction; default quota 50,000/24h, 14 emails/sec).
+2. **Outbound Event Tracking Topic (`baobab-ses-events`):**
+   - Create an SNS topic in `us-east-1` and subscribe HTTPS endpoint:
+     `https://mail.baobabstack.co.zw/api/webhooks/ses`
+   - Baobab Mail automatically confirms the SNS subscription.
+   - Set `AWS_SES_EVENTS_SNS_TOPIC_ARN` in Vercel so every newly added client domain auto-attaches this topic.
+3. **Inbound Receiving Topic (`baobab-mail-inbound`):**
+   - Create an SNS topic in `us-east-1` and subscribe HTTPS endpoint:
+     `https://mail.baobabstack.co.zw/api/webhooks/inbound`
+   - Create an active SES Receipt Rule Set (`baobab-mail-rules`) with rule `route-to-baobab-inboxes`:
+     - `Recipients`: `[]` (matches all verified domains on the account)
+     - Action: **SNS** → `baobab-mail-inbound` (Encoding: `UTF-8`)
+   - Point each receiving domain's `MX 10` record to `inbound-smtp.us-east-1.amazonaws.com`.
+
+---
+
+## 4. Scheduled Cron Jobs (`vercel.json`)
+
+Vercel natively executes daily cron jobs configured in `vercel.json` (compatible with Vercel Hobby & Pro):
+
+```json
+{
+  "crons": [
+    { "path": "/api/cron/process-scheduled", "schedule": "0 6 * * *" },
+    { "path": "/api/cron/verify-domains", "schedule": "0 7 * * *" }
+  ]
+}
+```
+
+- Set `CRON_SECRET` in Vercel Environment Variables; Vercel automatically sends `Authorization: Bearer <CRON_SECRET>`.
+- On Vercel Pro (or via an external scheduler such as cron-job.org), you may call `GET /api/cron/process-scheduled` every minute for near-real-time scheduled email dispatch.
+
+---
+
+## 5. Stripe Webhooks Setup (When Enabling Billing)
+
+Create two Stripe webhook endpoints in the Stripe Dashboard:
+
+1. **SaaS Subscriptions:** `https://mail.baobabstack.co.zw/api/webhooks/stripe`
+   - Events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
+   - Save signing secret as `STRIPE_WEBHOOK_SECRET`.
+2. **Domain Reseller Payments:** `https://mail.baobabstack.co.zw/api/webhooks/payment`
+   - Events: `checkout.session.completed`, `payment_intent.succeeded`
+   - Save signing secret as `PAYMENT_WEBHOOK_SECRET`.
+
+---
+
+## 6. Verification Checklist After Deploy
+
+```bash
+# 1. Database & server health
+curl -s https://mail.baobabstack.co.zw/api/health
+
+# 2. OpenAPI 3.0.3 schema
+curl -s https://mail.baobabstack.co.zw/api/openapi.json | jq '.openapi, (.paths | keys | length)'
+
+# 3. Live DomainNameAPI search
+curl -s "https://mail.baobabstack.co.zw/api/domains/search?q=google.com" | jq '.data.provider, .data.mode'
+```
+
+Also verify in browser:
+- Swagger UI loads cleanly at https://mail.baobabstack.co.zw/docs/swagger
+- API guides load at https://mail.baobabstack.co.zw/docs
+- Domain storefront loads at https://mail.baobabstack.co.zw/domains-beta

@@ -127,6 +127,9 @@ export function SiteFooter() {
             <AppLink href="/docs" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
               API documentation
             </AppLink>
+            <AppLink href="/docs/swagger" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Swagger UI (OpenAPI)
+            </AppLink>
             <AppLink
               href="/tools/email-dns-checker"
               style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}

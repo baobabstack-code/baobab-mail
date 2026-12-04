@@ -8,6 +8,8 @@ const pages: Array<{
 }> = [
   { path: "", changeFrequency: "weekly", priority: 1 },
   { path: "/docs", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/docs/swagger", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/domains-beta", changeFrequency: "weekly", priority: 0.85 },
   { path: "/pricing", changeFrequency: "monthly", priority: 0.9 },
   { path: "/tools/email-dns-checker", changeFrequency: "monthly", priority: 0.75 },
 ];
