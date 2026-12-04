@@ -1,0 +1,53 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { resolveRequestAuth } from "@/lib/middleware";
+import { query } from "@/lib/database";
+
+const inviteSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  role: z.enum(["admin", "developer", "member"]).default("developer"),
+});
+
+export async function GET(request: NextRequest) {
+  const auth = await resolveRequestAuth(request);
+  if (!auth) {
+    return NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 });
+  }
+
+  try {
+    const result = await query(
+      `SELECT * FROM team_members WHERE owner_user_id = $1 ORDER BY created_at DESC`,
+      [auth.userId]
+    );
+    return NextResponse.json({ success: true, data: { members: result.rows } });
+  } catch (error) {
+    console.error("GET /api/team error:", error);
+    return NextResponse.json({ success: true, data: { members: [] } });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await resolveRequestAuth(request);
+  if (!auth) {
+    return NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 });
+  }
+
+  try {
+    const body = inviteSchema.parse(await request.json());
+    const email = body.email.trim().toLowerCase();
+
+    const result = await query(
+      `INSERT INTO team_members (owner_user_id, email, role, status)
+       VALUES ($1, $2, $3, 'invited')
+       ON CONFLICT (owner_user_id, email)
+       DO UPDATE SET role = EXCLUDED.role
+       RETURNING *`,
+      [auth.userId, email, body.role]
+    );
+
+    return NextResponse.json({ success: true, data: { member: result.rows[0] } }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/team error:", error);
+    return NextResponse.json({ error: "Failed to invite team member" }, { status: 400 });
+  }
+}

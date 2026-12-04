@@ -81,15 +81,85 @@ export function withApiKey<T = Record<string, string>>(
   };
 }
 
+export interface ResolvedAuth {
+  userId: string;
+  user?: AuthUser;
+  apiKey?: ApiKey;
+}
+
+/** Resolve authentication from either a Dashboard JWT or a Resend-compatible API key. */
+export async function resolveRequestAuth(req: NextRequest): Promise<ResolvedAuth | null> {
+  const authHeader = req.headers.get("authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return null;
+  }
+
+  const token = authHeader.substring(7).trim();
+  if (!token) return null;
+
+  if (token.startsWith("frs_")) {
+    const verifiedKey = await verifyApiKey(token);
+    if (!verifiedKey) return null;
+    return {
+      userId: verifiedKey.user_id,
+      apiKey: verifiedKey,
+    };
+  }
+
+  const user = verifyJWT(token);
+  if (!user) return null;
+  return {
+    userId: user.id,
+    user,
+  };
+}
+
+export function withAuthOrApiKey<T = Record<string, string>>(
+  handler: (
+    req: AuthenticatedRequest,
+    auth: ResolvedAuth,
+    context?: RouteContext<T>
+  ) => Promise<NextResponse>,
+  options: { requireFullAccessForApiKey?: boolean } = {}
+) {
+  return async (req: NextRequest, context?: RouteContext<T>) => {
+    const auth = await resolveRequestAuth(req);
+    if (!auth) {
+      return cors(
+        NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 })
+      );
+    }
+
+    if (
+      options.requireFullAccessForApiKey &&
+      auth.apiKey &&
+      auth.apiKey.permission_level === "sending_access" &&
+      !auth.apiKey.permissions.includes("full_access")
+    ) {
+      return cors(
+        NextResponse.json(
+          { error: "This API key is restricted to sending emails only" },
+          { status: 403 }
+        )
+      );
+    }
+
+    const authenticatedReq = req as AuthenticatedRequest;
+    authenticatedReq.user = auth.user;
+    authenticatedReq.apiKey = auth.apiKey;
+    return handler(authenticatedReq, auth, context);
+  };
+}
+
 export function cors(response: NextResponse): NextResponse {
   response.headers.set("Access-Control-Allow-Origin", "*");
   response.headers.set(
     "Access-Control-Allow-Methods",
-    "GET, POST, PUT, DELETE, OPTIONS"
+    "GET, POST, PUT, PATCH, DELETE, OPTIONS"
   );
   response.headers.set(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization"
+    "Content-Type, Authorization, Idempotency-Key"
   );
   return response;
 }

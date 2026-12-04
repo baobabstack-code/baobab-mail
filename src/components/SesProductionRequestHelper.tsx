@@ -1,32 +1,13 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import {
-  Body1,
-  Button,
-  Card,
-  Field,
-  Input,
-  makeStyles,
-  MessageBar,
-  MessageBarBody,
-  Text,
-  Textarea,
-  Title1,
-  Title3,
-  tokens,
-} from "@fluentui/react-components";
-import {
-  Checkmark20Regular,
-  Copy20Regular,
-  DocumentText24Regular,
-  Open16Regular,
-} from "@fluentui/react-icons";
+import { Check, Copy, ExternalLink, FileText } from "lucide-react";
 import { deploymentReview, launchKit } from "@/config/launch-kit";
 import { site } from "@/config/site";
 import { buildSesProductionRequest, type SesProductionRequestInput } from "@/lib/ses-production-request";
 import { Container, Eyebrow } from "./ui/Layout";
 import { AppLink, LinkButton } from "./ui/links";
+import { Alert, Button, Field } from "./ui/primitives";
 import { copyText } from "./ui/CopyField";
 import { IconTile, PromoBand } from "./pages/PageBits";
 
@@ -80,56 +61,7 @@ const fields: FieldConfig[] = [
   },
 ];
 
-const useStyles = makeStyles({
-  section: {
-    paddingTop: "32px",
-    paddingBottom: "48px",
-    "@media (min-width: 768px)": { paddingTop: "56px", paddingBottom: "72px" },
-  },
-  layout: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    gap: "24px",
-    alignItems: "start",
-    "@media (min-width: 1024px)": { gridTemplateColumns: "minmax(0, 0.92fr) minmax(0, 1.08fr)", gap: "32px" },
-  },
-  card: { display: "flex", flexDirection: "column", gap: "16px", padding: "24px", minWidth: 0 },
-  title: {
-    fontSize: tokens.fontSizeHero700,
-    lineHeight: tokens.lineHeightHero700,
-    "@media (min-width: 768px)": { fontSize: tokens.fontSizeHero800, lineHeight: tokens.lineHeightHero800 },
-  },
-  muted: { color: tokens.colorNeutralForeground2 },
-  fields: { display: "flex", flexDirection: "column", gap: "14px" },
-  column: { display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 },
-  outputHead: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: "12px",
-  },
-  outputTitle: { display: "flex", flexDirection: "column", gap: "6px", minWidth: 0, flex: "1 1 240px" },
-  subject: { overflowWrap: "anywhere" },
-  pre: {
-    margin: 0,
-    maxHeight: "560px",
-    overflow: "auto",
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-    padding: "16px",
-    borderRadius: tokens.borderRadiusLarge,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground3,
-    color: tokens.colorNeutralForeground1,
-    fontFamily: tokens.fontFamilyMonospace,
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase400,
-  },
-});
-
 export default function SesProductionRequestHelper() {
-  const s = useStyles();
   const [input, setInput] = useState<SesProductionRequestInput>(initialInput);
   const [submittedInput, setSubmittedInput] = useState<SesProductionRequestInput | null>(null);
   const [copied, setCopied] = useState<"subject" | "body" | null>(null);
@@ -153,83 +85,94 @@ export default function SesProductionRequestHelper() {
   }
 
   return (
-    <section className={s.section}>
+    <section style={{ padding: "48px 0 72px" }}>
       <Container>
-        <div className={s.layout}>
-          <Card className={s.card}>
-            <form onSubmit={handleSubmit} className={s.fields}>
-              <IconTile icon={<DocumentText24Regular />} />
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gap: 28,
+            alignItems: "start",
+          }}
+        >
+          <div className="rs-card rs-card-pad">
+            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <IconTile icon={<FileText size={18} />} />
               <Eyebrow>Free tool · Amazon SES</Eyebrow>
-              <Title1 as="h1" className={s.title}>
-                SES production request helper
-              </Title1>
-              <Text className={s.muted}>
+              <h1 className="rs-h2">SES production request helper</h1>
+              <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>
                 Draft the Amazon SES production access request from public rollout details before you send through{" "}
-                {site.name} with SES. This step is specific to Amazon SES; domains sending through Brevo don&apos;t use the SES
-                sandbox.
-              </Text>
+                {site.name} with SES. This step is specific to Amazon SES; domains sending through Brevo don&apos;t use
+                the SES sandbox.
+              </p>
 
               {fields.map((field) => (
                 <Field key={field.id} label={field.label} required={field.required}>
                   {field.multiline ? (
-                    <Textarea
+                    <textarea
                       name={field.id}
+                      className="rs-textarea"
                       value={input[field.id]}
-                      onChange={(_, d) => updateInput(field.id, d.value)}
+                      onChange={(e) => updateInput(field.id, e.target.value)}
                       placeholder={field.placeholder}
                       rows={3}
-                      resize="vertical"
                     />
                   ) : (
-                    <Input
+                    <input
                       name={field.id}
+                      className="rs-input"
                       value={input[field.id]}
-                      onChange={(_, d) => updateInput(field.id, d.value)}
+                      onChange={(e) => updateInput(field.id, e.target.value)}
                       placeholder={field.placeholder}
                     />
                   )}
                 </Field>
               ))}
 
-              <Button type="submit" appearance="primary" size="large" icon={<DocumentText24Regular />}>
-                Generate request
+              <Button type="submit" variant="primary" size="lg">
+                <FileText size={15} /> Generate request
               </Button>
 
-              <MessageBar intent="warning">
-                <MessageBarBody>
-                  Do not paste AWS keys, SMTP passwords, customer lists, private logs or customer data into this tool.
-                </MessageBarBody>
-              </MessageBar>
+              <Alert intent="warning">
+                Do not paste AWS keys, SMTP passwords, customer lists, private logs or customer data into this tool.
+              </Alert>
             </form>
-          </Card>
+          </div>
 
-          <div className={s.column}>
-            <Card className={s.card} aria-live="polite">
-              <div className={s.outputHead}>
-                <div className={s.outputTitle}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 16 }} aria-live="polite">
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 220px" }}>
                   <Eyebrow>Draft output</Eyebrow>
-                  <Title3 as="h2" className={s.subject}>
+                  <h2 className="rs-h3" style={{ overflowWrap: "anywhere" }}>
                     {request.subject}
-                  </Title3>
+                  </h2>
                 </div>
-                <Button
-                  icon={copied === "subject" ? <Checkmark20Regular /> : <Copy20Regular />}
-                  onClick={() => copy("subject", request.subject)}
-                >
+                <Button variant="secondary" size="sm" onClick={() => copy("subject", request.subject)}>
+                  {copied === "subject" ? <Check size={14} /> : <Copy size={14} />}
                   {copied === "subject" ? "Copied" : "Copy subject"}
                 </Button>
               </div>
-              <pre className={s.pre}>{request.body}</pre>
+              <pre
+                className="rs-code-pre"
+                style={{
+                  maxHeight: 540,
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                  borderRadius: 10,
+                  border: "1px solid var(--border-subtle)",
+                  background: "#060608",
+                }}
+              >
+                {request.body}
+              </pre>
               <div>
-                <Button
-                  appearance="primary"
-                  icon={copied === "body" ? <Checkmark20Regular /> : <Copy20Regular />}
-                  onClick={() => copy("body", request.body)}
-                >
+                <Button variant="primary" onClick={() => copy("body", request.body)}>
+                  {copied === "body" ? <Check size={14} /> : <Copy size={14} />}
                   {copied === "body" ? "Copied" : "Copy request body"}
                 </Button>
               </div>
-            </Card>
+            </div>
 
             <PromoBand
               eyebrow="Deployment review"
@@ -239,13 +182,18 @@ export default function SesProductionRequestHelper() {
                   <LinkButton
                     href={deploymentReview.checkoutUrl}
                     target="_blank"
-                    appearance="primary"
-                    icon={<Open16Regular />}
+                    variant="primary"
+                    icon={<ExternalLink size={14} />}
                     iconPosition="after"
                   >
                     Book deployment review
                   </LinkButton>
-                  <LinkButton href={launchKit.checkoutUrl} target="_blank" icon={<Open16Regular />} iconPosition="after">
+                  <LinkButton
+                    href={launchKit.checkoutUrl}
+                    target="_blank"
+                    icon={<ExternalLink size={14} />}
+                    iconPosition="after"
+                  >
                     Buy launch kit
                   </LinkButton>
                 </>
@@ -254,10 +202,10 @@ export default function SesProductionRequestHelper() {
               The {deploymentReview.price} deployment review covers SES sandbox status, region choice, DNS, webhook
               handling and smoke-test gaps before you send production traffic.
             </PromoBand>
-            <Body1 className={s.muted}>
+            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5 }}>
               Not sure your DNS is ready? Run the free <AppLink href="/tools/email-dns-checker">email DNS checker</AppLink>{" "}
               first.
-            </Body1>
+            </p>
           </div>
         </div>
       </Container>

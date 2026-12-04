@@ -1,23 +1,24 @@
 "use client";
 
-import { makeStyles, Spinner } from "@fluentui/react-components";
-import { site } from "@/config/site";
+import { Loader2 } from "lucide-react";
 
-const useStyles = makeStyles({
-  root: {
-    flex: 1,
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
-
-export default function FullPageSpinner({ label = `Loading ${site.name}…` }: { label?: string }) {
-  const s = useStyles();
+export default function FullPageSpinner({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className={s.root}>
-      <Spinner size="large" label={label} labelPosition="below" />
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 12,
+        background: "var(--bg-canvas)",
+        color: "var(--text-secondary)",
+      }}
+      role="status"
+    >
+      <Loader2 size={22} className="rs-spin" aria-hidden="true" />
+      <span style={{ fontSize: 13.5 }}>{label}</span>
     </div>
   );
 }

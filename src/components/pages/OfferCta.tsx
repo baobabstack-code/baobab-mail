@@ -1,27 +1,10 @@
 "use client";
 
-import { Badge, Body1, Card, makeStyles, mergeClasses, Title2, Title3, tokens } from "@fluentui/react-components";
-import { ArrowRight16Regular, Open16Regular } from "@fluentui/react-icons";
+import { ArrowRight, ExternalLink } from "lucide-react";
+import { Badge } from "../ui/primitives";
 import { LinkButton } from "../ui/links";
 import { ButtonRow, CheckList } from "./PageBits";
 
-const useStyles = makeStyles({
-  card: { padding: "24px", "@media (min-width: 768px)": { padding: "32px" } },
-  compactCard: { padding: "24px" },
-  grid: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    gap: "24px",
-    alignItems: "center",
-    "@media (min-width: 1024px)": { gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 0.8fr)", gap: "32px" },
-  },
-  stack: { display: "flex", flexDirection: "column", gap: "20px" },
-  text: { display: "flex", flexDirection: "column", gap: "12px", alignItems: "flex-start", minWidth: 0 },
-  side: { display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 },
-  muted: { color: tokens.colorNeutralForeground2 },
-});
-
-/** Shared layout for the launch kit and deployment review calls to action. */
 export default function OfferCta({
   compact,
   badgeIcon,
@@ -45,36 +28,43 @@ export default function OfferCta({
   moreUrl: string;
   moreLabel: string;
 }) {
-  const s = useStyles();
-  const Heading = compact ? Title3 : Title2;
   return (
-    <Card className={compact ? s.compactCard : s.card}>
-      <div className={mergeClasses(compact ? s.stack : s.grid)}>
-        <div className={s.text}>
-          <Badge appearance="tint" color="brand" icon={badgeIcon} size="large">
-            {badge}
+    <div className="rs-card rs-card-pad">
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(280px, 1fr))",
+          gap: 24,
+          alignItems: "center",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
+          <Badge tone="neutral">
+            {badgeIcon} {badge}
           </Badge>
-          <Heading as="h2">{title}</Heading>
-          <Body1 className={s.muted}>{description}</Body1>
+          <h2 className="rs-h3" style={{ fontSize: compact ? 18 : 22 }}>
+            {title}
+          </h2>
+          <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>{description}</p>
         </div>
-        <div className={s.side}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <CheckList items={compact ? bullets.slice(0, 3) : bullets} />
           <ButtonRow>
             <LinkButton
               href={checkoutUrl}
               target="_blank"
-              appearance="primary"
-              icon={<Open16Regular />}
+              variant="primary"
+              icon={<ExternalLink size={14} />}
               iconPosition="after"
             >
               {buyLabel}
             </LinkButton>
-            <LinkButton href={moreUrl} icon={<ArrowRight16Regular />} iconPosition="after">
+            <LinkButton href={moreUrl} variant="secondary" icon={<ArrowRight size={14} />} iconPosition="after">
               {moreLabel}
             </LinkButton>
           </ButtonRow>
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

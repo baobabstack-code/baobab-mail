@@ -1,8 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { renderWithTheme, screen, waitFor } from "@/test-utils/render";
-import { Toaster } from "@fluentui/react-components";
 import DomainsTab from "../DomainsTab";
-import { APP_TOASTER_ID } from "../ui/toast";
 import { api } from "@/lib/api";
 
 jest.mock("@/lib/api", () => ({
@@ -11,6 +9,7 @@ jest.mock("@/lib/api", () => ({
     addDomain: jest.fn(),
     verifyDomain: jest.fn(),
     deleteDomain: jest.fn(),
+    updateDomain: jest.fn(),
     retryDigitalOceanDNS: jest.fn(),
     createSmtpCredentials: jest.fn(),
     deleteSmtpCredentials: jest.fn(),
@@ -33,12 +32,7 @@ const pending = {
 const brevo = { name: "brevo" as const, label: "Brevo", smtpMode: "shared" as const };
 
 function setup() {
-  return renderWithTheme(
-    <>
-      <Toaster toasterId={APP_TOASTER_ID} />
-      <DomainsTab provider={brevo} />
-    </>
-  );
+  return renderWithTheme(<DomainsTab provider={brevo} />);
 }
 
 beforeEach(() => jest.clearAllMocks());

@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
-interface User {
+export interface User {
   id: string;
   email: string;
   name?: string;
@@ -13,6 +13,8 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name?: string) => Promise<void>;
+  refreshUser: () => Promise<void>;
   logout: () => void;
 }
 
@@ -31,7 +33,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await api.getUser();
       setUser(response.data.user);
     } catch {
-      console.log("Not authenticated");
       api.clearToken();
     } finally {
       setLoading(false);
@@ -43,13 +44,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(response.data.user);
   };
 
+  const register = async (email: string, password: string, name?: string) => {
+    const response = await api.register(email, password, name);
+    setUser(response.data.user);
+  };
+
+  const refreshUser = async () => {
+    const response = await api.getUser();
+    setUser(response.data.user);
+  };
+
   const logout = () => {
     api.clearToken();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

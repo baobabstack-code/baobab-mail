@@ -1,19 +1,18 @@
 "use client";
 
-import { Button } from "@fluentui/react-components";
-import { Print20Regular } from "@fluentui/react-icons";
+import { Printer } from "lucide-react";
+import { Button } from "./ui/primitives";
 
 export default function LaunchKitPrintButton() {
   return (
     <Button
       type="button"
-      appearance="primary"
-      size="large"
-      icon={<Print20Regular />}
+      variant="primary"
+      size="lg"
       className="no-print"
       onClick={() => window.print()}
     >
-      Print or save PDF
+      <Printer size={15} /> Print or save PDF
     </Button>
   );
 }

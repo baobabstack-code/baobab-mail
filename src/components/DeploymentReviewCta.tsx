@@ -1,6 +1,6 @@
 "use client";
 
-import { Radar20Regular } from "@fluentui/react-icons";
+import { Radar } from "lucide-react";
 import { deploymentReview } from "@/config/launch-kit";
 import { site } from "@/config/site";
 import OfferCta from "./pages/OfferCta";
@@ -13,7 +13,7 @@ export default function DeploymentReviewCta({ compact = false }: DeploymentRevie
   return (
     <OfferCta
       compact={compact}
-      badgeIcon={<Radar20Regular />}
+      badgeIcon={<Radar size={13} />}
       badge="Deployment review"
       title="Want a second set of eyes before you send production email?"
       description={

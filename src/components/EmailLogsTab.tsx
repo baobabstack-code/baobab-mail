@@ -2,47 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Body1,
-  Button,
-  Caption1,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  Dropdown,
-  Field,
-  makeStyles,
-  MessageBar,
-  MessageBarBody,
-  Option,
-  Spinner,
-  Subtitle2,
-  Tab,
-  TabList,
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-  Text,
-  tokens,
-} from "@fluentui/react-components";
-import {
-  ArrowClockwise20Regular,
-  ChevronLeft20Regular,
-  ChevronRight20Regular,
-  Mail20Regular,
-} from "@fluentui/react-icons";
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Mail,
+  Monitor,
+  RefreshCw,
+  Search,
+  Send,
+  Smartphone,
+  XCircle,
+} from "lucide-react";
 import { api } from "@/lib/api";
-import { PageHeader, PanelCard } from "./ui/Layout";
+import { PageHeader } from "./ui/Layout";
+import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner } from "./ui/primitives";
 import StatusBadge from "./ui/StatusBadge";
 import CopyField from "./ui/CopyField";
 import { errorMessage, useNotify } from "./ui/toast";
 
-type Status = "pending" | "sent" | "failed" | "delivered" | "bounced" | "complained";
+type Status = "pending" | "scheduled" | "sent" | "failed" | "delivered" | "bounced" | "complained" | "cancelled";
 
 interface WebhookEvent {
   id: string;
@@ -56,11 +34,16 @@ interface EmailLog {
   to_emails: string[];
   cc_emails?: string[];
   bcc_emails?: string[];
+  reply_to?: string[];
   subject: string;
   status: Status;
+  last_event?: string;
   created_at: string;
+  scheduled_at?: string | null;
   html_content?: string;
   text_content?: string;
+  headers?: Record<string, string>;
+  tags?: Array<{ name: string; value: string }>;
   error_message?: string;
   message_id?: string;
   ses_message_id?: string;
@@ -73,6 +56,14 @@ interface EmailLog {
 interface Domain {
   id: string;
   domain: string;
+  status?: string;
+}
+
+interface TemplateOption {
+  id: string;
+  name: string;
+  subject: string;
+  html_content: string;
 }
 
 interface Pagination {
@@ -82,89 +73,7 @@ interface Pagination {
   totalPages: number;
 }
 
-const STATUSES: Status[] = ["sent", "delivered", "bounced", "complained", "failed", "pending"];
-
-const useStyles = makeStyles({
-  filters: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "12px",
-    alignItems: "end",
-    "@media (min-width: 640px)": { gridTemplateColumns: "1fr 1fr auto" },
-  },
-  gap: { height: "16px" },
-  tableCard: { padding: 0, overflow: "hidden" },
-  tableWrap: { overflowX: "auto" },
-  table: { minWidth: "760px" },
-  row: { cursor: "pointer" },
-  subject: { fontWeight: tokens.fontWeightSemibold },
-  muted: { color: tokens.colorNeutralForeground3 },
-  ellipsis: {
-    display: "block",
-    maxWidth: "280px",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  pager: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "8px",
-    flexWrap: "wrap",
-    padding: "12px 16px",
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
-  },
-  pagerButtons: { display: "flex", gap: "8px" },
-  empty: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    textAlign: "center",
-    gap: "8px",
-    padding: "48px 16px",
-    color: tokens.colorNeutralForeground3,
-  },
-  emptyIcon: { fontSize: "40px", color: tokens.colorBrandForeground1 },
-  dialogSurface: { maxWidth: "860px", width: "calc(100vw - 32px)" },
-  meta: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "12px",
-    marginBottom: "16px",
-    "@media (min-width: 600px)": { gridTemplateColumns: "1fr 1fr" },
-  },
-  metaItem: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 },
-  metaValue: { overflowWrap: "anywhere" },
-  preview: {
-    width: "100%",
-    height: "420px",
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: "#ffffff",
-    marginTop: "12px",
-  },
-  text: {
-    whiteSpace: "pre-wrap",
-    fontFamily: tokens.fontFamilyMonospace,
-    fontSize: tokens.fontSizeBase200,
-    backgroundColor: tokens.colorNeutralBackground3,
-    borderRadius: tokens.borderRadiusMedium,
-    padding: "12px",
-    marginTop: "12px",
-    maxHeight: "420px",
-    overflow: "auto",
-  },
-  timeline: { display: "flex", flexDirection: "column", gap: "10px", marginTop: "12px" },
-  event: {
-    display: "flex",
-    justifyContent: "space-between",
-    gap: "12px",
-    paddingBottom: "10px",
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-  },
-  loading: { padding: "48px" },
-});
+const STATUSES: Status[] = ["delivered", "sent", "scheduled", "bounced", "complained", "failed", "pending", "cancelled"];
 
 function formatDateTime(value: string) {
   return new Date(value).toLocaleString(undefined, {
@@ -176,35 +85,54 @@ function formatDateTime(value: string) {
   });
 }
 
-function Meta({ label, children }: { label: string; children: React.ReactNode }) {
-  const s = useStyles();
-  return (
-    <div className={s.metaItem}>
-      <Caption1 className={s.muted}>{label}</Caption1>
-      <Body1 className={s.metaValue}>{children}</Body1>
-    </div>
-  );
-}
-
 export default function EmailLogsTab() {
-  const s = useStyles();
   const notify = useNotify();
 
   const [emails, setEmails] = useState<EmailLog[]>([]);
   const [domains, setDomains] = useState<Domain[]>([]);
+  const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ domain_id: "", status: "", page: 1, limit: 25 });
+  const [filters, setFilters] = useState({ domain_id: "", status: "", q: "", page: 1, limit: 25 });
+  const [searchDraft, setSearchDraft] = useState("");
   const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 25, total: 0, totalPages: 0 });
 
   const [selected, setSelected] = useState<EmailLog | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [view, setView] = useState<"html" | "text" | "events">("html");
+  const [view, setView] = useState<"html" | "text" | "headers" | "events">("html");
+  const [previewWidth, setPreviewWidth] = useState<"desktop" | "mobile">("desktop");
+
+  // Send Email Modal state
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [compose, setCompose] = useState({
+    from: "",
+    to: "",
+    cc: "",
+    bcc: "",
+    reply_to: "",
+    subject: "",
+    html: "<h1>Hello from Baobab Mail</h1>\n<p>Your Resend-compatible email infrastructure is live.</p>",
+    text: "",
+    scheduled_at: "",
+    template_id: "",
+  });
 
   useEffect(() => {
     api
       .getDomains()
-      .then((r) => setDomains(r.data.domains))
+      .then((r) => {
+        const list: Domain[] = r.data.domains;
+        setDomains(list);
+        const verified = list.find((d) => d.status === "verified");
+        if (verified) {
+          setCompose((c) => (c.from ? c : { ...c, from: `hello@${verified.domain}` }));
+        }
+      })
       .catch(() => setDomains([]));
+    api
+      .getTemplates()
+      .then((r) => setTemplates(r.data || []))
+      .catch(() => setTemplates([]));
   }, []);
 
   const load = useCallback(async () => {
@@ -214,7 +142,7 @@ export default function EmailLogsTab() {
       setEmails(response.data.emails);
       setPagination(response.data.pagination);
     } catch (error) {
-      notify.error("Couldn't load email logs", errorMessage(error));
+      notify.error("Couldn't load emails", errorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -225,7 +153,7 @@ export default function EmailLogsTab() {
     load();
   }, [load]);
 
-  const open = async (email: EmailLog) => {
+  const openDetail = async (email: EmailLog) => {
     setSelected(email);
     setLoadingDetail(true);
     try {
@@ -234,228 +162,589 @@ export default function EmailLogsTab() {
       setSelected(detail);
       setView(detail.html_content ? "html" : detail.text_content ? "text" : "events");
     } catch (error) {
-      notify.error("Couldn't load email", errorMessage(error));
+      notify.error("Couldn't load email details", errorMessage(error));
     } finally {
       setLoadingDetail(false);
     }
   };
 
-  const domainLabel = domains.find((d) => d.id === filters.domain_id)?.domain ?? "All domains";
-  const statusLabel = filters.status || "All statuses";
+  const handleCancelScheduled = async (email: EmailLog) => {
+    try {
+      await api.cancelEmail(email.id);
+      notify.success("Scheduled email cancelled");
+      setSelected((s) => (s ? { ...s, status: "cancelled" } : null));
+      load();
+    } catch (error) {
+      notify.error("Couldn't cancel email", errorMessage(error));
+    }
+  };
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const toList = compose.to
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (!compose.from.trim() || toList.length === 0) return;
+
+    setSending(true);
+    try {
+      const payload: Parameters<typeof api.sendEmail>[0] = {
+        from: compose.from.trim(),
+        to: toList,
+        subject: compose.subject.trim() || undefined,
+        html: compose.html.trim() || undefined,
+        text: compose.text.trim() || undefined,
+      };
+      if (compose.cc.trim()) {
+        payload.cc = compose.cc
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean);
+      }
+      if (compose.bcc.trim()) {
+        payload.bcc = compose.bcc
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean);
+      }
+      if (compose.reply_to.trim()) {
+        payload.reply_to = [compose.reply_to.trim()];
+      }
+      if (compose.scheduled_at) {
+        payload.scheduled_at = new Date(compose.scheduled_at).toISOString();
+      }
+      if (compose.template_id) {
+        payload.template_id = compose.template_id;
+      }
+
+      await api.sendEmail(payload);
+      notify.success(compose.scheduled_at ? "Email scheduled" : "Email sent");
+      setComposeOpen(false);
+      load();
+    } catch (error) {
+      notify.error("Failed to send email", errorMessage(error));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const verifiedDomains = domains.filter((d) => d.status === "verified");
 
   return (
     <>
       <PageHeader
-        title="Email logs"
-        description="Every email sent through the API, with its latest delivery status."
+        title="Emails"
+        description="Inspect every transactional and broadcast email, delivery timelines, and send test emails."
         actions={
-          <Button icon={<ArrowClockwise20Regular />} onClick={load} disabled={loading}>
-            Refresh
-          </Button>
+          <>
+            <Button variant="secondary" onClick={load} disabled={loading}>
+              <RefreshCw size={14} /> Refresh
+            </Button>
+            <Button variant="primary" onClick={() => setComposeOpen(true)}>
+              <Send size={14} /> Send email
+            </Button>
+          </>
         }
       />
 
-      <PanelCard>
-        <div className={s.filters}>
-          <Field label="Domain">
-            <Dropdown
-              value={domainLabel}
-              selectedOptions={[filters.domain_id]}
-              onOptionSelect={(_, d) => setFilters((f) => ({ ...f, domain_id: d.optionValue ?? "", page: 1 }))}
-            >
-              <Option value="">All domains</Option>
-              {domains.map((d) => (
-                <Option key={d.id} value={d.id}>
-                  {d.domain}
-                </Option>
-              ))}
-            </Dropdown>
-          </Field>
-          <Field label="Status">
-            <Dropdown
-              value={statusLabel}
-              selectedOptions={[filters.status]}
-              onOptionSelect={(_, d) => setFilters((f) => ({ ...f, status: d.optionValue ?? "", page: 1 }))}
-            >
-              <Option value="">All statuses</Option>
-              {STATUSES.map((st) => (
-                <Option key={st} value={st}>
-                  {st}
-                </Option>
-              ))}
-            </Dropdown>
-          </Field>
-          <Text className={s.muted}>{pagination.total} emails</Text>
-        </div>
-      </PanelCard>
+      {/* Filter Bar */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(200px, 1.5fr) minmax(150px, 1fr) minmax(140px, 1fr) auto",
+          gap: 10,
+          alignItems: "center",
+          marginBottom: 16,
+        }}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setFilters((f) => ({ ...f, q: searchDraft, page: 1 }));
+          }}
+          className="rs-input-wrap"
+        >
+          <span className="rs-input-icon-left">
+            <Search size={14} />
+          </span>
+          <input
+            type="search"
+            className="rs-input rs-input-with-left"
+            placeholder="Search by subject, recipient, or sender…"
+            value={searchDraft}
+            onChange={(e) => {
+              setSearchDraft(e.target.value);
+              if (e.target.value === "") setFilters((f) => ({ ...f, q: "", page: 1 }));
+            }}
+          />
+        </form>
 
-      <div className={s.gap} />
+        <select
+          className="rs-select"
+          aria-label="Filter by domain"
+          value={filters.domain_id}
+          onChange={(e) => setFilters((f) => ({ ...f, domain_id: e.target.value, page: 1 }))}
+        >
+          <option value="">All domains</option>
+          {domains.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.domain}
+            </option>
+          ))}
+        </select>
 
-      <PanelCard className={s.tableCard}>
+        <select
+          className="rs-select"
+          aria-label="Filter by status"
+          value={filters.status}
+          onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value, page: 1 }))}
+        >
+          <option value="">All statuses</option>
+          {STATUSES.map((st) => (
+            <option key={st} value={st}>
+              {st}
+            </option>
+          ))}
+        </select>
+
+        <span style={{ fontSize: 12.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+          {pagination.total} emails
+        </span>
+      </div>
+
+      {/* Table */}
+      <div className="rs-card" style={{ overflow: "hidden" }}>
         {loading ? (
-          <Spinner className={s.loading} label="Loading email logs…" />
+          <Spinner label="Loading emails…" />
         ) : emails.length === 0 ? (
-          <div className={s.empty}>
-            <Mail20Regular className={s.emptyIcon} />
-            <Subtitle2>No emails yet</Subtitle2>
-            <Body1>Emails you send through the API will show up here.</Body1>
-          </div>
+          <EmptyState
+            icon={<Mail size={22} />}
+            title="No emails yet"
+            description="Send your first email via the API, official Resend SDK, or the Send email composer."
+            action={
+              <Button variant="primary" onClick={() => setComposeOpen(true)}>
+                <Send size={14} /> Send test email
+              </Button>
+            }
+          />
         ) : (
           <>
-            <div className={s.tableWrap}>
-              <Table className={s.table} aria-label="Email logs">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell>Subject</TableHeaderCell>
-                    <TableHeaderCell>To</TableHeaderCell>
-                    <TableHeaderCell>Status</TableHeaderCell>
-                    <TableHeaderCell>Sent</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+            <div className="rs-table-wrap">
+              <table className="rs-table" aria-label="Emails">
+                <thead>
+                  <tr>
+                    <th>To</th>
+                    <th>Status</th>
+                    <th>Subject</th>
+                    <th>Sent</th>
+                  </tr>
+                </thead>
+                <tbody>
                   {emails.map((email) => (
-                    <TableRow
+                    <tr
                       key={email.id}
-                      className={s.row}
-                      onClick={() => open(email)}
+                      className="rs-row-click"
+                      tabIndex={0}
+                      onClick={() => openDetail(email)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          open(email);
+                          openDetail(email);
                         }
                       }}
-                      tabIndex={0}
-                      aria-label={`Open email ${email.subject || "(no subject)"}`}
                     >
-                      <TableCell>
-                        <span className={`${s.subject} ${s.ellipsis}`}>{email.subject || "(no subject)"}</span>
-                        <Caption1 className={`${s.muted} ${s.ellipsis}`}>from {email.from_email}</Caption1>
-                      </TableCell>
-                      <TableCell>
-                        <span className={s.ellipsis}>{email.to_emails.join(", ")}</span>
-                      </TableCell>
-                      <TableCell>
+                      <td style={{ maxWidth: 240 }}>
+                        <div
+                          style={{
+                            fontWeight: 500,
+                            color: "var(--text-primary)",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {email.to_emails.join(", ")}
+                        </div>
+                        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{email.from_email}</div>
+                      </td>
+                      <td>
                         <StatusBadge status={email.status} />
-                      </TableCell>
-                      <TableCell>
-                        <Text className={s.muted}>{formatDateTime(email.created_at)}</Text>
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                      <td style={{ maxWidth: 320 }}>
+                        <div
+                          style={{
+                            color: "var(--text-primary)",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {email.subject || "(no subject)"}
+                        </div>
+                      </td>
+                      <td style={{ color: "var(--text-muted)", fontSize: 12.5, whiteSpace: "nowrap" }}>
+                        {formatDateTime(email.created_at)}
+                      </td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
+
             {pagination.totalPages > 1 ? (
-              <div className={s.pager}>
-                <Text className={s.muted}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "12px 16px",
+                  borderTop: "1px solid var(--border-subtle)",
+                }}
+              >
+                <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
                   Page {pagination.page} of {pagination.totalPages}
-                </Text>
-                <div className={s.pagerButtons}>
+                </span>
+                <div style={{ display: "flex", gap: 8 }}>
                   <Button
-                    icon={<ChevronLeft20Regular />}
+                    variant="secondary"
+                    size="sm"
                     disabled={pagination.page <= 1}
                     onClick={() => setFilters((f) => ({ ...f, page: f.page - 1 }))}
                   >
-                    Previous
+                    <ChevronLeft size={14} /> Previous
                   </Button>
                   <Button
-                    icon={<ChevronRight20Regular />}
-                    iconPosition="after"
+                    variant="secondary"
+                    size="sm"
                     disabled={pagination.page >= pagination.totalPages}
                     onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
                   >
-                    Next
+                    Next <ChevronRight size={14} />
                   </Button>
                 </div>
               </div>
             ) : null}
           </>
         )}
-      </PanelCard>
+      </div>
 
-      <Dialog open={!!selected} onOpenChange={(_, d) => !d.open && setSelected(null)}>
-        <DialogSurface className={s.dialogSurface}>
-          <DialogBody>
-            <DialogTitle>{selected?.subject || "(no subject)"}</DialogTitle>
-            <DialogContent>
-              {selected ? (
-                <>
-                  <div className={s.meta}>
-                    <Meta label="From">{selected.from_email}</Meta>
-                    <Meta label="To">{selected.to_emails.join(", ")}</Meta>
-                    {selected.cc_emails?.length ? <Meta label="Cc">{selected.cc_emails.join(", ")}</Meta> : null}
-                    {selected.bcc_emails?.length ? <Meta label="Bcc">{selected.bcc_emails.join(", ")}</Meta> : null}
-                    <Meta label="Status">
-                      <StatusBadge status={selected.status} />
-                    </Meta>
-                    <Meta label="Sent">{formatDateTime(selected.created_at)}</Meta>
-                    {selected.api_keys?.key_name ? <Meta label="API key">{selected.api_keys.key_name}</Meta> : null}
-                    {selected.provider ? (
-                      <Meta label="Provider">{selected.provider === "brevo" ? "Brevo" : "Amazon SES"}</Meta>
-                    ) : null}
-                  </div>
-                  {selected.error_message ? (
-                    <MessageBar intent="error">
-                      <MessageBarBody>{selected.error_message}</MessageBarBody>
-                    </MessageBar>
-                  ) : null}
-                  {selected.message_id || selected.ses_message_id ? (
-                    <CopyField label="Message ID" value={(selected.message_id || selected.ses_message_id) as string} />
-                  ) : null}
-
-                  <TabList
-                    selectedValue={view}
-                    onTabSelect={(_, d) => setView(d.value as typeof view)}
-                    style={{ marginTop: 16 }}
-                  >
-                    <Tab value="html" disabled={!selected.html_content}>
-                      HTML
-                    </Tab>
-                    <Tab value="text" disabled={!selected.text_content}>
-                      Text
-                    </Tab>
-                    <Tab value="events">Events ({selected.webhook_events?.length ?? 0})</Tab>
-                  </TabList>
-
-                  {loadingDetail ? (
-                    <Spinner className={s.loading} />
-                  ) : view === "html" && selected.html_content ? (
-                    <iframe
-                      title="Email HTML preview"
-                      className={s.preview}
-                      srcDoc={selected.html_content}
-                      sandbox=""
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : view === "text" && selected.text_content ? (
-                    <div className={s.text}>{selected.text_content}</div>
-                  ) : (
-                    <div className={s.timeline}>
-                      {(selected.webhook_events ?? []).length === 0 ? (
-                        <Body1 className={s.muted}>
-                          No delivery events yet. They arrive from your provider’s webhook within a few minutes.
-                        </Body1>
-                      ) : (
-                        selected.webhook_events!.map((ev) => (
-                          <div key={ev.id} className={s.event}>
-                            <Text weight="semibold">{ev.event_type.replace(/_/g, " ")}</Text>
-                            <Caption1 className={s.muted}>{formatDateTime(ev.created_at)}</Caption1>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </>
+      {/* Email Detail Drawer */}
+      <Drawer
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        title={selected?.subject || "(no subject)"}
+        subtitle={selected ? `Sent ${formatDateTime(selected.created_at)}` : undefined}
+        footer={
+          selected ? (
+            <>
+              {selected.status === "scheduled" ? (
+                <Button variant="danger" onClick={() => handleCancelScheduled(selected)}>
+                  <XCircle size={14} /> Cancel scheduled
+                </Button>
               ) : null}
-            </DialogContent>
-            <DialogActions>
-              <Button appearance="primary" onClick={() => setSelected(null)}>
+              <Button variant="primary" onClick={() => setSelected(null)}>
                 Close
               </Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
+            </>
+          ) : null
+        }
+      >
+        {selected ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <StatusBadge status={selected.status} />
+              {selected.provider ? (
+                <Badge tone="neutral">{selected.provider === "brevo" ? "Brevo" : "Amazon SES"}</Badge>
+              ) : null}
+              {selected.scheduled_at ? (
+                <Badge tone="info">
+                  <Clock size={11} /> Scheduled {formatDateTime(selected.scheduled_at)}
+                </Badge>
+              ) : null}
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: 12,
+                padding: 14,
+                borderRadius: 10,
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-subtle)",
+                fontSize: 13,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>From</div>
+                <div style={{ overflowWrap: "anywhere" }}>{selected.from_email}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>To</div>
+                <div style={{ overflowWrap: "anywhere" }}>{selected.to_emails.join(", ")}</div>
+              </div>
+              {selected.cc_emails?.length ? (
+                <div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Cc</div>
+                  <div>{selected.cc_emails.join(", ")}</div>
+                </div>
+              ) : null}
+              {selected.api_keys?.key_name ? (
+                <div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>API Key</div>
+                  <div>{selected.api_keys.key_name}</div>
+                </div>
+              ) : null}
+            </div>
+
+            {selected.error_message ? <Alert intent="error">{selected.error_message}</Alert> : null}
+
+            <CopyField label="Email ID" value={selected.id} />
+            {selected.message_id || selected.ses_message_id ? (
+              <CopyField label="Provider Message ID" value={(selected.message_id || selected.ses_message_id) as string} />
+            ) : null}
+
+            <div className="rs-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                className="rs-tab"
+                aria-selected={view === "html"}
+                disabled={!selected.html_content}
+                onClick={() => setView("html")}
+              >
+                Preview
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className="rs-tab"
+                aria-selected={view === "text"}
+                disabled={!selected.text_content}
+                onClick={() => setView("text")}
+              >
+                Plain Text
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className="rs-tab"
+                aria-selected={view === "headers"}
+                onClick={() => setView("headers")}
+              >
+                Headers & Tags
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className="rs-tab"
+                aria-selected={view === "events"}
+                onClick={() => setView("events")}
+              >
+                Timeline ({selected.webhook_events?.length ?? 0})
+              </button>
+            </div>
+
+            {loadingDetail ? (
+              <Spinner />
+            ) : view === "html" && selected.html_content ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <div className="rs-segmented">
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={previewWidth === "desktop"}
+                      onClick={() => setPreviewWidth("desktop")}
+                    >
+                      <Monitor size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={previewWidth === "mobile"}
+                      onClick={() => setPreviewWidth("mobile")}
+                    >
+                      <Smartphone size={13} />
+                    </button>
+                  </div>
+                </div>
+                <div style={{ display: "flex", justifyContent: "center", background: "#050507", padding: 12, borderRadius: 10 }}>
+                  <iframe
+                    title="Email HTML preview"
+                    srcDoc={selected.html_content}
+                    sandbox=""
+                    referrerPolicy="no-referrer"
+                    style={{
+                      width: previewWidth === "mobile" ? 340 : "100%",
+                      height: 420,
+                      border: "1px solid var(--border-subtle)",
+                      borderRadius: 8,
+                      background: "#ffffff",
+                    }}
+                  />
+                </div>
+              </div>
+            ) : view === "text" && selected.text_content ? (
+              <pre className="rs-code-pre" style={{ background: "#070709", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
+                {selected.text_content}
+              </pre>
+            ) : view === "headers" ? (
+              <pre className="rs-code-pre" style={{ background: "#070709", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
+                {JSON.stringify(
+                  {
+                    headers: selected.headers || {},
+                    tags: selected.tags || [],
+                    reply_to: selected.reply_to || [],
+                  },
+                  null,
+                  2
+                )}
+              </pre>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {(selected.webhook_events ?? []).length === 0 ? (
+                  <p style={{ color: "var(--text-muted)", fontSize: 13.5 }}>
+                    No webhook delivery events recorded yet. Events arrive automatically from your sending provider.
+                  </p>
+                ) : (
+                  selected.webhook_events!.map((ev) => (
+                    <div
+                      key={ev.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "10px 14px",
+                        borderRadius: 8,
+                        background: "var(--bg-surface)",
+                        border: "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      <StatusBadge status={ev.event_type.replace(/_/g, " ")} />
+                      <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>{formatDateTime(ev.created_at)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </Drawer>
+
+      {/* Send Email Composer Modal */}
+      <Modal
+        open={composeOpen}
+        onClose={() => !sending && setComposeOpen(false)}
+        size="lg"
+        title="Send Email"
+        subtitle="Send an immediate or scheduled email directly from your verified domain."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setComposeOpen(false)} disabled={sending}>
+              Cancel
+            </Button>
+            <Button type="submit" form="compose-email-form" variant="primary" loading={sending}>
+              <Send size={14} /> {compose.scheduled_at ? "Schedule email" : "Send email"}
+            </Button>
+          </>
+        }
+      >
+        <form id="compose-email-form" onSubmit={handleSend} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {verifiedDomains.length === 0 ? (
+            <Alert intent="warning" title="No verified domain">
+              Add and verify a domain on the Domains page before sending emails.
+            </Alert>
+          ) : null}
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <Field label="From" required hint={verifiedDomains[0] ? `e.g. hello@${verifiedDomains[0].domain}` : undefined}>
+              <input
+                type="text"
+                className="rs-input"
+                placeholder="Acme <hello@yourdomain.com>"
+                value={compose.from}
+                onChange={(e) => setCompose({ ...compose, from: e.target.value })}
+                required
+              />
+            </Field>
+            <Field label="To" required hint="Comma-separated for multiple recipients">
+              <input
+                type="text"
+                className="rs-input"
+                placeholder="recipient@example.com"
+                value={compose.to}
+                onChange={(e) => setCompose({ ...compose, to: e.target.value })}
+                required
+              />
+            </Field>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <Field label="Template (optional)">
+              <select
+                className="rs-select"
+                value={compose.template_id}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  const tpl = templates.find((t) => t.id === id);
+                  setCompose((c) => ({
+                    ...c,
+                    template_id: id,
+                    subject: tpl ? tpl.subject : c.subject,
+                    html: tpl ? tpl.html_content : c.html,
+                  }));
+                }}
+              >
+                <option value="">Custom email (no template)</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Schedule at (optional)" hint="Leave blank to send immediately">
+              <input
+                type="datetime-local"
+                className="rs-input"
+                value={compose.scheduled_at}
+                onChange={(e) => setCompose({ ...compose, scheduled_at: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <Field label="Subject" required={!compose.template_id}>
+            <input
+              type="text"
+              className="rs-input"
+              placeholder="Welcome to Baobab Mail"
+              value={compose.subject}
+              onChange={(e) => setCompose({ ...compose, subject: e.target.value })}
+              required={!compose.template_id}
+            />
+          </Field>
+
+          <Field label="HTML Content">
+            <textarea
+              className="rs-textarea rs-mono"
+              rows={7}
+              value={compose.html}
+              onChange={(e) => setCompose({ ...compose, html: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Plain Text Fallback (optional)">
+            <textarea
+              className="rs-textarea"
+              rows={3}
+              value={compose.text}
+              onChange={(e) => setCompose({ ...compose, text: e.target.value })}
+            />
+          </Field>
+        </form>
+      </Modal>
     </>
   );
 }

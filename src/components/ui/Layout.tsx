@@ -1,51 +1,7 @@
 "use client";
 
-import {
-  Body1,
-  Card,
-  makeStyles,
-  mergeClasses,
-  Text,
-  Title2,
-  tokens,
-} from "@fluentui/react-components";
-
-const useStyles = makeStyles({
-  container: {
-    width: "100%",
-    maxWidth: "1200px",
-    marginLeft: "auto",
-    marginRight: "auto",
-    paddingLeft: "16px",
-    paddingRight: "16px",
-    "@media (min-width: 768px)": { paddingLeft: "24px", paddingRight: "24px" },
-  },
-  narrow: { maxWidth: "880px" },
-  section: {
-    paddingTop: "48px",
-    paddingBottom: "48px",
-    "@media (min-width: 768px)": { paddingTop: "72px", paddingBottom: "72px" },
-  },
-  sectionAlt: { backgroundColor: tokens.colorNeutralBackground1 },
-  header: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: "16px",
-    marginBottom: "24px",
-  },
-  headerText: { display: "flex", flexDirection: "column", gap: "4px", minWidth: 0, flex: "1 1 320px" },
-  description: { color: tokens.colorNeutralForeground3 },
-  actions: { display: "flex", gap: "8px", flexWrap: "wrap" },
-  card: { padding: "20px", "@media (min-width: 768px)": { padding: "24px" } },
-  eyebrow: {
-    color: tokens.colorBrandForeground1,
-    fontWeight: tokens.fontWeightSemibold,
-    textTransform: "uppercase",
-    letterSpacing: "0.08em",
-  },
-});
+import React from "react";
+import { cn } from "./primitives";
 
 export function Container({
   children,
@@ -56,8 +12,7 @@ export function Container({
   narrow?: boolean;
   className?: string;
 }) {
-  const s = useStyles();
-  return <div className={mergeClasses(s.container, narrow && s.narrow, className)}>{children}</div>;
+  return <div className={cn("rs-container", narrow && "rs-container-narrow", className)}>{children}</div>;
 }
 
 export function Section({
@@ -73,9 +28,8 @@ export function Section({
   id?: string;
   className?: string;
 }) {
-  const s = useStyles();
   return (
-    <section id={id} className={mergeClasses(s.section, alt && s.sectionAlt, className)}>
+    <section id={id} className={cn("rs-section", alt && "rs-section-alt", className)}>
       <Container narrow={narrow}>{children}</Container>
     </section>
   );
@@ -92,34 +46,57 @@ export function PageHeader({
   actions?: React.ReactNode;
   as?: "h1" | "h2";
 }) {
-  const s = useStyles();
+  const Heading = as;
   return (
-    <div className={s.header}>
-      <div className={s.headerText}>
-        <Title2 as={as}>{title}</Title2>
-        {description ? <Body1 className={s.description}>{description}</Body1> : null}
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: 16,
+        marginBottom: 24,
+      }}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: "1 1 300px" }}>
+        <Heading
+          style={{
+            margin: 0,
+            fontSize: as === "h1" ? 24 : 20,
+            fontWeight: 600,
+            letterSpacing: "-0.025em",
+            color: "var(--text-primary)",
+          }}
+        >
+          {title}
+        </Heading>
+        {description ? (
+          <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>{description}</p>
+        ) : null}
       </div>
-      {actions ? <div className={s.actions}>{actions}</div> : null}
+      {actions ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>{actions}</div>
+      ) : null}
     </div>
   );
 }
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
-  const s = useStyles();
-  return (
-    <Text size={200} className={s.eyebrow}>
-      {children}
-    </Text>
-  );
+  return <span className="rs-eyebrow">{children}</span>;
 }
 
 export function PanelCard({
   children,
   className,
+  style,
 }: {
   children: React.ReactNode;
   className?: string;
+  style?: React.CSSProperties;
 }) {
-  const s = useStyles();
-  return <Card className={mergeClasses(s.card, className)}>{children}</Card>;
+  return (
+    <div className={cn("rs-card rs-card-pad", className)} style={style}>
+      {children}
+    </div>
+  );
 }

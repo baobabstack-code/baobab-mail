@@ -1,5 +1,4 @@
-const API_BASE =
-  process.env.NODE_ENV === "development" ? "http://localhost:3000/api" : "/api";
+const API_BASE = "/api";
 
 class ApiClient {
   private token: string | null = null;
@@ -42,9 +41,7 @@ class ApiClient {
     });
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ error: "Network error" }));
+      const error = await response.json().catch(() => ({ error: "Network error" }));
       const details =
         typeof error.details === "string" && error.details !== error.error
           ? `: ${error.details}`
@@ -61,16 +58,32 @@ class ApiClient {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-
     if (response.data?.token) {
       this.setToken(response.data.token);
     }
+    return response;
+  }
 
+  async register(email: string, password: string, name?: string) {
+    const response = await this.request("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ email, password, name }),
+    });
+    if (response.data?.token) {
+      this.setToken(response.data.token);
+    }
     return response;
   }
 
   async getUser() {
     return this.request("/auth/me");
+  }
+
+  async updateProfile(data: { name?: string; currentPassword?: string; newPassword?: string }) {
+    return this.request("/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
   }
 
   // Domains
@@ -85,69 +98,28 @@ class ApiClient {
     });
   }
 
-  async deleteDomain(id: string) {
+  async updateDomain(
+    id: string,
+    patch: { open_tracking?: boolean; click_tracking?: boolean; tls?: "opportunistic" | "enforced"; region?: string }
+  ) {
     return this.request(`/domains/${id}`, {
-      method: "DELETE",
+      method: "PATCH",
+      body: JSON.stringify(patch),
     });
+  }
+
+  async deleteDomain(id: string) {
+    return this.request(`/domains/${id}`, { method: "DELETE" });
   }
 
   async verifyDomain(id: string) {
-    return this.request(`/domains/${id}/verify`, {
-      method: "POST",
-    });
+    return this.request(`/domains/${id}/verify`, { method: "POST" });
   }
 
   async retryDigitalOceanDNS(id: string) {
-    return this.request(`/domains/${id}/retry-dns`, {
-      method: "POST",
-    });
+    return this.request(`/domains/${id}/retry-dns`, { method: "POST" });
   }
 
-  // API Keys
-  async getApiKeys() {
-    return this.request("/api-keys");
-  }
-
-  async createApiKey(
-    domainId: string,
-    keyName: string,
-    permissions: string[] = ["send"]
-  ) {
-    return this.request("/api-keys", {
-      method: "POST",
-      body: JSON.stringify({ domainId, keyName, permissions }),
-    });
-  }
-
-  async deleteApiKey(id: string) {
-    return this.request(`/api-keys/${id}`, {
-      method: "DELETE",
-    });
-  }
-
-  // Email Logs
-  async getEmailLogs(
-    params: {
-      page?: number;
-      limit?: number;
-      domain_id?: string;
-      status?: string;
-    } = {}
-  ) {
-    const searchParams = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value) searchParams.append(key, value.toString());
-    });
-
-    const query = searchParams.toString();
-    return this.request(`/emails/logs${query ? `?${query}` : ""}`);
-  }
-
-  async getEmail(id: string) {
-    return this.request(`/emails/${id}`);
-  }
-
-  // SMTP credentials
   async createSmtpCredentials(domainId: string) {
     return this.request(`/domains/${domainId}/smtp`, { method: "POST" });
   }
@@ -156,7 +128,228 @@ class ApiClient {
     return this.request(`/domains/${domainId}/smtp`, { method: "DELETE" });
   }
 
-  // Which email provider this server sends through
+  // API Keys
+  async getApiKeys() {
+    return this.request("/api-keys");
+  }
+
+  async createApiKey(
+    domainId: string | null,
+    keyName: string,
+    permissions: string[] = ["send"],
+    permissionLevel: "full_access" | "sending_access" = domainId ? "sending_access" : "full_access"
+  ) {
+    return this.request("/api-keys", {
+      method: "POST",
+      body: JSON.stringify({ domainId, keyName, permissions, permissionLevel }),
+    });
+  }
+
+  async deleteApiKey(id: string) {
+    return this.request(`/api-keys/${id}`, { method: "DELETE" });
+  }
+
+  // Emails
+  async sendEmail(payload: {
+    from: string;
+    to: string | string[];
+    cc?: string[];
+    bcc?: string[];
+    reply_to?: string[];
+    subject?: string;
+    html?: string;
+    text?: string;
+    scheduled_at?: string;
+    template_id?: string;
+    variables?: Record<string, string>;
+    tags?: Array<{ name: string; value: string }>;
+  }) {
+    return this.request("/emails", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getEmailLogs(
+    params: {
+      page?: number;
+      limit?: number;
+      domain_id?: string;
+      status?: string;
+      q?: string;
+    } = {}
+  ) {
+    const searchParams = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value) searchParams.append(key, value.toString());
+    });
+    const query = searchParams.toString();
+    return this.request(`/emails/logs${query ? `?${query}` : ""}`);
+  }
+
+  async getEmail(id: string) {
+    return this.request(`/emails/${id}`);
+  }
+
+  async cancelEmail(id: string) {
+    return this.request(`/emails/${id}/cancel`, { method: "POST" });
+  }
+
+  // Broadcasts
+  async getBroadcasts() {
+    return this.request("/broadcasts");
+  }
+
+  async createBroadcast(data: Record<string, unknown>) {
+    return this.request("/broadcasts", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async updateBroadcast(id: string, data: Record<string, unknown>) {
+    return this.request(`/broadcasts/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteBroadcast(id: string) {
+    return this.request(`/broadcasts/${id}`, { method: "DELETE" });
+  }
+
+  async sendBroadcast(id: string) {
+    return this.request(`/broadcasts/${id}/send`, { method: "POST" });
+  }
+
+  // Templates
+  async getTemplates() {
+    return this.request("/templates");
+  }
+
+  async createTemplate(data: Record<string, unknown>) {
+    return this.request("/templates", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async updateTemplate(id: string, data: Record<string, unknown>) {
+    return this.request(`/templates/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteTemplate(id: string) {
+    return this.request(`/templates/${id}`, { method: "DELETE" });
+  }
+
+  // Audiences & Contacts
+  async getAudiences() {
+    return this.request("/audiences");
+  }
+
+  async createAudience(name: string) {
+    return this.request("/audiences", { method: "POST", body: JSON.stringify({ name }) });
+  }
+
+  async deleteAudience(id: string) {
+    return this.request(`/audiences/${id}`, { method: "DELETE" });
+  }
+
+  async getContacts(audienceId: string, params: { q?: string; unsubscribed?: string } = {}) {
+    const sp = new URLSearchParams();
+    if (params.q) sp.set("q", params.q);
+    if (params.unsubscribed) sp.set("unsubscribed", params.unsubscribed);
+    const qs = sp.toString();
+    return this.request(`/audiences/${audienceId}/contacts${qs ? `?${qs}` : ""}`);
+  }
+
+  async addContact(
+    audienceId: string,
+    data: { email: string; first_name?: string; last_name?: string; unsubscribed?: boolean }
+  ) {
+    return this.request(`/audiences/${audienceId}/contacts`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateContact(
+    audienceId: string,
+    contactId: string,
+    data: { first_name?: string; last_name?: string; unsubscribed?: boolean }
+  ) {
+    return this.request(`/audiences/${audienceId}/contacts/${contactId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteContact(audienceId: string, contactId: string) {
+    return this.request(`/audiences/${audienceId}/contacts/${contactId}`, { method: "DELETE" });
+  }
+
+  async importContacts(
+    audienceId: string,
+    contacts: Array<{ email: string; first_name?: string; last_name?: string; unsubscribed?: boolean }>
+  ) {
+    return this.request(`/audiences/${audienceId}/contacts/import`, {
+      method: "POST",
+      body: JSON.stringify({ contacts }),
+    });
+  }
+
+  // Outbound Webhooks
+  async getWebhooks() {
+    return this.request("/webhooks");
+  }
+
+  async createWebhook(data: { endpoint_url: string; events: string[]; description?: string }) {
+    return this.request("/webhooks", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async updateWebhook(id: string, data: Record<string, unknown>) {
+    return this.request(`/webhooks/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteWebhook(id: string) {
+    return this.request(`/webhooks/${id}`, { method: "DELETE" });
+  }
+
+  async testWebhook(id: string, eventType = "email.delivered") {
+    return this.request(`/webhooks/${id}/test`, {
+      method: "POST",
+      body: JSON.stringify({ event_type: eventType }),
+    });
+  }
+
+  async getWebhookDeliveries(id: string) {
+    return this.request(`/webhooks/${id}/deliveries`);
+  }
+
+  // API Request Logs
+  async getApiLogs(params: { page?: number; limit?: number; status?: string; method?: string; q?: string } = {}) {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v) sp.set(k, String(v));
+    });
+    const qs = sp.toString();
+    return this.request(`/logs${qs ? `?${qs}` : ""}`);
+  }
+
+  // Metrics
+  async getMetrics(params: { range?: string; domain_id?: string } = {}) {
+    const sp = new URLSearchParams();
+    if (params.range) sp.set("range", params.range);
+    if (params.domain_id) sp.set("domain_id", params.domain_id);
+    const qs = sp.toString();
+    return this.request(`/metrics${qs ? `?${qs}` : ""}`);
+  }
+
+  // Team
+  async getTeamMembers() {
+    return this.request("/team");
+  }
+
+  async inviteTeamMember(email: string, role: "admin" | "developer" | "member") {
+    return this.request("/team", { method: "POST", body: JSON.stringify({ email, role }) });
+  }
+
+  async removeTeamMember(id: string) {
+    return this.request(`/team/${id}`, { method: "DELETE" });
+  }
+
+  // Provider
   async getProvider(): Promise<{
     data: { name: "ses" | "brevo"; label: string; smtpMode: "per-domain" | "shared" };
   }> {

@@ -1,35 +1,36 @@
 import type { Metadata, Viewport } from "next";
-import { Roboto, Roboto_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import Providers from "./providers";
 import { site } from "@/config/site";
 
-const roboto = Roboto({
-  variable: "--font-roboto",
+const inter = Inter({
+  variable: "--font-sans",
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  display: "swap",
 });
 
-const robotoMono = Roboto_Mono({
-  variable: "--font-roboto-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: `${site.name} — ${site.tagline}`,
+    default: `${site.name} — Email for developers`,
     template: `%s | ${site.name}`,
   },
   description: site.description,
   keywords:
-    "transactional email api, resend alternative, brevo, amazon ses, email api zimbabwe, baobab stack",
+    "transactional email api, resend alternative, email for developers, broadcasts, email templates, brevo, amazon ses, baobab stack",
   authors: [{ name: site.company, url: site.companyUrl }],
   creator: site.company,
   publisher: site.company,
   openGraph: {
-    title: `${site.name} — ${site.tagline}`,
+    title: `${site.name} — Email for developers`,
     description: site.description,
     url: site.url,
     siteName: site.name,
@@ -38,16 +39,14 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary",
-    title: `${site.name} — ${site.tagline}`,
+    title: `${site.name} — Email for developers`,
     description: site.description,
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0f17" },
-  ],
+  themeColor: "#000000",
+  colorScheme: "dark",
 };
 
 const umamiSrc = process.env.NEXT_PUBLIC_UMAMI_SRC;
@@ -59,13 +58,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         {umamiSrc && umamiWebsiteId ? (
           <Script defer src={umamiSrc} data-website-id={umamiWebsiteId} />
         ) : null}
       </head>
-      <body className={`${roboto.variable} ${robotoMono.variable}`}>
+      <body className={`${inter.variable} ${jetbrainsMono.variable}`}>
         <Providers>{children}</Providers>
       </body>
     </html>

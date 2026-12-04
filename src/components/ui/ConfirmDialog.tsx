@@ -1,32 +1,6 @@
 "use client";
 
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  makeStyles,
-  Spinner,
-  tokens,
-} from "@fluentui/react-components";
-
-const useStyles = makeStyles({
-  danger: {
-    backgroundColor: tokens.colorPaletteRedBackground3,
-    color: "#ffffff",
-    ":hover": {
-      backgroundColor: tokens.colorPaletteRedForeground1,
-      color: "#ffffff",
-    },
-    ":hover:active": {
-      backgroundColor: tokens.colorPaletteRedForeground1,
-      color: "#ffffff",
-    },
-  },
-});
+import { Button, Modal } from "./primitives";
 
 export default function ConfirmDialog({
   open,
@@ -47,35 +21,29 @@ export default function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const s = useStyles();
   return (
-    <Dialog
+    <Modal
       open={open}
-      modalType="alert"
-      onOpenChange={(_, data) => {
-        if (!data.open && !busy) onCancel();
+      onClose={() => {
+        if (!busy) onCancel();
       }}
+      title={title}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            variant={danger ? "danger-solid" : "primary"}
+            onClick={onConfirm}
+            loading={busy}
+          >
+            {confirmLabel}
+          </Button>
+        </>
+      }
     >
-      <DialogSurface>
-        <DialogBody>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogContent>{children}</DialogContent>
-          <DialogActions>
-            <Button appearance="secondary" onClick={onCancel} disabled={busy}>
-              Cancel
-            </Button>
-            <Button
-              appearance="primary"
-              onClick={onConfirm}
-              disabled={busy}
-              icon={busy ? <Spinner size="tiny" /> : undefined}
-              className={danger ? s.danger : undefined}
-            >
-              {confirmLabel}
-            </Button>
-          </DialogActions>
-        </DialogBody>
-      </DialogSurface>
-    </Dialog>
+      <div style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.6 }}>{children}</div>
+    </Modal>
   );
 }

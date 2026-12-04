@@ -22,12 +22,16 @@ export interface EmailEvent {
  * message_id, or ses_message_id for rows written before message_id was used)
  * and append a webhook_events row. Returns false when no email matched.
  */
+import { dispatchOutboundWebhooks } from "./outbound-webhooks";
+
 export async function applyEmailEvent(event: EmailEvent): Promise<boolean> {
   const rawJson = JSON.stringify(event.raw);
   try {
     const found = await query(
-      `SELECT id FROM email_logs
-        WHERE message_id = $1 OR ses_message_id = $1
+      `SELECT el.id, el.from_email, el.to_emails, el.subject, d.user_id
+         FROM email_logs el
+         LEFT JOIN domains d ON el.domain_id = d.id
+        WHERE el.message_id = $1 OR el.ses_message_id = $1
         LIMIT 1`,
       [event.messageId]
     );
@@ -42,15 +46,23 @@ export async function applyEmailEvent(event: EmailEvent): Promise<boolean> {
       return false;
     }
 
-    const emailLogId = found.rows[0].id;
+    const row = found.rows[0];
+    const emailLogId = row.id;
 
     if (event.status) {
       await query(
         `UPDATE email_logs
-            SET status = $1, error_message = $2, webhook_data = $3
+            SET status = $1, last_event = $1, error_message = $2, webhook_data = $3
           WHERE id = $4`,
         [event.status, event.errorMessage ?? null, rawJson, emailLogId]
       );
+    }
+
+    const lowerType = event.eventType.toLowerCase();
+    if (lowerType.includes("open")) {
+      await query(`UPDATE email_logs SET opened_at = COALESCE(opened_at, NOW()), last_event = 'opened' WHERE id = $1`, [emailLogId]).catch(() => {});
+    } else if (lowerType.includes("click")) {
+      await query(`UPDATE email_logs SET clicked_at = COALESCE(clicked_at, NOW()), last_event = 'clicked' WHERE id = $1`, [emailLogId]).catch(() => {});
     }
 
     await query(
@@ -58,6 +70,34 @@ export async function applyEmailEvent(event: EmailEvent): Promise<boolean> {
        VALUES ($1, $2, $3, $4)`,
       [emailLogId, event.eventType, rawJson, true]
     );
+
+    if (row.user_id) {
+      const normalizedEvent =
+        event.status === "delivered"
+          ? "email.delivered"
+          : event.status === "bounced"
+          ? "email.bounced"
+          : event.status === "complained"
+          ? "email.complained"
+          : lowerType.includes("open")
+          ? "email.opened"
+          : lowerType.includes("click")
+          ? "email.clicked"
+          : lowerType.includes("delay")
+          ? "email.delivery_delayed"
+          : null;
+
+      if (normalizedEvent) {
+        await dispatchOutboundWebhooks(row.user_id, normalizedEvent, {
+          email_id: emailLogId,
+          from: row.from_email,
+          to: row.to_emails,
+          subject: row.subject,
+          event_type: event.eventType,
+        });
+      }
+    }
+
     return true;
   } catch (error) {
     console.error(`Failed to process ${event.eventType} event:`, error);

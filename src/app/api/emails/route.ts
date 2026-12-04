@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { verifyApiKey } from "@/lib/api-keys";
+import { resolveRequestAuth, cors } from "@/lib/middleware";
 import { getEmailProvider } from "@/lib/email-provider";
 import { parseAddress } from "@/lib/email-provider/brevo";
 import { getDomainById } from "@/lib/domains";
 import { query } from "@/lib/database";
+import { logApiRequest } from "@/lib/api-logs";
+import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
+import { renderTemplateString } from "@/lib/template-engine";
 
 const attachmentSchema = z.object({
   filename: z.string(),
   content: z.string(), // Base64 encoded
   contentType: z.string().optional(),
+  content_type: z.string().optional(),
 });
 
 // Accepts "user@example.com" or "Name <user@example.com>"
@@ -20,13 +24,19 @@ const addressSchema = (label: string) =>
       message: `Invalid ${label} email`,
     });
 
-// Resend-compatible: a single address or an array of addresses
 const addressListSchema = (label: string) =>
   z
     .union([addressSchema(label), z.array(addressSchema(label))])
     .transform((v) => (Array.isArray(v) ? v : [v]));
 
-const sendEmailSchema = z
+const tagsSchema = z
+  .union([
+    z.record(z.string(), z.string()),
+    z.array(z.object({ name: z.string(), value: z.string() })),
+  ])
+  .optional();
+
+export const sendEmailSchema = z
   .object({
     from: addressSchema("from"),
     to: addressListSchema("to").refine((v) => v.length > 0, {
@@ -34,105 +44,267 @@ const sendEmailSchema = z
     }),
     cc: addressListSchema("cc").optional(),
     bcc: addressListSchema("bcc").optional(),
-    subject: z.string().min(1, "Subject is required"),
+    subject: z.string().optional(),
     html: z.string().optional(),
     text: z.string().optional(),
     attachments: z.array(attachmentSchema).optional(),
     reply_to: addressListSchema("reply_to").optional(),
-    tags: z.record(z.string(), z.string()).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
+    tags: tagsSchema,
+    scheduled_at: z.string().optional(),
+    template_id: z.string().uuid().optional(),
+    variables: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   })
-  .refine((data) => data.html || data.text, {
-    message: "Either html or text content is required",
+  .refine((data) => data.html || data.text || data.template_id, {
+    message: "Either html, text, or template_id is required",
   });
 
-function cors(response: NextResponse) {
-  response.headers.set("Access-Control-Allow-Origin", "*");
-  response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
-  return response;
+function normalizeTags(
+  tags?: Record<string, string> | Array<{ name: string; value: string }>
+): { record?: Record<string, string>; list: Array<{ name: string; value: string }> } {
+  if (!tags) return { list: [] };
+  if (Array.isArray(tags)) {
+    const record: Record<string, string> = {};
+    for (const t of tags) record[t.name] = t.value;
+    return { record, list: tags };
+  }
+  const list = Object.entries(tags).map(([name, value]) => ({ name, value }));
+  return { record: tags, list };
 }
 
-export async function POST(request: NextRequest) {
-  // Handle CORS preflight
-  if (request.method === "OPTIONS") {
-    return cors(new NextResponse(null, { status: 200 }));
+export async function OPTIONS() {
+  return cors(new NextResponse(null, { status: 200 }));
+}
+
+export async function GET(request: NextRequest) {
+  const startedAt = Date.now();
+  const auth = await resolveRequestAuth(request);
+  if (!auth) {
+    return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
 
   try {
-    // Check authorization (API key required)
-    const authHeader = request.headers.get("authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return cors(NextResponse.json(
-        { error: "Missing authorization header" },
-        { status: 401 }
-      ));
+    const { searchParams } = new URL(request.url);
+    const limit = Math.min(parseInt(searchParams.get("limit") || "50", 10), 100);
+    const domainsRes = await query("SELECT id FROM domains WHERE user_id = $1", [auth.userId]);
+    const domainIds = auth.apiKey?.domain_id
+      ? [auth.apiKey.domain_id]
+      : domainsRes.rows.map((r) => r.id);
+
+    if (domainIds.length === 0) {
+      return cors(NextResponse.json({ object: "list", data: [] }));
     }
 
-    const apiKeyValue = authHeader.substring(7);
-    const apiKey = await verifyApiKey(apiKeyValue);
-    if (!apiKey) {
-      return cors(NextResponse.json(
-        { error: "Invalid API key" },
-        { status: 401 }
-      ));
+    const res = await query(
+      `SELECT id, from_email, to_emails, cc_emails, bcc_emails, reply_to, subject,
+              status, last_event, scheduled_at, created_at
+         FROM email_logs
+        WHERE domain_id = ANY($1)
+        ORDER BY created_at DESC
+        LIMIT $2`,
+      [domainIds, limit]
+    );
+
+    const payload = {
+      object: "list",
+      data: res.rows.map((r) => ({
+        id: r.id,
+        from: r.from_email,
+        to: typeof r.to_emails === "string" ? JSON.parse(r.to_emails) : r.to_emails,
+        cc: typeof r.cc_emails === "string" ? JSON.parse(r.cc_emails) : r.cc_emails,
+        bcc: typeof r.bcc_emails === "string" ? JSON.parse(r.bcc_emails) : r.bcc_emails,
+        reply_to: typeof r.reply_to === "string" ? JSON.parse(r.reply_to) : r.reply_to || [],
+        subject: r.subject,
+        last_event: r.last_event || r.status,
+        scheduled_at: r.scheduled_at,
+        created_at: r.created_at,
+      })),
+    };
+
+    await logApiRequest({
+      req: request,
+      userId: auth.userId,
+      apiKeyId: auth.apiKey?.id,
+      endpoint: "/api/emails",
+      statusCode: 200,
+      responseBody: { count: payload.data.length },
+      startedAt,
+    });
+
+    return cors(NextResponse.json(payload));
+  } catch (error) {
+    console.error("GET /api/emails error:", error);
+    return cors(NextResponse.json({ error: "Internal server error" }, { status: 500 }));
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
+  let rawBody: unknown;
+
+  try {
+    const auth = await resolveRequestAuth(request);
+    if (!auth) {
+      return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
     }
 
-    // Parse and validate request body
-    const body = await request.json();
-    const validatedData = sendEmailSchema.parse(body);
-    
+    if (auth.apiKey && !auth.apiKey.permissions.includes("send") && !auth.apiKey.permissions.includes("full_access")) {
+      return cors(NextResponse.json({ error: "API key does not have send permission" }, { status: 403 }));
+    }
+
+    rawBody = await request.json();
+    const validatedData = sendEmailSchema.parse(rawBody);
+
+    const idempotencyKey = request.headers.get("idempotency-key")?.trim() || null;
+    if (idempotencyKey) {
+      const existing = await query(
+        `SELECT id, from_email, to_emails, created_at
+           FROM email_logs
+          WHERE idempotency_key = $1
+          LIMIT 1`,
+        [idempotencyKey]
+      );
+      if (existing.rows.length > 0) {
+        const row = existing.rows[0];
+        const resPayload = {
+          id: row.id,
+          from: row.from_email,
+          to: typeof row.to_emails === "string" ? JSON.parse(row.to_emails) : row.to_emails,
+          created_at: row.created_at,
+          idempotent: true,
+        };
+        return cors(NextResponse.json(resPayload));
+      }
+    }
+
+    let { subject, html, text } = validatedData;
     const {
       from,
       to,
       cc,
       bcc,
-      subject,
-      html,
-      text,
       attachments,
       reply_to,
+      headers,
       tags,
+      scheduled_at,
+      template_id,
+      variables,
     } = validatedData;
 
-    // Verify the from domain is authorized for this API key
-    const domain = await getDomainById(apiKey.domain_id);
+    // Optional template resolution
+    if (template_id) {
+      const tplRes = await query(
+        "SELECT * FROM templates WHERE id = $1 AND user_id = $2 LIMIT 1",
+        [template_id, auth.userId]
+      );
+      if (tplRes.rows.length === 0) {
+        return cors(NextResponse.json({ error: "Template not found" }, { status: 404 }));
+      }
+      const tpl = tplRes.rows[0];
+      const tplVars = Array.isArray(tpl.variables) ? tpl.variables : [];
+      subject = subject || renderTemplateString(tpl.subject || "", variables, { fallbacks: tplVars });
+      html = html || renderTemplateString(tpl.html_content || "", variables, { escape: true, fallbacks: tplVars });
+      text = text || (tpl.text_content ? renderTemplateString(tpl.text_content, variables, { fallbacks: tplVars }) : undefined);
+    }
+
+    if (!subject || !subject.trim()) {
+      return cors(NextResponse.json({ error: "Subject is required" }, { status: 400 }));
+    }
+
+    const fromDomain = parseAddress(from).email.split("@")[1]?.toLowerCase();
+
+    // Resolve sending domain: either API key's pinned domain OR matching verified domain for the user
+    let domain = auth.apiKey?.domain_id ? await getDomainById(auth.apiKey.domain_id) : null;
     if (!domain) {
-      return cors(NextResponse.json({ error: "Domain not found" }, { status: 404 }));
+      const domRes = await query(
+        "SELECT * FROM domains WHERE user_id = $1 AND LOWER(domain) = $2 LIMIT 1",
+        [auth.userId, fromDomain]
+      );
+      domain = domRes.rows[0] || null;
+    }
+
+    if (!domain) {
+      return cors(
+        NextResponse.json(
+          { error: `No verified domain found matching "${fromDomain}". Add and verify the domain first.` },
+          { status: 404 }
+        )
+      );
     }
 
     if (domain.status !== "verified") {
-      return cors(NextResponse.json(
-        { error: "Domain not verified" },
-        { status: 400 }
-      ));
+      return cors(NextResponse.json({ error: "Domain not verified" }, { status: 400 }));
     }
 
-    // Validate from email domain
-    const fromDomain = parseAddress(from).email.split("@")[1]?.toLowerCase();
     if (fromDomain !== domain.domain.toLowerCase()) {
-      return cors(NextResponse.json(
-        { error: `From email must be from domain: ${domain.domain}` },
-        { status: 400 }
-      ));
+      return cors(
+        NextResponse.json({ error: `From email must be from domain: ${domain.domain}` }, { status: 400 })
+      );
     }
 
-    // Check API key permissions
-    if (!apiKey.permissions.includes("send")) {
-      return cors(NextResponse.json(
-        { error: "API key does not have send permission" },
-        { status: 403 }
-      ));
+    const { record: tagRecord, list: tagList } = normalizeTags(tags);
+    const provider = getEmailProvider();
+
+    // Handle scheduled emails (future timestamp)
+    const scheduledDate = scheduled_at ? new Date(scheduled_at) : null;
+    if (scheduledDate && !Number.isNaN(scheduledDate.getTime()) && scheduledDate.getTime() > Date.now() + 5000) {
+      const scheduledRes = await query(
+        `INSERT INTO email_logs (
+          api_key_id, domain_id, from_email, to_emails, cc_emails, bcc_emails, reply_to,
+          subject, html_content, text_content, attachments, headers, tags, status, last_event,
+          provider, scheduled_at, idempotency_key, template_id
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'scheduled','scheduled',$14,$15,$16,$17)
+        RETURNING *`,
+        [
+          auth.apiKey?.id ?? null,
+          domain.id,
+          from,
+          JSON.stringify(to),
+          JSON.stringify(cc || []),
+          JSON.stringify(bcc || []),
+          JSON.stringify(reply_to || []),
+          subject,
+          html ?? null,
+          text ?? null,
+          JSON.stringify(attachments || []),
+          JSON.stringify(headers || {}),
+          JSON.stringify(tagList),
+          provider.name,
+          scheduledDate.toISOString(),
+          idempotencyKey,
+          template_id ?? null,
+        ]
+      );
+
+      const scheduledLog = scheduledRes.rows[0];
+      const responsePayload = {
+        id: scheduledLog.id,
+        from,
+        to,
+        scheduled_at: scheduledDate.toISOString(),
+        created_at: scheduledLog.created_at,
+      };
+
+      await logApiRequest({
+        req: request,
+        userId: auth.userId,
+        apiKeyId: auth.apiKey?.id,
+        endpoint: "/api/emails",
+        statusCode: 200,
+        requestBody: rawBody,
+        responseBody: responsePayload,
+        startedAt,
+      });
+
+      return cors(NextResponse.json(responsePayload));
     }
 
-
-    // Convert attachments to match EmailAttachment interface
-    const sesAttachments = attachments?.map(att => ({
+    const providerAttachments = attachments?.map((att) => ({
       filename: att.filename,
       content: att.content,
-      contentType: att.contentType || 'application/octet-stream'
+      contentType: att.contentType || att.content_type || "application/octet-stream",
     }));
-
-    const provider = getEmailProvider();
 
     const logEmail = async (
       status: "sent" | "failed",
@@ -142,27 +314,33 @@ export async function POST(request: NextRequest) {
       try {
         const result = await query(
           `INSERT INTO email_logs (
-            api_key_id, domain_id, from_email, to_emails, cc_emails, bcc_emails,
-            subject, html_content, text_content, attachments, status,
-            message_id, ses_message_id, provider, error_message
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+            api_key_id, domain_id, from_email, to_emails, cc_emails, bcc_emails, reply_to,
+            subject, html_content, text_content, attachments, headers, tags, status, last_event,
+            message_id, ses_message_id, provider, error_message, idempotency_key, template_id
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
           RETURNING *`,
           [
-            apiKey.id,
+            auth.apiKey?.id ?? null,
             domain.id,
             from,
             JSON.stringify(to),
             JSON.stringify(cc || []),
             JSON.stringify(bcc || []),
+            JSON.stringify(reply_to || []),
             subject,
-            html,
-            text,
+            html ?? null,
+            text ?? null,
             JSON.stringify(attachments || []),
+            JSON.stringify(headers || {}),
+            JSON.stringify(tagList),
+            status,
             status,
             messageId,
             provider.name === "ses" ? messageId : null,
             provider.name,
             errorMessage,
+            idempotencyKey,
+            template_id ?? null,
           ]
         );
         return result.rows[0];
@@ -179,52 +357,76 @@ export async function POST(request: NextRequest) {
         to,
         cc,
         bcc,
-        subject: subject || "",
+        subject,
         html,
         text,
-        attachments: sesAttachments,
+        attachments: providerAttachments,
         replyTo: reply_to,
-        tags,
+        tags: tagRecord,
       });
     } catch (sendError) {
       const reason = sendError instanceof Error ? sendError.message : String(sendError);
       console.error(`${provider.label} send failed:`, sendError);
       const failedLog = await logEmail("failed", null, reason);
-      return cors(NextResponse.json(
-        {
-          error: `Failed to send email via ${provider.label}`,
-          details: reason,
-          id: failedLog?.id,
-        },
-        { status: 502 }
-      ));
+      const errPayload = {
+        error: `Failed to send email via ${provider.label}`,
+        details: reason,
+        id: failedLog?.id,
+      };
+      await logApiRequest({
+        req: request,
+        userId: auth.userId,
+        apiKeyId: auth.apiKey?.id,
+        endpoint: "/api/emails",
+        statusCode: 502,
+        requestBody: rawBody,
+        responseBody: errPayload,
+        startedAt,
+      });
+      return cors(NextResponse.json(errPayload, { status: 502 }));
     }
 
     const emailLog = await logEmail("sent", messageId, null);
-
-    return cors(NextResponse.json({
+    const responsePayload = {
       id: emailLog?.id || messageId,
       from,
       to,
       created_at: new Date().toISOString(),
-    }));
+    };
+
+    await Promise.allSettled([
+      logApiRequest({
+        req: request,
+        userId: auth.userId,
+        apiKeyId: auth.apiKey?.id,
+        endpoint: "/api/emails",
+        statusCode: 200,
+        requestBody: rawBody,
+        responseBody: responsePayload,
+        startedAt,
+      }),
+      dispatchOutboundWebhooks(auth.userId, "email.sent", {
+        email_id: responsePayload.id,
+        from,
+        to,
+        subject,
+        provider: provider.name,
+      }),
+    ]);
+
+    return cors(NextResponse.json(responsePayload));
   } catch (error: unknown) {
-    // Handle validation errors
     const errorObj = error as { errors?: unknown; message?: string };
-    if (errorObj.errors || errorObj.message?.includes('validation') || errorObj.message?.includes('parse')) {
-      return cors(NextResponse.json(
-        {
-          error: "Invalid request data",
-          details: errorObj.errors || errorObj.message,
-        },
-        { status: 400 }
-      ));
+    if (errorObj.errors || errorObj.message?.includes("validation") || errorObj.message?.includes("parse")) {
+      return cors(
+        NextResponse.json(
+          { error: "Invalid request data", details: errorObj.errors || errorObj.message },
+          { status: 400 }
+        )
+      );
     }
 
     console.error("API Error:", error);
-    return cors(NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    ));
+    return cors(NextResponse.json({ error: "Internal server error" }, { status: 500 }));
   }
 }

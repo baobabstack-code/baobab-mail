@@ -49,6 +49,7 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(parseInt(searchParams.get("limit") || "50"), 100);
     const domainId = searchParams.get("domain_id");
     const status = searchParams.get("status");
+    const searchQuery = searchParams.get("q")?.trim();
 
     const offset = (page - 1) * limit;
     let domainIds: string[] = [];
@@ -62,7 +63,12 @@ export async function GET(request: NextRequest) {
           { status: 401 }
         ));
       }
-      domainIds = [apiKey.domain_id];
+      if (apiKey.domain_id) {
+        domainIds = [apiKey.domain_id];
+      } else {
+        const res = await query("SELECT id FROM domains WHERE user_id = $1", [apiKey.user_id]);
+        domainIds = res.rows.map((d) => d.id);
+      }
     } else {
       // User JWT authentication
       const user = verifyJWT(authHeader.substring(7));
@@ -115,6 +121,14 @@ export async function GET(request: NextRequest) {
     if (status) {
       whereConditions.push(`el.status = $${queryParams.length + 1}`);
       queryParams.push(status);
+    }
+
+    if (searchQuery) {
+      const idx = queryParams.length + 1;
+      whereConditions.push(
+        `(el.subject ILIKE $${idx} OR el.from_email ILIKE $${idx} OR el.to_emails::text ILIKE $${idx})`
+      );
+      queryParams.push(`%${searchQuery}%`);
     }
 
     const whereClause = whereConditions.join(" AND ");

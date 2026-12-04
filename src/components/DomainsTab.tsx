@@ -2,52 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Badge,
-  Body1,
-  Button,
-  Caption1,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  Field,
-  Input,
-  makeStyles,
-  Menu,
-  MenuDivider,
-  MenuItem,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
-  MessageBar,
-  MessageBarBody,
-  MessageBarTitle,
-  Spinner,
-  Subtitle2,
-  Table,
-  TableBody,
-  TableCell,
-  TableCellLayout,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-  Text,
-  tokens,
-} from "@fluentui/react-components";
-import {
-  Add20Regular,
-  ArrowSync20Regular,
-  CheckmarkCircle20Regular,
-  Delete20Regular,
-  Globe20Regular,
-  Mail20Regular,
-  MoreHorizontal20Regular,
-  TextBulletListSquare20Regular,
-} from "@fluentui/react-icons";
+  CheckCircle2,
+  Globe,
+  Mail,
+  Plus,
+  RefreshCw,
+  Settings2,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader, PanelCard } from "./ui/Layout";
+import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Switch } from "./ui/primitives";
 import StatusBadge from "./ui/StatusBadge";
 import CopyField from "./ui/CopyField";
 import ConfirmDialog from "./ui/ConfirmDialog";
@@ -80,55 +46,14 @@ interface Domain {
   domain: string;
   status: "pending" | "verified" | "failed";
   provider?: string;
+  region?: string;
+  open_tracking?: boolean;
+  click_tracking?: boolean;
+  tls?: "opportunistic" | "enforced";
   dns_records: DnsRecord[];
   smtp_credentials?: SmtpCredentials;
   created_at: string;
 }
-
-const useStyles = makeStyles({
-  addForm: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "flex-end",
-    gap: "12px",
-  },
-  addField: { flex: "1 1 280px" },
-  tableCard: { padding: 0, overflow: "hidden" },
-  tableWrap: { overflowX: "auto" },
-  table: { minWidth: "640px" },
-  domainName: { fontWeight: tokens.fontWeightSemibold },
-  muted: { color: tokens.colorNeutralForeground3 },
-  actionsCell: { display: "flex", justifyContent: "flex-end", gap: "4px" },
-  empty: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    textAlign: "center",
-    gap: "8px",
-    padding: "48px 16px",
-    color: tokens.colorNeutralForeground3,
-  },
-  emptyIcon: { fontSize: "40px", color: tokens.colorBrandForeground1 },
-  stack: { display: "flex", flexDirection: "column", gap: "16px", marginTop: "16px" },
-  record: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-    padding: "14px",
-    borderRadius: tokens.borderRadiusLarge,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground2,
-  },
-  recordHead: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" },
-  dialogSurface: { maxWidth: "720px", width: "calc(100vw - 32px)" },
-  grid2: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "12px",
-    "@media (min-width: 560px)": { gridTemplateColumns: "1fr 1fr" },
-  },
-  loading: { padding: "48px" },
-});
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, {
@@ -139,7 +64,6 @@ function formatDate(value: string) {
 }
 
 export default function DomainsTab({ provider }: { provider?: ProviderInfo | null }) {
-  const s = useStyles();
   const notify = useNotify();
 
   const [domains, setDomains] = useState<Domain[]>([]);
@@ -149,6 +73,7 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [dnsDomain, setDnsDomain] = useState<Domain | null>(null);
+  const [settingsDomain, setSettingsDomain] = useState<Domain | null>(null);
   const [smtp, setSmtp] = useState<{ domain: Domain; credentials: SmtpCredentials } | null>(null);
   const [toDelete, setToDelete] = useState<Domain | null>(null);
   const [smtpToDelete, setSmtpToDelete] = useState<Domain | null>(null);
@@ -174,6 +99,7 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
   const replaceDomain = (updated: Partial<Domain> & { id: string }) => {
     setDomains((list) => list.map((d) => (d.id === updated.id ? { ...d, ...updated } : d)));
     setDnsDomain((d) => (d && d.id === updated.id ? { ...d, ...updated } : d));
+    setSettingsDomain((d) => (d && d.id === updated.id ? { ...d, ...updated } : d));
   };
 
   const addDomain = async (e: React.FormEvent) => {
@@ -201,7 +127,7 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
       const response = await api.verifyDomain(domain.id);
       replaceDomain({ id: domain.id, status: response.data.status });
       if (response.data.verified) notify.success("Domain verified", `${domain.domain} is ready to send.`);
-      else notify.info("Not verified yet", "DNS changes can take up to an hour to show up. Try again shortly.");
+      else notify.info("Not verified yet", "DNS changes can take up to an hour to propagate. Try again shortly.");
     } catch (error) {
       notify.error("Verification failed", errorMessage(error));
     } finally {
@@ -216,9 +142,24 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
       if (response.data?.dnsRecords) replaceDomain({ id: domain.id, dns_records: response.data.dnsRecords });
       notify.success("DNS records synced", response.message);
     } catch (error) {
-      // Records are still refreshed even when DigitalOcean isn't used.
       await load();
       notify.warning("Records refreshed", errorMessage(error));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const updateTracking = async (
+    domain: Domain,
+    patch: { open_tracking?: boolean; click_tracking?: boolean; tls?: "opportunistic" | "enforced" }
+  ) => {
+    setBusyId(domain.id);
+    try {
+      const res = await api.updateDomain(domain.id, patch);
+      replaceDomain({ id: domain.id, ...(res.data?.domain ?? patch) });
+      notify.success("Domain settings updated");
+    } catch (error) {
+      notify.error("Couldn't update domain", errorMessage(error));
     } finally {
       setBusyId(null);
     }
@@ -230,7 +171,7 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
     try {
       await api.deleteDomain(toDelete.id);
       setDomains((list) => list.filter((d) => d.id !== toDelete.id));
-      notify.success("Domain deleted", `${toDelete.domain} and its API keys were removed.`);
+      notify.success("Domain deleted", `${toDelete.domain} and its domain-scoped API keys were removed.`);
       setToDelete(null);
     } catch (error) {
       notify.error("Couldn't delete domain", errorMessage(error));
@@ -248,26 +189,28 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
     try {
       const response = await api.createSmtpCredentials(domain.id);
       const credentials: SmtpCredentials = response.credentials;
-      if (!credentials.shared) replaceDomain({ id: domain.id, smtp_credentials: credentials });
+      if (!credentials.shared) {
+        replaceDomain({ id: domain.id, smtp_credentials: credentials });
+      }
       setSmtp({ domain, credentials });
     } catch (error) {
-      notify.error("SMTP unavailable", errorMessage(error));
+      notify.error("Couldn't load SMTP credentials", errorMessage(error));
     } finally {
       setBusyId(null);
     }
   };
 
-  const deleteSmtp = async () => {
+  const removeSmtp = async () => {
     if (!smtpToDelete) return;
     setBusyId(smtpToDelete.id);
     try {
       await api.deleteSmtpCredentials(smtpToDelete.id);
       replaceDomain({ id: smtpToDelete.id, smtp_credentials: undefined });
-      setSmtp(null);
+      if (smtp?.domain.id === smtpToDelete.id) setSmtp(null);
+      notify.success("SMTP credentials removed");
       setSmtpToDelete(null);
-      notify.success("SMTP credentials deleted");
     } catch (error) {
-      notify.error("Couldn't delete SMTP credentials", errorMessage(error));
+      notify.error("Couldn't remove SMTP credentials", errorMessage(error));
     } finally {
       setBusyId(null);
     }
@@ -277,269 +220,340 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
     <>
       <PageHeader
         title="Domains"
-        description={`Add the domains you send from. ${provider ? `${provider.label} signs your email` : "Your provider signs your email"} once the DNS records are in place.`}
+        description={`Verify your sending domains with SPF, DKIM, and DMARC records on ${providerLabel}.`}
       />
 
-      <PanelCard>
-        <form className={s.addForm} onSubmit={addDomain}>
-          <Field label="Domain name" className={s.addField} hint="For example mail.yourcompany.co.zw">
-            <Input
+      <PanelCard style={{ marginBottom: 18 }}>
+        <form
+          onSubmit={addDomain}
+          style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 12 }}
+        >
+          <Field label="Domain name" htmlFor="new-domain-input" className="rs-field" >
+            <input
+              id="new-domain-input"
+              type="text"
+              className="rs-input"
+              style={{ minWidth: 280 }}
+              placeholder="mail.yourdomain.com"
               value={newDomain}
-              onChange={(_, d) => setNewDomain(d.value)}
-              placeholder="example.com"
-              contentBefore={<Globe20Regular />}
+              onChange={(e) => setNewDomain(e.target.value)}
               disabled={adding}
-              autoComplete="off"
-              spellCheck={false}
             />
           </Field>
-          <Button
-            type="submit"
-            appearance="primary"
-            icon={adding ? <Spinner size="tiny" /> : <Add20Regular />}
-            disabled={adding || !newDomain.trim()}
-          >
-            {adding ? "Adding…" : "Add domain"}
+          <Button type="submit" variant="primary" loading={adding} disabled={!newDomain.trim()}>
+            <Plus size={15} /> Add domain
           </Button>
         </form>
       </PanelCard>
 
-      <div style={{ height: 16 }} />
-
-      <PanelCard className={s.tableCard}>
+      <div className="rs-card" style={{ overflow: "hidden" }}>
         {loading ? (
-          <Spinner className={s.loading} label="Loading domains…" />
+          <Spinner label="Loading domains…" />
         ) : domains.length === 0 ? (
-          <div className={s.empty}>
-            <Globe20Regular className={s.emptyIcon} />
-            <Subtitle2>No domains yet</Subtitle2>
-            <Body1>Add your first domain above to start sending email.</Body1>
-          </div>
+          <EmptyState
+            icon={<Globe size={22} />}
+            title="No domains yet"
+            description="Add a domain above to generate its SPF, DKIM, and DMARC DNS records."
+          />
         ) : (
-          <div className={s.tableWrap}>
-            <Table className={s.table} aria-label="Domains">
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>Domain</TableHeaderCell>
-                  <TableHeaderCell>Status</TableHeaderCell>
-                  <TableHeaderCell>Added</TableHeaderCell>
-                  <TableHeaderCell aria-label="Actions" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+          <div className="rs-table-wrap">
+            <table className="rs-table" aria-label="Domains">
+              <thead>
+                <tr>
+                  <th>Domain</th>
+                  <th>Status</th>
+                  <th>Provider / Region</th>
+                  <th>Tracking</th>
+                  <th>Added</th>
+                  <th style={{ textAlign: "right" }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
                 {domains.map((domain) => {
                   const busy = busyId === domain.id;
                   return (
-                    <TableRow key={domain.id}>
-                      <TableCell>
-                        <TableCellLayout
-                          media={<Globe20Regular />}
-                          description={
-                            domain.provider && provider && domain.provider !== provider.name
-                              ? `Set up with ${domain.provider === "brevo" ? "Brevo" : "Amazon SES"}`
-                              : undefined
-                          }
-                        >
-                          <span className={s.domainName}>{domain.domain}</span>
-                        </TableCellLayout>
-                      </TableCell>
-                      <TableCell>
+                    <tr key={domain.id}>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <Globe size={15} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                          <span style={{ fontWeight: 500, color: "var(--text-primary)" }}>{domain.domain}</span>
+                        </div>
+                      </td>
+                      <td>
                         <StatusBadge status={domain.status} />
-                      </TableCell>
-                      <TableCell>
-                        <Text className={s.muted}>{formatDate(domain.created_at)}</Text>
-                      </TableCell>
-                      <TableCell>
-                        <div className={s.actionsCell}>
-                          {busy ? <Spinner size="tiny" /> : null}
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <Badge tone="neutral">
+                            {domain.provider === "brevo" ? "Brevo" : "Amazon SES"}
+                          </Badge>
+                          <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                            {domain.region || "us-east-1"}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          {domain.open_tracking ? <Badge tone="info">Opens</Badge> : null}
+                          {domain.click_tracking ? <Badge tone="info">Clicks</Badge> : null}
+                          {!domain.open_tracking && !domain.click_tracking ? (
+                            <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Off</span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td style={{ color: "var(--text-secondary)", fontSize: 13 }}>
+                        {formatDate(domain.created_at)}
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, flexWrap: "wrap" }}>
                           {domain.status !== "verified" ? (
                             <Button
-                              size="small"
-                              appearance="primary"
-                              icon={<CheckmarkCircle20Regular />}
+                              variant="primary"
+                              size="sm"
+                              loading={busy}
                               onClick={() => verify(domain)}
-                              disabled={busy}
                             >
                               Verify
                             </Button>
-                          ) : (
-                            <Button
-                              size="small"
-                              icon={<Mail20Regular />}
-                              onClick={() => openSmtp(domain)}
-                              disabled={busy}
-                            >
-                              SMTP
-                            </Button>
-                          )}
-                          <Menu positioning="below-end">
-                            <MenuTrigger disableButtonEnhancement>
-                              <Button
-                                size="small"
-                                appearance="subtle"
-                                icon={<MoreHorizontal20Regular />}
-                                aria-label={`More actions for ${domain.domain}`}
-                                disabled={busy}
-                              />
-                            </MenuTrigger>
-                            <MenuPopover>
-                              <MenuList>
-                                <MenuItem icon={<TextBulletListSquare20Regular />} onClick={() => setDnsDomain(domain)}>
-                                  DNS records
-                                </MenuItem>
-                                <MenuItem icon={<ArrowSync20Regular />} onClick={() => refreshDns(domain)}>
-                                  Refresh records / sync to DigitalOcean
-                                </MenuItem>
-                                {domain.status === "verified" ? (
-                                  <MenuItem icon={<CheckmarkCircle20Regular />} onClick={() => verify(domain)}>
-                                    Re-check verification
-                                  </MenuItem>
-                                ) : null}
-                                <MenuDivider />
-                                <MenuItem icon={<Delete20Regular />} onClick={() => setToDelete(domain)}>
-                                  Delete domain
-                                </MenuItem>
-                              </MenuList>
-                            </MenuPopover>
-                          </Menu>
+                          ) : null}
+                          <Button variant="secondary" size="sm" onClick={() => setDnsDomain(domain)}>
+                            DNS
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Settings for ${domain.domain}`}
+                            onClick={() => setSettingsDomain(domain)}
+                          >
+                            <Settings2 size={14} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`SMTP for ${domain.domain}`}
+                            disabled={busy}
+                            onClick={() => openSmtp(domain)}
+                          >
+                            <Mail size={14} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Delete ${domain.domain}`}
+                            disabled={busy}
+                            onClick={() => setToDelete(domain)}
+                          >
+                            <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                          </Button>
                         </div>
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   );
                 })}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
           </div>
         )}
-      </PanelCard>
+      </div>
 
-      {/* DNS records */}
-      <Dialog open={!!dnsDomain} onOpenChange={(_, d) => !d.open && setDnsDomain(null)}>
-        <DialogSurface className={s.dialogSurface}>
-          <DialogBody>
-            <DialogTitle>DNS records for {dnsDomain?.domain}</DialogTitle>
-            <DialogContent>
-              <MessageBar intent="info">
-                <MessageBarBody>
-                  Add these records at your DNS host (for example Cloudflare, DigitalOcean or your registrar).
-                  Changes usually appear within minutes but can take up to an hour.
-                </MessageBarBody>
-              </MessageBar>
-              <div className={s.stack}>
-                {(dnsDomain?.dns_records ?? []).length === 0 ? (
-                  <Body1 className={s.muted}>
-                    No records stored yet. Use “Refresh records” to fetch them from {providerLabel}.
-                  </Body1>
-                ) : (
-                  dnsDomain?.dns_records.map((r, i) => (
-                    <div key={`${r.type}-${r.name}-${i}`} className={s.record}>
-                      <div className={s.recordHead}>
-                        <Badge appearance="filled" color="brand" shape="rounded">
-                          {r.type}
-                        </Badge>
-                        {r.description ? <Caption1 className={s.muted}>{r.description}</Caption1> : null}
-                      </div>
-                      <CopyField label="Name / host" value={r.name} />
-                      <CopyField label="Value" value={r.value} />
+      {/* DNS Records Modal */}
+      <Modal
+        open={!!dnsDomain}
+        onClose={() => setDnsDomain(null)}
+        size="lg"
+        title={dnsDomain ? `DNS records for ${dnsDomain.domain}` : "DNS records"}
+        subtitle="Publish these records at your DNS provider, then click Verify."
+        footer={
+          dnsDomain ? (
+            <>
+              <Button variant="secondary" loading={busyId === dnsDomain.id} onClick={() => refreshDns(dnsDomain)}>
+                <RefreshCw size={14} /> Sync / Auto-DNS
+              </Button>
+              <Button variant="primary" loading={busyId === dnsDomain.id} onClick={() => verify(dnsDomain)}>
+                <CheckCircle2 size={14} /> Verify domain
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {dnsDomain ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+              <StatusBadge status={dnsDomain.status} />
+              <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                DNS propagation typically takes 5–30 minutes.
+              </span>
+            </div>
+            {(dnsDomain.dns_records || []).length === 0 ? (
+              <Alert intent="warning">
+                No DNS records were returned yet. Click Sync / Auto-DNS to re-fetch from {providerLabel}.
+              </Alert>
+            ) : (
+              dnsDomain.dns_records.map((rec, idx) => (
+                <div
+                  key={`${rec.type}-${rec.name}-${idx}`}
+                  style={{
+                    padding: 14,
+                    borderRadius: 10,
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border-subtle)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <Badge tone="info">{rec.type}</Badge>
+                      <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>
+                        {rec.description || `${rec.type} record`}
+                      </span>
                     </div>
-                  ))
-                )}
+                    {rec.ttl ? (
+                      <span className="rs-mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                        TTL {rec.ttl}
+                      </span>
+                    ) : null}
+                  </div>
+                  <CopyField label="Host / Name" value={rec.name} />
+                  <CopyField label="Value" value={rec.value} />
+                </div>
+              ))
+            )}
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* Tracking & TLS Settings Modal */}
+      <Modal
+        open={!!settingsDomain}
+        onClose={() => setSettingsDomain(null)}
+        title={settingsDomain ? `Configuration — ${settingsDomain.domain}` : "Domain configuration"}
+        subtitle="Control click tracking, open tracking, and TLS policy."
+        footer={
+          <Button variant="primary" onClick={() => setSettingsDomain(null)}>
+            Done
+          </Button>
+        }
+      >
+        {settingsDomain ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+              <div>
+                <div style={{ fontWeight: 500 }}>Click Tracking</div>
+                <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
+                  Track when recipients click links inside your HTML emails.
+                </div>
               </div>
-            </DialogContent>
-            <DialogActions>
-              <Button appearance="secondary" onClick={() => setDnsDomain(null)}>
+              <Switch
+                checked={!!settingsDomain.click_tracking}
+                disabled={busyId === settingsDomain.id}
+                ariaLabel="Toggle click tracking"
+                onChange={(v) => updateTracking(settingsDomain, { click_tracking: v })}
+              />
+            </div>
+
+            <div style={{ height: 1, background: "var(--border-subtle)" }} />
+
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+              <div>
+                <div style={{ fontWeight: 500 }}>Open Tracking</div>
+                <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
+                  Track when recipients open messages via a tracking pixel.
+                </div>
+              </div>
+              <Switch
+                checked={!!settingsDomain.open_tracking}
+                disabled={busyId === settingsDomain.id}
+                ariaLabel="Toggle open tracking"
+                onChange={(v) => updateTracking(settingsDomain, { open_tracking: v })}
+              />
+            </div>
+
+            <div style={{ height: 1, background: "var(--border-subtle)" }} />
+
+            <Field
+              label="TLS Policy"
+              hint="Opportunistic TLS attempts encrypted delivery and falls back if unsupported; Enforced requires TLS."
+            >
+              <select
+                className="rs-select"
+                value={settingsDomain.tls || "opportunistic"}
+                disabled={busyId === settingsDomain.id}
+                onChange={(e) =>
+                  updateTracking(settingsDomain, { tls: e.target.value as "opportunistic" | "enforced" })
+                }
+              >
+                <option value="opportunistic">Opportunistic TLS (recommended)</option>
+                <option value="enforced">Enforced TLS</option>
+              </select>
+            </Field>
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* SMTP Credentials Modal */}
+      <Modal
+        open={!!smtp}
+        onClose={() => setSmtp(null)}
+        title={smtp ? `SMTP credentials — ${smtp.domain.domain}` : "SMTP credentials"}
+        subtitle="Connect any SMTP client, Nodemailer, or legacy application."
+        footer={
+          smtp ? (
+            <>
+              {!smtp.credentials.shared ? (
+                <Button variant="danger" onClick={() => setSmtpToDelete(smtp.domain)}>
+                  Revoke SMTP credentials
+                </Button>
+              ) : null}
+              <Button variant="primary" onClick={() => setSmtp(null)}>
                 Close
               </Button>
-              <Button
-                icon={<ArrowSync20Regular />}
-                onClick={() => dnsDomain && refreshDns(dnsDomain)}
-                disabled={!!busyId}
-              >
-                Refresh records
-              </Button>
-              {dnsDomain?.status !== "verified" ? (
-                <Button
-                  appearance="primary"
-                  icon={busyId ? <Spinner size="tiny" /> : <CheckmarkCircle20Regular />}
-                  onClick={() => dnsDomain && verify(dnsDomain)}
-                  disabled={!!busyId}
-                >
-                  Verify
-                </Button>
-              ) : null}
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
-
-      {/* SMTP credentials */}
-      <Dialog open={!!smtp} onOpenChange={(_, d) => !d.open && setSmtp(null)}>
-        <DialogSurface className={s.dialogSurface}>
-          <DialogBody>
-            <DialogTitle>SMTP credentials · {smtp?.domain.domain}</DialogTitle>
-            <DialogContent>
-              {smtp?.credentials.shared ? (
-                <MessageBar intent="info">
-                  <MessageBarBody>
-                    <MessageBarTitle>Shared account login</MessageBarTitle>
-                    {providerLabel} uses one SMTP login for your whole account, so every domain shares it.
-                    You can only send from domains that are verified.
-                  </MessageBarBody>
-                </MessageBar>
-              ) : (
-                <MessageBar intent="warning">
-                  <MessageBarBody>
-                    <MessageBarTitle>Keep these secret</MessageBarTitle>
-                    Anyone with this password can send email as {smtp?.domain.domain}.
-                  </MessageBarBody>
-                </MessageBar>
-              )}
-              <div className={s.stack}>
-                <div className={s.grid2}>
-                  <CopyField label="Server" value={smtp?.credentials.server ?? ""} />
-                  <CopyField label="Port (STARTTLS)" value={String(smtp?.credentials.port ?? "")} />
-                </div>
-                <CopyField label="Username" value={smtp?.credentials.username ?? ""} />
-                <CopyField label="Password" value={smtp?.credentials.password ?? ""} mask />
-              </div>
-            </DialogContent>
-            <DialogActions>
-              {!smtp?.credentials.shared && provider?.smtpMode !== "shared" ? (
-                <Button
-                  appearance="subtle"
-                  icon={<Delete20Regular />}
-                  onClick={() => smtp && setSmtpToDelete(smtp.domain)}
-                >
-                  Delete credentials
-                </Button>
-              ) : null}
-              <Button appearance="primary" onClick={() => setSmtp(null)}>
-                Done
-              </Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
+            </>
+          ) : null
+        }
+      >
+        {smtp ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {smtp.credentials.shared ? (
+              <Alert intent="info" title="Shared provider SMTP">
+                These SMTP credentials are shared across your {providerLabel} account.
+              </Alert>
+            ) : (
+              <Alert intent="success" title="Per-domain IAM SMTP credentials">
+                <ShieldCheck size={14} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                Scoped exclusively to {smtp.domain.domain}.
+              </Alert>
+            )}
+            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
+              <CopyField label="SMTP Host" value={smtp.credentials.server} />
+              <CopyField label="Port (STARTTLS)" value={String(smtp.credentials.port)} />
+            </div>
+            <CopyField label="Username" value={smtp.credentials.username} />
+            <CopyField label="Password" value={smtp.credentials.password} mask />
+          </div>
+        ) : null}
+      </Modal>
 
       <ConfirmDialog
         open={!!toDelete}
         title={`Delete ${toDelete?.domain}?`}
-        busy={!!toDelete && busyId === toDelete.id}
+        busy={busyId === toDelete?.id}
         onCancel={() => setToDelete(null)}
         onConfirm={remove}
       >
-        This removes the domain and every API key for it. Apps using those keys will stop sending. This can’t be
-        undone.
+        This removes the domain and any API keys pinned to it. This cannot be undone.
       </ConfirmDialog>
 
       <ConfirmDialog
         open={!!smtpToDelete}
-        title="Delete SMTP credentials?"
-        busy={!!smtpToDelete && busyId === smtpToDelete.id}
+        title={`Revoke SMTP credentials for ${smtpToDelete?.domain}?`}
+        confirmLabel="Revoke"
+        busy={busyId === smtpToDelete?.id}
         onCancel={() => setSmtpToDelete(null)}
-        onConfirm={deleteSmtp}
+        onConfirm={removeSmtp}
       >
-        Apps using this SMTP login will stop sending, and the login is removed from {providerLabel}.
+        Apps authenticating over SMTP with these credentials will stop sending immediately.
       </ConfirmDialog>
     </>
   );

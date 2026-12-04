@@ -1,43 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Button,
-  Caption1,
-  makeStyles,
-  mergeClasses,
-  tokens,
-  Tooltip,
-} from "@fluentui/react-components";
-import { Checkmark16Regular, Copy16Regular } from "@fluentui/react-icons";
-
-const useStyles = makeStyles({
-  root: { display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 },
-  row: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "4px",
-    backgroundColor: tokens.colorNeutralBackground3,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusMedium,
-    padding: "6px 6px 6px 10px",
-    minWidth: 0,
-  },
-  value: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: tokens.fontFamilyMonospace,
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase300,
-    paddingTop: "3px",
-    overflowWrap: "anywhere",
-    wordBreak: "break-all",
-    whiteSpace: "pre-wrap",
-    color: tokens.colorNeutralForeground1,
-  },
-  masked: { letterSpacing: "0.1em" },
-  label: { color: tokens.colorNeutralForeground3 },
-});
+import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { Button, cn } from "./primitives";
 
 export async function copyText(value: string): Promise<boolean> {
   try {
@@ -59,31 +24,67 @@ export default function CopyField({
   mask?: boolean;
   className?: string;
 }) {
-  const s = useStyles();
   const [copied, setCopied] = useState(false);
+  const [revealed, setRevealed] = useState(false);
 
   const onCopy = async () => {
     if (await copyText(value)) {
       setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      setTimeout(() => setCopied(false), 1600);
     }
   };
 
+  const isMasked = mask && !revealed;
+
   return (
-    <div className={mergeClasses(s.root, className)}>
-      {label ? <Caption1 className={s.label}>{label}</Caption1> : null}
-      <div className={s.row}>
-        <code className={mergeClasses(s.value, mask && s.masked)}>
-          {mask ? "•".repeat(Math.min(value.length, 24)) : value}
+    <div className={cn("rs-field", className)}>
+      {label ? <span className="rs-label">{label}</span> : null}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          background: "var(--bg-input)",
+          border: "1px solid var(--border-default)",
+          borderRadius: "var(--radius-md)",
+          padding: "6px 6px 6px 12px",
+          minWidth: 0,
+        }}
+      >
+        <code
+          className="rs-mono"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: 12.5,
+            color: "var(--text-primary)",
+            overflowWrap: "anywhere",
+            wordBreak: "break-all",
+            letterSpacing: isMasked ? "0.1em" : undefined,
+          }}
+        >
+          {isMasked ? "•".repeat(Math.min(value.length, 28)) : value}
         </code>
-        <Tooltip content={copied ? "Copied" : `Copy${label ? ` ${label.toLowerCase()}` : ""}`} relationship="label">
+        {mask ? (
           <Button
-            size="small"
-            appearance="subtle"
-            icon={copied ? <Checkmark16Regular /> : <Copy16Regular />}
-            onClick={onCopy}
-          />
-        </Tooltip>
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={revealed ? "Hide value" : "Reveal value"}
+            onClick={() => setRevealed((r) => !r)}
+          >
+            {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+          </Button>
+        ) : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label={copied ? "Copied" : `Copy${label ? ` ${label.toLowerCase()}` : ""}`}
+          onClick={onCopy}
+        >
+          {copied ? <Check size={14} style={{ color: "var(--accent-emerald)" }} /> : <Copy size={14} />}
+        </Button>
       </div>
     </div>
   );

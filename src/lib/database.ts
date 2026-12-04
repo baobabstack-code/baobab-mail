@@ -66,6 +66,10 @@ export interface Domain {
   dns_records: unknown[];
   /** Email provider the domain was registered with ("ses" | "brevo"). */
   provider?: string;
+  region?: string;
+  open_tracking?: boolean;
+  click_tracking?: boolean;
+  tls?: "opportunistic" | "enforced";
   smtp_credentials?: {
     username: string;
     password: string;
@@ -80,11 +84,12 @@ export interface Domain {
 export interface ApiKey {
   id: string;
   user_id: string;
-  domain_id: string;
+  domain_id: string | null;
   key_name: string;
   key_hash: string;
   key_prefix: string;
   permissions: string[];
+  permission_level?: "full_access" | "sending_access";
   last_used_at?: string;
   created_at: string;
   updated_at: string;
@@ -99,21 +104,34 @@ export interface EmailLog {
   to_emails: string[];
   cc_emails: string[];
   bcc_emails: string[];
+  reply_to?: string[];
   subject?: string;
   html_content?: string;
   text_content?: string;
   attachments: unknown[];
+  headers?: Record<string, string>;
+  tags?: Array<{ name: string; value: string }>;
   status:
     | "pending"
+    | "scheduled"
     | "sent"
     | "failed"
     | "delivered"
     | "bounced"
-    | "complained";
+    | "complained"
+    | "cancelled";
+  last_event?: string;
   ses_message_id?: string;
   provider?: string;
   error_message?: string;
   webhook_data?: unknown;
+  scheduled_at?: string | null;
+  cancelled_at?: string | null;
+  idempotency_key?: string | null;
+  template_id?: string | null;
+  broadcast_id?: string | null;
+  opened_at?: string | null;
+  clicked_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -125,6 +143,120 @@ export interface WebhookEvent {
   event_data: unknown;
   processed: boolean;
   created_at: string;
+}
+
+export interface Audience {
+  id: string;
+  user_id: string;
+  name: string;
+  contact_count?: number;
+  unsubscribed_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Contact {
+  id: string;
+  audience_id: string;
+  email: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  unsubscribed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TemplateVariable {
+  key: string;
+  fallback?: string;
+  type?: "string" | "number";
+}
+
+export interface Template {
+  id: string;
+  user_id: string;
+  name: string;
+  alias?: string | null;
+  subject: string;
+  from_email?: string | null;
+  html_content: string;
+  text_content?: string | null;
+  variables: TemplateVariable[];
+  status: "draft" | "published";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Broadcast {
+  id: string;
+  user_id: string;
+  audience_id: string | null;
+  audience_name?: string | null;
+  domain_id?: string | null;
+  name: string;
+  from_email: string;
+  reply_to?: string | null;
+  subject: string;
+  preview_text?: string | null;
+  html_content: string;
+  text_content?: string | null;
+  status: "draft" | "scheduled" | "sending" | "sent" | "failed";
+  scheduled_at?: string | null;
+  sent_at?: string | null;
+  total_recipients: number;
+  sent_count: number;
+  failed_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutboundWebhook {
+  id: string;
+  user_id: string;
+  endpoint_url: string;
+  signing_secret: string;
+  events: string[];
+  enabled: boolean;
+  description?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  webhook_id: string;
+  event_type: string;
+  payload: unknown;
+  response_status?: number | null;
+  response_body?: string | null;
+  duration_ms?: number | null;
+  success: boolean;
+  created_at: string;
+}
+
+export interface ApiRequestLog {
+  id: string;
+  user_id?: string | null;
+  api_key_id?: string | null;
+  method: string;
+  endpoint: string;
+  status_code: number;
+  request_body?: unknown;
+  response_body?: unknown;
+  user_agent?: string | null;
+  ip_address?: string | null;
+  duration_ms?: number | null;
+  created_at: string;
+}
+
+export interface TeamMember {
+  id: string;
+  owner_user_id: string;
+  email: string;
+  role: "admin" | "developer" | "member";
+  status: "active" | "invited";
+  created_at: string;
+  updated_at: string;
 }
 
 export interface WaitlistSignup {

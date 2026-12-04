@@ -1,37 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Badge,
-  Body1,
-  Button,
-  Caption1,
-  Card,
-  Divider,
-  Field,
-  Input,
-  Link,
-  makeStyles,
-  mergeClasses,
-  MessageBar,
-  MessageBarBody,
-  MessageBarTitle,
-  Slider,
-  Subtitle1,
-  Subtitle2,
-  Text,
-  ToggleButton,
-  tokens,
-} from "@fluentui/react-components";
-import {
-  ArrowTrendingDown24Regular,
-  Calculator24Regular,
-  Checkmark16Regular,
-  Cloud24Regular,
-  Money24Regular,
-  Server24Regular,
-  Settings20Regular,
-} from "@fluentui/react-icons";
+import { Calculator, Check, Cloud, DollarSign, Server, Settings, TrendingDown } from "lucide-react";
 import {
   comparePricing,
   formatUSD,
@@ -40,6 +10,7 @@ import {
   type PricingComparison,
 } from "../lib/pricing-calculator";
 import { site } from "@/config/site";
+import { Alert, Badge, Button, cn, Field } from "./ui/primitives";
 import WaitlistSignup from "./WaitlistSignup";
 
 interface PricingCalculatorProps {
@@ -73,152 +44,6 @@ const STORAGE_KEYS = {
   MAINTENANCE_COST: "pricing-calculator-maintenance-cost",
 } as const;
 
-const useStyles = makeStyles({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "24px",
-    width: "100%",
-    maxWidth: "1100px",
-    marginLeft: "auto",
-    marginRight: "auto",
-    minWidth: 0,
-  },
-  panel: {
-    padding: "20px",
-    "@media (min-width: 768px)": { padding: "24px" },
-  },
-  stack: { display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 },
-  volumeRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "flex-end",
-    gap: "12px 16px",
-  },
-  volumeField: { flex: "1 1 220px", maxWidth: "320px" },
-  muted: { color: tokens.colorNeutralForeground3 },
-  sliderWrap: { display: "flex", flexDirection: "column", gap: "2px" },
-  slider: { width: "100%" },
-  ticks: {
-    display: "flex",
-    justifyContent: "space-between",
-    color: tokens.colorNeutralForeground3,
-    paddingLeft: "8px",
-    paddingRight: "8px",
-  },
-  quickPicks: { display: "flex", flexWrap: "wrap", gap: "8px" },
-  sectionHead: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "8px",
-  },
-  paramsGrid: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "16px",
-    "@media (min-width: 600px)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
-    "@media (min-width: 1024px)": { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
-  },
-  breakdown: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-    padding: "16px",
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground3,
-  },
-  row: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "baseline",
-    gap: "12px",
-    color: tokens.colorNeutralForeground2,
-  },
-  rowValue: {
-    fontFamily: tokens.fontFamilyMonospace,
-    whiteSpace: "nowrap",
-    color: tokens.colorNeutralForeground1,
-  },
-  rowTotal: {
-    fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground1,
-  },
-  cards: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "16px",
-    "@media (min-width: 600px)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
-    "@media (min-width: 1024px)": { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
-  },
-  resultCard: {
-    padding: "20px",
-    gap: "8px",
-    minWidth: 0,
-  },
-  brandCard: {
-    borderTop: `3px solid ${tokens.colorBrandStroke1}`,
-  },
-  successCard: {
-    borderTop: `3px solid ${tokens.colorStatusSuccessBorder1}`,
-    backgroundColor: tokens.colorStatusSuccessBackground1,
-  },
-  cardTitle: {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "8px",
-  },
-  cardIcon: { color: tokens.colorBrandForeground1, flexShrink: 0 },
-  cardIconMuted: { color: tokens.colorNeutralForeground3, flexShrink: 0 },
-  amount: {
-    fontSize: tokens.fontSizeHero800,
-    lineHeight: tokens.lineHeightHero800,
-    fontWeight: tokens.fontWeightBold,
-    color: tokens.colorNeutralForeground1,
-    overflowWrap: "anywhere",
-  },
-  amountBrand: { color: tokens.colorBrandForeground1 },
-  amountSuccess: { color: tokens.colorStatusSuccessForeground1 },
-  amountMuted: {
-    fontSize: tokens.fontSizeBase600,
-    lineHeight: tokens.lineHeightBase600,
-    color: tokens.colorNeutralForeground3,
-  },
-  details: { display: "flex", flexDirection: "column", gap: "4px", color: tokens.colorNeutralForeground3 },
-  good: { color: tokens.colorStatusSuccessForeground1, fontWeight: tokens.fontWeightSemibold },
-  warn: { color: tokens.colorStatusWarningForeground1 },
-  twoCol: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "24px",
-    "@media (min-width: 768px)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
-  },
-  list: {
-    margin: 0,
-    paddingLeft: "20px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-    color: tokens.colorNeutralForeground2,
-  },
-  waitlistCard: {
-    padding: 0,
-    overflow: "hidden",
-    border: `1px solid ${tokens.colorBrandStroke1}`,
-  },
-  waitlistHeader: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "4px",
-    padding: "16px 20px",
-    backgroundColor: tokens.colorBrandBackground,
-    color: tokens.colorNeutralForegroundOnBrand,
-  },
-});
-
-/** Currency input that keeps the user's draft while typing and tidies it on blur. */
 function MoneyField({
   label,
   hint,
@@ -241,9 +66,9 @@ function MoneyField({
 
   return (
     <Field label={label} hint={hint}>
-      <Input
+      <input
         type="number"
-        contentBefore="$"
+        className="rs-input"
         value={draft}
         min={0}
         step={step}
@@ -255,9 +80,9 @@ function MoneyField({
           focused.current = false;
           setDraft(value.toFixed(2));
         }}
-        onChange={(_, data) => {
-          setDraft(data.value);
-          onChange(Math.max(0, parseFloat(data.value) || 0));
+        onChange={(e) => {
+          setDraft(e.target.value);
+          onChange(Math.max(0, parseFloat(e.target.value) || 0));
         }}
       />
     </Field>
@@ -265,11 +90,22 @@ function MoneyField({
 }
 
 function Row({ label, value, total }: { label: React.ReactNode; value: React.ReactNode; total?: boolean }) {
-  const s = useStyles();
   return (
-    <div className={mergeClasses(s.row, total && s.rowTotal)}>
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "baseline",
+        gap: 12,
+        fontSize: 13.5,
+        fontWeight: total ? 600 : 400,
+        color: total ? "var(--text-primary)" : "var(--text-secondary)",
+      }}
+    >
       <span>{label}</span>
-      <span className={s.rowValue}>{value}</span>
+      <span className="rs-mono" style={{ whiteSpace: "nowrap", color: "var(--text-primary)" }}>
+        {value}
+      </span>
     </div>
   );
 }
@@ -280,8 +116,6 @@ export default function PricingCalculator({
   embeddable = false,
   showWaitlist = true,
 }: PricingCalculatorProps) {
-  const s = useStyles();
-
   const [volume, setVolume] = useState(50000);
   const [flatFee, setFlatFee] = useState(0.0);
   const [sesRate, setSesRate] = useState(0.1);
@@ -291,7 +125,6 @@ export default function PricingCalculator({
   const [isLoaded, setIsLoaded] = useState(false);
   const [waitlistSuccess, setWaitlistSuccess] = useState(false);
 
-  // Load saved values from localStorage on mount
   useEffect(() => {
     if (typeof window === "undefined") return;
     const savedVolume = localStorage.getItem(STORAGE_KEYS.VOLUME);
@@ -302,7 +135,6 @@ export default function PricingCalculator({
 
     if (savedVolume) setVolume(clampVolume(parseInt(savedVolume, 10) || 0));
 
-    // Migration: old platform fee defaults reset to $0 (open source, no platform fee)
     if (savedFlatFee) {
       const flatFeeValue = parseFloat(savedFlatFee);
       if (flatFeeValue === 5.0 || flatFeeValue === 9.0) {
@@ -320,7 +152,6 @@ export default function PricingCalculator({
     setIsLoaded(true);
   }, []);
 
-  // Persist values when they change
   useEffect(() => {
     if (!isLoaded || typeof window === "undefined") return;
     localStorage.setItem(STORAGE_KEYS.VOLUME, volume.toString());
@@ -346,7 +177,6 @@ export default function PricingCalculator({
     return vol.toString();
   };
 
-  // Best savings option vs Resend
   const bestSavings = useMemo(() => {
     const none = { amount: null as number | null, percentage: null as number | null, option: "none" };
     if (comparison.resendCost === null || comparison.resendCost === 0) return none;
@@ -358,7 +188,6 @@ export default function PricingCalculator({
       return { amount: selfHostedSavings, percentage: comparison.savingsPct, option: "self-hosted" };
     }
     if (hostedSavings > 0) {
-      // Hosted wins, or ties (prefer hosted for simplicity)
       return { amount: hostedSavings, percentage: comparison.hostedSavingsPct, option: "hosted" };
     }
     return none;
@@ -374,419 +203,434 @@ export default function PricingCalculator({
   };
 
   return (
-    <div className={mergeClasses(s.root, className)}>
+    <div
+      className={cn(className)}
+      style={{ display: "flex", flexDirection: "column", gap: 24, maxWidth: 1100, margin: "0 auto", width: "100%" }}
+    >
       {/* Controls */}
-      <Card className={s.panel}>
-        <div className={s.stack}>
-          <div className={s.volumeRow}>
-            <Field label="Monthly email volume" className={s.volumeField}>
-              <Input
-                type="number"
-                value={volume.toString()}
-                onChange={(_, data) => handleVolumeChange(data.value)}
-                min={0}
-                max={5000000}
-                step={1000}
-                inputMode="numeric"
-                contentAfter={<Text className={s.muted}>emails</Text>}
-              />
-            </Field>
-            <Body1 className={s.muted} aria-live="polite">
-              {formatVolume(volume)} emails/month
-            </Body1>
-          </div>
-
-          <div className={s.sliderWrap}>
-            <Slider
-              className={s.slider}
+      <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "12px 16px" }}>
+          <Field label="Monthly email volume" className="rs-field">
+            <input
+              type="number"
+              className="rs-input"
+              style={{ width: 240 }}
+              value={volume.toString()}
+              onChange={(e) => handleVolumeChange(e.target.value)}
               min={0}
-              max={SLIDER_MAX}
+              max={5000000}
               step={1000}
-              value={Math.min(volume, SLIDER_MAX)}
-              onChange={(_, data) => handleVolumeChange(data.value)}
-              aria-label="Monthly email volume slider"
-              aria-valuetext={`${volume.toLocaleString("en-US")} emails per month`}
+              inputMode="numeric"
             />
-            <div className={s.ticks} aria-hidden="true">
-              <Caption1>0</Caption1>
-              <Caption1>1.25M</Caption1>
-              <Caption1>2.5M</Caption1>
-            </div>
-          </div>
+          </Field>
+          <span style={{ color: "var(--text-secondary)", fontSize: 14, paddingBottom: 8 }} aria-live="polite">
+            {formatVolume(volume)} emails/month
+          </span>
+        </div>
 
-          <div className={s.quickPicks} role="group" aria-label="Quick volume picks">
-            {QUICK_PICK_VALUES.map(({ label, value }) => (
-              <ToggleButton
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <input
+            type="range"
+            className="rs-range"
+            min={0}
+            max={SLIDER_MAX}
+            step={1000}
+            value={Math.min(volume, SLIDER_MAX)}
+            onChange={(e) => handleVolumeChange(Number(e.target.value))}
+            aria-label="Monthly email volume slider"
+            aria-valuetext={`${volume.toLocaleString("en-US")} emails per month`}
+          />
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--text-muted)" }} aria-hidden="true">
+            <span>0</span>
+            <span>1.25M</span>
+            <span>2.5M</span>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} role="group" aria-label="Quick volume picks">
+          {QUICK_PICK_VALUES.map(({ label, value }) => {
+            const active = volume === value;
+            return (
+              <Button
                 key={value}
-                size="small"
-                shape="circular"
-                checked={volume === value}
-                appearance={volume === value ? "primary" : "outline"}
-                onClick={() => handleVolumeChange(value)}
+                size="sm"
+                variant={active ? "primary" : "secondary"}
+                aria-pressed={active}
                 aria-label={`Set volume to ${label}`}
+                onClick={() => handleVolumeChange(value)}
               >
                 {label}
-              </ToggleButton>
-            ))}
-          </div>
-
-          {showAdvanced && (
-            <>
-              <Divider />
-              <div className={s.sectionHead}>
-                <Subtitle2 as="h2">{site.name} cost settings</Subtitle2>
-                <Button
-                  appearance="subtle"
-                  size="small"
-                  icon={<Settings20Regular />}
-                  aria-expanded={showDetails}
-                  onClick={() => setShowDetails(!showDetails)}
-                >
-                  {showDetails ? "Hide" : "Show"} breakdown
-                </Button>
-              </div>
-
-              <div className={s.paramsGrid}>
-                <MoneyField
-                  label="Platform fee (optional)"
-                  hint="$0 when you self-host the open-source app"
-                  value={flatFee}
-                  step={0.5}
-                  onChange={setFlatFee}
-                />
-                <MoneyField
-                  label="Sending rate per 1,000 emails"
-                  hint="Amazon SES is about $0.10. Use $0 for Brevo's free plan."
-                  value={sesRate}
-                  step={0.01}
-                  onChange={setSesRate}
-                />
-                <MoneyField
-                  label="Hosting cost per month"
-                  hint="Server and database"
-                  value={hostingCost}
-                  step={1}
-                  onChange={setHostingCost}
-                />
-                <MoneyField
-                  label="Maintenance cost per month"
-                  hint="Updates, monitoring, backups"
-                  value={maintenanceCost}
-                  step={1}
-                  onChange={setMaintenanceCost}
-                />
-              </div>
-
-              {showDetails && (
-                <div className={s.stack}>
-                  <div className={s.breakdown}>
-                    <Subtitle2 as="h3">Self-hosted cost breakdown</Subtitle2>
-                    {comparison.freeResendBreakdown.flatFee > 0 && (
-                      <Row label="Platform fee" value={formatUSD(comparison.freeResendBreakdown.flatFee)} />
-                    )}
-                    <Row
-                      label={`Sending (${formatVolume(volume)} emails)`}
-                      value={formatUSD(comparison.freeResendBreakdown.sesCost)}
-                    />
-                    <Row label="Hosting (server and database)" value={formatUSD(comparison.freeResendBreakdown.hostingCost)} />
-                    <Row
-                      label="Maintenance (updates and monitoring)"
-                      value={formatUSD(comparison.freeResendBreakdown.maintenanceCost)}
-                    />
-                    <Divider />
-                    <Row label="Total per month" value={formatUSD(comparison.freeResendBreakdown.totalCost)} total />
-                  </div>
-                  <MessageBar intent="info" layout="multiline">
-                    <MessageBarBody>
-                      <MessageBarTitle>Real-world costs included.</MessageBarTitle>
-                      This estimate includes hosting and the time it takes to keep a production server
-                      healthy, not just the per-email sending fee.
-                    </MessageBarBody>
-                  </MessageBar>
-                </div>
-              )}
-            </>
-          )}
+              </Button>
+            );
+          })}
         </div>
-      </Card>
+
+        {showAdvanced && (
+          <>
+            <div style={{ height: 1, background: "var(--border-subtle)" }} />
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <h2 className="rs-h3">{site.name} cost settings</h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={showDetails}
+                onClick={() => setShowDetails(!showDetails)}
+              >
+                <Settings size={14} /> {showDetails ? "Hide" : "Show"} breakdown
+              </Button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
+              <MoneyField
+                label="Platform fee (optional)"
+                hint="$0 when you self-host the open-source app"
+                value={flatFee}
+                step={0.5}
+                onChange={setFlatFee}
+              />
+              <MoneyField
+                label="Sending rate per 1,000 emails"
+                hint="Amazon SES is about $0.10. Use $0 for Brevo's free plan."
+                value={sesRate}
+                step={0.01}
+                onChange={setSesRate}
+              />
+              <MoneyField
+                label="Hosting cost per month"
+                hint="Server and database"
+                value={hostingCost}
+                step={1}
+                onChange={setHostingCost}
+              />
+              <MoneyField
+                label="Maintenance cost per month"
+                hint="Updates, monitoring, backups"
+                value={maintenanceCost}
+                step={1}
+                onChange={setMaintenanceCost}
+              />
+            </div>
+
+            {showDetails && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    padding: 16,
+                    borderRadius: 10,
+                    background: "#050507",
+                    border: "1px solid var(--border-subtle)",
+                  }}
+                >
+                  <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                    Self-hosted cost breakdown
+                  </h3>
+                  {comparison.freeResendBreakdown.flatFee > 0 && (
+                    <Row label="Platform fee" value={formatUSD(comparison.freeResendBreakdown.flatFee)} />
+                  )}
+                  <Row
+                    label={`Sending (${formatVolume(volume)} emails)`}
+                    value={formatUSD(comparison.freeResendBreakdown.sesCost)}
+                  />
+                  <Row
+                    label="Hosting (server and database)"
+                    value={formatUSD(comparison.freeResendBreakdown.hostingCost)}
+                  />
+                  <Row
+                    label="Maintenance (updates and monitoring)"
+                    value={formatUSD(comparison.freeResendBreakdown.maintenanceCost)}
+                  />
+                  <div style={{ height: 1, background: "var(--border-subtle)" }} />
+                  <Row label="Total per month" value={formatUSD(comparison.freeResendBreakdown.totalCost)} total />
+                </div>
+                <Alert intent="info" title="Real-world costs included.">
+                  This estimate includes hosting and the time it takes to keep a production server healthy, not just the
+                  per-email sending fee.
+                </Alert>
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {/* Results */}
-      <section className={s.stack} aria-labelledby="pricing-results-heading">
-        <Subtitle1 as="h2" id="pricing-results-heading">
+      <section style={{ display: "flex", flexDirection: "column", gap: 14 }} aria-labelledby="pricing-results-heading">
+        <h2 className="rs-h3" id="pricing-results-heading">
           Your monthly cost
-        </Subtitle1>
-        <div className={s.cards}>
-          {/* Resend */}
-          <Card className={s.resultCard}>
-            <div className={s.cardTitle}>
-              <Money24Regular className={s.cardIconMuted} aria-hidden="true" />
-              <Subtitle2 as="h3">Resend</Subtitle2>
+        </h2>
+        <div className="rs-stat-grid">
+          <div className="rs-stat-card">
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <DollarSign size={16} style={{ color: "var(--text-muted)" }} aria-hidden="true" />
+              <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                Resend
+              </h3>
             </div>
             {comparison.resendCost !== null ? (
-              <Text className={s.amount}>{formatUSD(comparison.resendCost)}</Text>
+              <div className="rs-stat-value">{formatUSD(comparison.resendCost)}</div>
             ) : (
-              <Text className={mergeClasses(s.amount, s.amountMuted)}>Contact sales</Text>
+              <div className="rs-stat-value" style={{ fontSize: 20, color: "var(--text-secondary)" }}>
+                Contact sales
+              </div>
             )}
-            <div className={s.details}>
-              <Caption1>{comparison.resendPlan}</Caption1>
-              {comparison.resendNote && <Caption1>{comparison.resendNote}</Caption1>}
-              {comparison.resendCost === 0 && <Caption1 className={s.good}>Free at this volume</Caption1>}
+            <div style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 3 }}>
+              <span>{comparison.resendPlan}</span>
+              {comparison.resendNote && <span>{comparison.resendNote}</span>}
+              {comparison.resendCost === 0 && <span style={{ color: "var(--accent-emerald)" }}>Free at this volume</span>}
             </div>
-          </Card>
+          </div>
 
-          {/* Self-hosted */}
-          <Card className={mergeClasses(s.resultCard, s.brandCard)}>
-            <div className={s.cardTitle}>
-              <Server24Regular className={s.cardIcon} aria-hidden="true" />
-              <Subtitle2 as="h3">Self-hosted</Subtitle2>
+          <div className="rs-stat-card" style={{ borderColor: "var(--border-default)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Server size={16} style={{ color: "#ffffff" }} aria-hidden="true" />
+              <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                Self-hosted
+              </h3>
             </div>
-            <Text className={mergeClasses(s.amount, s.amountBrand)}>{formatUSD(comparison.freeResendCost)}</Text>
-            <div className={s.details}>
-              <Caption1>Includes hosting and maintenance</Caption1>
-              <Caption1>Sending: {formatUSD(comparison.freeResendBreakdown.sesCost)}</Caption1>
-              <Caption1>Infrastructure: {formatUSD(infrastructureCost)}</Caption1>
-              {comparison.freeResendBreakdown.flatFee > 0 && (
-                <Caption1>Platform: {formatUSD(comparison.freeResendBreakdown.flatFee)}</Caption1>
-              )}
+            <div className="rs-stat-value">{formatUSD(comparison.freeResendCost)}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 3 }}>
+              <span>Includes hosting and maintenance</span>
+              <span>Sending: {formatUSD(comparison.freeResendBreakdown.sesCost)}</span>
+              <span>Infrastructure: {formatUSD(infrastructureCost)}</span>
               {comparison.savingsAbs !== null && comparison.savingsAbs > 0 && (
-                <Caption1 className={s.good}>Save {formatPercent(comparison.savingsPct!)} vs Resend</Caption1>
+                <span style={{ color: "var(--accent-emerald)", fontWeight: 500 }}>
+                  Save {formatPercent(comparison.savingsPct!)} vs Resend
+                </span>
               )}
               {comparison.savingsAbs !== null && comparison.savingsAbs <= 0 && (
-                <Caption1 className={s.warn}>The hosted option is better value at this volume</Caption1>
+                <span style={{ color: "var(--accent-amber)" }}>The hosted option is better value at this volume</span>
               )}
             </div>
-          </Card>
+          </div>
 
-          {/* Hosted */}
-          <Card className={mergeClasses(s.resultCard, waitlistSuccess ? s.successCard : s.brandCard)}>
-            <div className={s.cardTitle}>
-              <Cloud24Regular className={s.cardIcon} aria-hidden="true" />
-              <Subtitle2 as="h3">Hosted</Subtitle2>
+          <div
+            className="rs-stat-card"
+            style={{
+              borderColor: waitlistSuccess ? "var(--accent-emerald-border)" : "var(--border-strong)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <Cloud size={16} style={{ color: "#ffffff" }} aria-hidden="true" />
+              <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                Hosted
+              </h3>
               {waitlistSuccess ? (
-                <Badge appearance="tint" color="success" icon={<Checkmark16Regular />}>
-                  On waitlist
+                <Badge tone="success">
+                  <Check size={11} /> On waitlist
                 </Badge>
-              ) : (
-                comparison.hostedTier.recommended && (
-                  <Badge appearance="tint" color="brand">
-                    Recommended
-                  </Badge>
-                )
-              )}
+              ) : comparison.hostedTier.recommended ? (
+                <Badge tone="info">Recommended</Badge>
+              ) : null}
             </div>
-            <Text className={mergeClasses(s.amount, waitlistSuccess ? s.amountSuccess : s.amountBrand)}>
+            <div className="rs-stat-value" style={{ color: waitlistSuccess ? "var(--accent-emerald)" : undefined }}>
               {formatUSD(comparison.hostedCost)}
-            </Text>
-            <div className={s.details}>
+            </div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 3 }}>
               {volume <= comparison.hostedTier.includedEmails ? (
-                <Caption1 className={s.good}>Free service + sending costs</Caption1>
+                <span style={{ color: "var(--accent-emerald)" }}>Free service + sending costs</span>
               ) : (
-                <Caption1>
-                  $15 service fee + {formatUSD((volume / 1000) * sesRate)} sending
-                </Caption1>
+                <span>$15 service fee + {formatUSD((volume / 1000) * sesRate)} sending</span>
               )}
               {comparison.hostedSavingsAbs !== null && comparison.hostedSavingsAbs > 0 && (
-                <Caption1 className={s.good}>
+                <span style={{ color: "var(--accent-emerald)", fontWeight: 500 }}>
                   Save {formatPercent(comparison.hostedSavingsPct!)} vs Resend
-                </Caption1>
-              )}
-              {comparison.hostedSavingsAbs !== null && comparison.hostedSavingsAbs < 0 && (
-                <Caption1 className={s.warn}>
-                  +{formatPercent(Math.abs(comparison.hostedSavingsPct!))} vs Resend
-                </Caption1>
+                </span>
               )}
               {showWaitlist && !waitlistSuccess && !embeddable && (
-                <Caption1>
-                  <Link as="button" inline onClick={scrollToWaitlist}>
-                    Join the waitlist
-                  </Link>
-                </Caption1>
+                <button
+                  type="button"
+                  className="rs-link"
+                  style={{ background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontSize: 12 }}
+                  onClick={scrollToWaitlist}
+                >
+                  Join the waitlist
+                </button>
               )}
               {waitlistSuccess && (
-                <Caption1 className={s.good}>
+                <span style={{ color: "var(--accent-emerald)" }}>
                   You&apos;re on the waitlist! We&apos;ll notify you when it&apos;s ready.
-                </Caption1>
+                </span>
               )}
             </div>
-          </Card>
+          </div>
 
-          {/* Best savings */}
-          <Card className={s.resultCard}>
-            <div className={s.cardTitle}>
-              <ArrowTrendingDown24Regular
-                className={hasSavings ? s.cardIcon : s.cardIconMuted}
-                aria-hidden="true"
-              />
-              <Subtitle2 as="h3">Best savings</Subtitle2>
+          <div className="rs-stat-card">
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <TrendingDown size={16} style={{ color: hasSavings ? "var(--accent-emerald)" : "var(--text-muted)" }} aria-hidden="true" />
+              <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                Best savings
+              </h3>
             </div>
             {bestSavings.amount !== null ? (
-              <Text className={mergeClasses(s.amount, s.amountSuccess)}>{formatUSD(bestSavings.amount)}</Text>
+              <div className="rs-stat-value" style={{ color: "var(--accent-emerald)" }}>
+                {formatUSD(bestSavings.amount)}
+              </div>
             ) : (
-              <Text className={mergeClasses(s.amount, s.amountMuted)}>N/A</Text>
+              <div className="rs-stat-value" style={{ color: "var(--text-muted)" }}>
+                N/A
+              </div>
             )}
-            <div className={s.details}>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 3 }}>
               {bestSavings.percentage !== null && bestSavings.option !== "none" ? (
                 <>
-                  <Caption1 className={s.good}>
+                  <span style={{ color: "var(--accent-emerald)", fontWeight: 500 }}>
                     {formatPercent(bestSavings.percentage)} with {bestSavings.option}
-                  </Caption1>
-                  {hasSavings && <Caption1>{formatUSD(bestSavings.amount!)} saved per month</Caption1>}
+                  </span>
+                  {hasSavings && <span>{formatUSD(bestSavings.amount!)} saved per month</span>}
                 </>
               ) : (
-                <Caption1>No savings vs Resend</Caption1>
+                <span>No savings vs Resend</span>
               )}
             </div>
-          </Card>
+          </div>
         </div>
       </section>
 
       {/* Self-hosted reality check */}
       {!embeddable && (
-        <Card className={s.panel}>
-          <div className={s.stack}>
-            <div className={s.cardTitle}>
-              <Calculator24Regular className={s.cardIcon} aria-hidden="true" />
-              <Subtitle1 as="h2">Self-hosting: the real costs</Subtitle1>
+        <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Calculator size={18} aria-hidden="true" />
+            <h2 className="rs-h3">Self-hosting: the real costs</h2>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                What&apos;s included
+              </h3>
+              <Row label="Server hosting (2–4 GB RAM)" value={`${formatUSD(hostingCost)}/mo`} />
+              <Row label="Managed PostgreSQL" value={`~${formatUSD(hostingCost * 0.6)}/mo`} />
+              <Row label="DevOps and maintenance" value={`${formatUSD(maintenanceCost)}/mo`} />
+              <Row label="Monitoring and backups" value={`~${formatUSD(5)}/mo`} />
+              <Row label="SSL and security updates" value="Your time" />
+              <div style={{ height: 1, background: "var(--border-subtle)" }} />
+              <Row label="Infrastructure total" value={`${formatUSD(hostingCost + maintenanceCost)}/mo`} total />
+              <Row label="Platform fee (open source)" value="Free" total />
             </div>
-            <div className={s.twoCol}>
-              <div className={s.stack}>
-                <Subtitle2 as="h3">What&apos;s included</Subtitle2>
-                <div className={s.stack}>
-                  <Row label="Server hosting (2–4 GB RAM)" value={`${formatUSD(hostingCost)}/mo`} />
-                  <Row label="Managed PostgreSQL" value={`~${formatUSD(hostingCost * 0.6)}/mo`} />
-                  <Row label="DevOps and maintenance" value={`${formatUSD(maintenanceCost)}/mo`} />
-                  <Row label="Monitoring and backups" value={`~${formatUSD(5)}/mo`} />
-                  <Row label="SSL and security updates" value="Your time" />
-                  <Divider />
-                  <Row label="Infrastructure total" value={`${formatUSD(hostingCost + maintenanceCost)}/mo`} total />
-                  <Row label="Platform fee (open source)" value="Free" total />
-                </div>
-              </div>
-              <div className={s.stack}>
-                <Subtitle2 as="h3">Hidden costs to consider</Subtitle2>
-                <ul className={s.list}>
-                  <li>
-                    <strong>Setup time:</strong> 4–8 hours for the first deployment and configuration
-                  </li>
-                  <li>
-                    <strong>Security updates:</strong> monthly patches and dependency updates
-                  </li>
-                  <li>
-                    <strong>Monitoring:</strong> alerts, log management and uptime checks
-                  </li>
-                  <li>
-                    <strong>Backups:</strong> database backups and a disaster-recovery plan
-                  </li>
-                  <li>
-                    <strong>Scaling:</strong> performance tuning as your volume grows
-                  </li>
-                </ul>
-                <MessageBar intent="warning" layout="multiline">
-                  <MessageBarBody>
-                    <MessageBarTitle>Reality check.</MessageBarTitle>
-                    Many &quot;self-hosted savings&quot; calculators show only the sending fees (
-                    {formatUSD(comparison.freeResendBreakdown.sesCost)}) and leave out the{" "}
-                    {formatUSD(hostingCost + maintenanceCost)} in infrastructure and time. This
-                    calculator includes both.
-                  </MessageBarBody>
-                </MessageBar>
-              </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                Hidden costs to consider
+              </h3>
+              <ul style={{ margin: 0, paddingLeft: 18, color: "var(--text-secondary)", fontSize: 13.5, display: "flex", flexDirection: "column", gap: 6 }}>
+                <li>
+                  <strong>Setup time:</strong> 4–8 hours for the first deployment and configuration
+                </li>
+                <li>
+                  <strong>Security updates:</strong> monthly patches and dependency updates
+                </li>
+                <li>
+                  <strong>Monitoring:</strong> alerts, log management and uptime checks
+                </li>
+                <li>
+                  <strong>Backups:</strong> database backups and a disaster-recovery plan
+                </li>
+                <li>
+                  <strong>Scaling:</strong> performance tuning as your volume grows
+                </li>
+              </ul>
+              <Alert intent="warning" title="Reality check.">
+                Many &quot;self-hosted savings&quot; calculators show only the sending fees (
+                {formatUSD(comparison.freeResendBreakdown.sesCost)}) and leave out the{" "}
+                {formatUSD(hostingCost + maintenanceCost)} in infrastructure and time. This calculator includes both.
+              </Alert>
             </div>
           </div>
-        </Card>
+        </div>
       )}
 
       {/* Hosted plan */}
       {!embeddable && (
-        <Card className={s.panel}>
-          <div className={s.stack}>
-            <div className={s.cardTitle}>
-              <Cloud24Regular className={s.cardIcon} aria-hidden="true" />
-              <Subtitle1 as="h2">
-                Hosted version: {site.name} {comparison.hostedTier.name}
-              </Subtitle1>
-              {comparison.hostedTier.recommended && (
-                <Badge appearance="tint" color="brand">
-                  Recommended
-                </Badge>
-              )}
-            </div>
-
-            <div className={s.twoCol}>
-              <div className={s.stack}>
-                <Subtitle2 as="h3">Pricing breakdown</Subtitle2>
-                <div className={s.stack}>
-                  <Row label="First 3,000 emails" value="Free" />
-                  <Row label="After 3,000 emails" value="$15/month flat" />
-                  <Row label="Sending costs" value="Paid to your provider" />
-                </div>
-                <Caption1 className={s.muted}>
-                  Send through Brevo&apos;s free plan (about 300 emails a day, no card needed) or Amazon
-                  SES (pay per use, about $0.10 per 1,000 emails).
-                </Caption1>
-                <MessageBar
-                  intent={volume > comparison.hostedTier.includedEmails ? "info" : "success"}
-                  layout="multiline"
-                >
-                  <MessageBarBody>
-                    {volume > comparison.hostedTier.includedEmails
-                      ? "Your cost: $15/month service fee + sending costs"
-                      : "Your cost: no service fee, sending costs only"}
-                  </MessageBarBody>
-                </MessageBar>
-              </div>
-
-              <div className={s.stack}>
-                <Subtitle2 as="h3">Features</Subtitle2>
-                <ul className={s.list}>
-                  {comparison.hostedTier.features.map((feature) => (
-                    <li key={feature}>{feature}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {showWaitlist ? (
-              <Card className={s.waitlistCard} data-waitlist-signup>
-                <div className={s.waitlistHeader}>
-                  <Subtitle2 as="h3">Get early access to the hosted version</Subtitle2>
-                  <Caption1>Join the waitlist and be the first to know when it launches</Caption1>
-                </div>
-                <WaitlistSignup
-                  estimatedVolume={volume}
-                  compact={true}
-                  trackingContext="pricing-calculator"
-                  onSuccess={() => {
-                    setWaitlistSuccess(true);
-                    if (typeof window !== "undefined" && window.gtag) {
-                      window.gtag("event", "waitlist_signup_from_calculator", {
-                        volume,
-                        tier: comparison.hostedTier.name,
-                        hosted_cost: comparison.hostedCost,
-                        self_hosted_cost: comparison.freeResendCost,
-                        resend_cost: comparison.resendCost,
-                      });
-                    }
-                  }}
-                />
-              </Card>
-            ) : (
-              <MessageBar intent="info" layout="multiline">
-                <MessageBarBody>
-                  <MessageBarTitle>Coming soon</MessageBarTitle>
-                  Hosted {site.name} is in development. We&apos;ll share early-access pricing with
-                  waitlist members first.
-                </MessageBarBody>
-              </MessageBar>
-            )}
+        <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <Cloud size={18} aria-hidden="true" />
+            <h2 className="rs-h3">
+              Hosted version: {site.name} {comparison.hostedTier.name}
+            </h2>
+            {comparison.hostedTier.recommended && <Badge tone="info">Recommended</Badge>}
           </div>
-        </Card>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                Pricing breakdown
+              </h3>
+              <Row label="First 3,000 emails" value="Free" />
+              <Row label="After 3,000 emails" value="$15/month flat" />
+              <Row label="Sending costs" value="Paid to your provider" />
+              <p style={{ margin: "4px 0", fontSize: 12.5, color: "var(--text-muted)" }}>
+                Send through Brevo&apos;s free plan (about 300 emails a day, no card needed) or Amazon SES (pay per use,
+                about $0.10 per 1,000 emails).
+              </p>
+              <Alert intent={volume > comparison.hostedTier.includedEmails ? "info" : "success"}>
+                {volume > comparison.hostedTier.includedEmails
+                  ? "Your cost: $15/month service fee + sending costs"
+                  : "Your cost: no service fee, sending costs only"}
+              </Alert>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                Features
+              </h3>
+              <ul style={{ margin: 0, paddingLeft: 18, color: "var(--text-secondary)", fontSize: 13.5, display: "flex", flexDirection: "column", gap: 6 }}>
+                {comparison.hostedTier.features.map((feature) => (
+                  <li key={feature}>{feature}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {showWaitlist ? (
+            <div
+              className="rs-card"
+              style={{ overflow: "hidden", borderColor: "var(--border-default)" }}
+              data-waitlist-signup
+            >
+              <div
+                style={{
+                  padding: "16px 20px",
+                  background: "rgba(255,255,255,0.04)",
+                  borderBottom: "1px solid var(--border-subtle)",
+                }}
+              >
+                <h3 className="rs-h3" style={{ fontSize: 15 }}>
+                  Get early access to the hosted version
+                </h3>
+                <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                  Join the waitlist and be the first to know when it launches
+                </div>
+              </div>
+              <WaitlistSignup
+                estimatedVolume={volume}
+                compact={true}
+                trackingContext="pricing-calculator"
+                onSuccess={() => {
+                  setWaitlistSuccess(true);
+                  if (typeof window !== "undefined" && window.gtag) {
+                    window.gtag("event", "waitlist_signup_from_calculator", {
+                      volume,
+                      tier: comparison.hostedTier.name,
+                      hosted_cost: comparison.hostedCost,
+                      self_hosted_cost: comparison.freeResendCost,
+                      resend_cost: comparison.resendCost,
+                    });
+                  }
+                }}
+              />
+            </div>
+          ) : (
+            <Alert intent="info" title="Coming soon">
+              Hosted {site.name} is in development. We&apos;ll share early-access pricing with waitlist members first.
+            </Alert>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-// Export calculation functions and types for external use
 export {
   comparePricing,
   formatUSD,

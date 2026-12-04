@@ -1,228 +1,209 @@
 "use client";
 
 import { useState } from "react";
-import NextLink from "next/link";
-import {
-  Button,
-  Caption1,
-  Divider,
-  Drawer,
-  DrawerBody,
-  DrawerHeader,
-  DrawerHeaderTitle,
-  Link,
-  makeStyles,
-  mergeClasses,
-  Text,
-  tokens,
-} from "@fluentui/react-components";
-import { Dismiss24Regular, Navigation24Regular } from "@fluentui/react-icons";
+import Link from "next/link";
+import { Menu } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import { AppLink, LinkButton } from "./links";
 import { Container } from "./Layout";
+import { Button, Drawer } from "./primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { site } from "@/config/site";
 
 export const NAV_LINKS = [
   { href: "/#features", label: "Features" },
   { href: "/pricing", label: "Pricing" },
-  { href: "/tools/email-dns-checker", label: "DNS checker" },
+  { href: "/tools/email-dns-checker", label: "DNS Checker" },
   { href: "/guides/ses-production-readiness", label: "Guides" },
-  { href: "/launch-kit", label: "Launch kit" },
+  { href: "/launch-kit", label: "Launch Kit" },
 ] as const;
 
-const useStyles = makeStyles({
-  header: {
-    position: "sticky",
-    top: 0,
-    zIndex: 10,
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    backdropFilter: "saturate(180%) blur(8px)",
-  },
-  bar: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "16px",
-    height: "64px",
-  },
-  nav: {
-    display: "none",
-    alignItems: "center",
-    gap: "4px",
-    "@media (min-width: 900px)": { display: "flex" },
-  },
-  navLink: {
-    color: tokens.colorNeutralForeground2,
-    textDecoration: "none",
-    padding: "6px 10px",
-    borderRadius: tokens.borderRadiusMedium,
-    fontSize: tokens.fontSizeBase300,
-    ":hover": {
-      color: tokens.colorNeutralForeground1,
-      backgroundColor: tokens.colorNeutralBackground1Hover,
-    },
-  },
-  actions: { display: "flex", alignItems: "center", gap: "8px" },
-  desktopOnly: { display: "none", "@media (min-width: 900px)": { display: "inline-flex" } },
-  mobileOnly: { "@media (min-width: 900px)": { display: "none" } },
-  drawerLinks: { display: "flex", flexDirection: "column", gap: "4px" },
-  drawerLink: {
-    color: tokens.colorNeutralForeground1,
-    textDecoration: "none",
-    padding: "12px 8px",
-    borderRadius: tokens.borderRadiusMedium,
-    fontSize: tokens.fontSizeBase400,
-    ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
-  },
-  footer: {
-    marginTop: "auto",
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
-    paddingTop: "40px",
-    paddingBottom: "32px",
-  },
-  footerGrid: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "32px",
-    "@media (min-width: 768px)": { gridTemplateColumns: "2fr 1fr 1fr 1fr" },
-  },
-  footerCol: { display: "flex", flexDirection: "column", gap: "8px" },
-  footerHeading: { fontWeight: tokens.fontWeightSemibold },
-  muted: { color: tokens.colorNeutralForeground3 },
-  footerBottom: {
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: "8px",
-    marginTop: "32px",
-  },
-});
-
-function NavLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
-  return (
-    <NextLink href={href} className={className}>
-      {children}
-    </NextLink>
-  );
-}
-
 export function SiteHeader() {
-  const s = useStyles();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
 
-  const cta = (
-    <LinkButton href={user ? "/" : "/login"} appearance="primary">
-      {user ? "Dashboard" : "Login"}
-    </LinkButton>
-  );
-
   return (
-    <header className={s.header}>
+    <header className="rs-site-header">
       <Container>
-        <div className={s.bar}>
+        <div className="rs-site-bar">
           <BrandLogo />
-          <nav className={s.nav} aria-label="Main">
+          <nav className="rs-site-nav" aria-label="Main">
             {NAV_LINKS.map((l) => (
-              <NavLink key={l.href} href={l.href} className={s.navLink}>
+              <Link key={l.href} href={l.href} className="rs-site-nav-link">
                 {l.label}
-              </NavLink>
+              </Link>
             ))}
           </nav>
-          <div className={s.actions}>
-            <span className={s.desktopOnly}>{cta}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div className="rs-desktop-nav">
+              {user ? (
+                <LinkButton href="/" variant="primary" size="sm">
+                  Dashboard
+                </LinkButton>
+              ) : (
+                <>
+                  <LinkButton href="/login" variant="ghost" size="sm">
+                    Login
+                  </LinkButton>
+                  <LinkButton href="/login?mode=signup" variant="primary" size="sm">
+                    Start free
+                  </LinkButton>
+                </>
+              )}
+            </div>
             <Button
-              className={s.mobileOnly}
-              appearance="subtle"
-              icon={<Navigation24Regular />}
+              variant="ghost"
+              size="sm"
+              iconOnly
+              className="rs-mobile-nav-btn"
               aria-label="Open menu"
               onClick={() => setOpen(true)}
-            />
+            >
+              <Menu size={18} />
+            </Button>
           </div>
         </div>
       </Container>
 
-      <Drawer open={open} onOpenChange={(_, d) => setOpen(d.open)} position="end" size="small">
-        <DrawerHeader>
-          <DrawerHeaderTitle
-            action={
-              <Button
-                appearance="subtle"
-                aria-label="Close menu"
-                icon={<Dismiss24Regular />}
-                onClick={() => setOpen(false)}
-              />
-            }
-          >
-            Menu
-          </DrawerHeaderTitle>
-        </DrawerHeader>
-        <DrawerBody>
-          <nav className={s.drawerLinks} aria-label="Mobile">
-            {NAV_LINKS.map((l) => (
-              <NavLink key={l.href} href={l.href} className={s.drawerLink}>
-                <span onClick={() => setOpen(false)}>{l.label}</span>
-              </NavLink>
-            ))}
-            <Divider />
-            <NavLink href={user ? "/" : "/login"} className={s.drawerLink}>
-              <span onClick={() => setOpen(false)}>{user ? "Dashboard" : "Login"}</span>
-            </NavLink>
-          </nav>
-        </DrawerBody>
+      <Drawer open={open} onClose={() => setOpen(false)} title={site.name} size="sm">
+        <nav style={{ display: "flex", flexDirection: "column", gap: 4 }} aria-label="Mobile">
+          {NAV_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className="rs-site-nav-link"
+              style={{ padding: "11px 12px", fontSize: 15 }}
+              onClick={() => setOpen(false)}
+            >
+              {l.label}
+            </Link>
+          ))}
+          <div style={{ height: 1, background: "var(--border-subtle)", margin: "12px 0" }} />
+          <LinkButton href={user ? "/" : "/login"} variant="primary" onClick={() => setOpen(false)}>
+            {user ? "Dashboard" : "Sign in"}
+          </LinkButton>
+        </nav>
       </Drawer>
     </header>
   );
 }
 
 export function SiteFooter() {
-  const s = useStyles();
   const year = new Date().getFullYear();
   return (
-    <footer className={mergeClasses(s.footer, "no-print")}>
+    <footer className="rs-site-footer no-print">
       <Container>
-        <div className={s.footerGrid}>
-          <div className={s.footerCol}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+            gap: 32,
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, gridColumn: "span 1" }}>
             <BrandLogo />
-            <Text className={s.muted}>{site.tagline}. Send from your own domain with Brevo or Amazon SES.</Text>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--text-muted)", maxWidth: 260 }}>
+              {site.tagline}. Send transactional and broadcast email through Brevo or Amazon SES.
+            </p>
           </div>
-          <div className={s.footerCol}>
-            <Text className={s.footerHeading}>Product</Text>
-            <AppLink href="/pricing">Pricing</AppLink>
-            <AppLink href="/launch-kit">Launch kit</AppLink>
-            <AppLink href="/deployment-review">Deployment review</AppLink>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)" }}>Product</div>
+            <AppLink href="/#features" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Features
+            </AppLink>
+            <AppLink href="/pricing" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Pricing
+            </AppLink>
+            <AppLink href="/launch-kit" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Launch kit
+            </AppLink>
+            <AppLink
+              href="/deployment-review"
+              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              Deployment review
+            </AppLink>
           </div>
-          <div className={s.footerCol}>
-            <Text className={s.footerHeading}>Resources</Text>
-            <AppLink href="/tools/email-dns-checker">Email DNS checker</AppLink>
-            <AppLink href="/guides/ses-production-readiness">SES production guide</AppLink>
-            <AppLink href="/tools/ses-production-request-helper">SES request helper</AppLink>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)" }}>Resources</div>
+            <AppLink
+              href="/tools/email-dns-checker"
+              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              Email DNS checker
+            </AppLink>
+            <AppLink
+              href="/guides/ses-production-readiness"
+              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              SES production guide
+            </AppLink>
+            <AppLink
+              href="/tools/ses-production-request-helper"
+              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              SES request helper
+            </AppLink>
           </div>
-          <div className={s.footerCol}>
-            <Text className={s.footerHeading}>{site.company}</Text>
-            <Link href={site.companyUrl} target="_blank" rel="noopener noreferrer">
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-primary)" }}>{site.company}</div>
+            <a
+              href={site.companyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
+            >
               baobabstack.co.zw
-            </Link>
-            <Link href={site.contactUrl} target="_blank" rel="noopener noreferrer">
+            </a>
+            <a
+              href={site.contactUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
+            >
               Contact
-            </Link>
-            <Link href={`mailto:${site.contactEmail}`}>{site.contactEmail}</Link>
+            </a>
+            <a
+              href={`mailto:${site.contactEmail}`}
+              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              {site.contactEmail}
+            </a>
           </div>
         </div>
-        <div className={s.footerBottom}>
-          <Caption1 className={s.muted}>
+
+        <div
+          style={{
+            marginTop: 44,
+            paddingTop: 20,
+            borderTop: "1px solid var(--border-subtle)",
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            gap: 12,
+            fontSize: 12.5,
+            color: "var(--text-muted)",
+          }}
+        >
+          <span>
             © {year} {site.company}. All rights reserved.
-          </Caption1>
-          <Caption1 className={s.muted}>
+          </span>
+          <span>
             Built on the open-source{" "}
-            <Link href={site.upstream.url} target="_blank" rel="noopener noreferrer" inline>
+            <a
+              href={site.upstream.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rs-link"
+              style={{ color: "var(--text-secondary)" }}
+            >
               {site.upstream.name}
-            </Link>{" "}
+            </a>{" "}
             project (MIT licence).
-          </Caption1>
+          </span>
         </div>
       </Container>
     </footer>

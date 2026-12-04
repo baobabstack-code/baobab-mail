@@ -25,9 +25,10 @@ function safeParsePermissions(permissions: unknown): string[] {
 
 export async function generateApiKey(
   userId: string,
-  domainId: string,
+  domainId: string | null,
   keyName: string,
-  permissions: string[] = ["send"]
+  permissions: string[] = ["send"],
+  permissionLevel: "full_access" | "sending_access" = domainId ? "sending_access" : "full_access"
 ): Promise<ApiKeyWithKey> {
   // Generate a secure API key with prefix
   const keyId = nanoid(8);
@@ -36,19 +37,24 @@ export async function generateApiKey(
 
   // Hash the key for storage
   const keyHash = await bcrypt.hash(apiKey, 10);
+  const normalizedPermissions =
+    permissionLevel === "full_access"
+      ? Array.from(new Set([...permissions, "send", "full_access"]))
+      : permissions;
 
   try {
     const result = await query(
-      `INSERT INTO api_keys (user_id, domain_id, key_name, key_hash, key_prefix, permissions) 
-       VALUES ($1, $2, $3, $4, $5, $6) 
+      `INSERT INTO api_keys (user_id, domain_id, key_name, key_hash, key_prefix, permissions, permission_level) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7) 
        RETURNING *`,
       [
         userId,
-        domainId,
+        domainId || null,
         keyName,
         keyHash,
         `frs_${keyId}`,
-        JSON.stringify(permissions),
+        JSON.stringify(normalizedPermissions),
+        permissionLevel,
       ]
     );
 

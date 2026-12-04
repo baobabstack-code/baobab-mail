@@ -1,13 +1,6 @@
 "use client";
 
-import { Card, Divider, makeStyles, Title3 } from "@fluentui/react-components";
-import {
-  ArrowRight16Regular,
-  Flow24Regular,
-  Open16Regular,
-  Server24Regular,
-  ShieldCheckmark24Regular,
-} from "@fluentui/react-icons";
+import { ArrowRight, ExternalLink, GitBranch, Server, ShieldCheck } from "lucide-react";
 import { deploymentReview, launchKit, sesProductionGuide } from "@/config/launch-kit";
 import { site } from "@/config/site";
 import { SiteShell } from "../ui/SiteChrome";
@@ -17,30 +10,23 @@ import { CheckList, FeatureCard, Grid, Muted, PageHero, PromoBand } from "./Page
 
 const sections = [
   {
-    icon: <Server24Regular />,
+    icon: <Server size={18} />,
     title: "Infrastructure preflight",
     copy: "Confirm the database, secrets, provider account, sending limits, DNS ownership, and deployment target before the first production rollout.",
   },
   {
-    icon: <ShieldCheckmark24Regular />,
+    icon: <ShieldCheck size={18} />,
     title: "Deliverability setup",
     copy: "Work through domain verification, DKIM, SPF, DMARC, bounce handling, webhook wiring, and safe sender-domain testing.",
   },
   {
-    icon: <Flow24Regular />,
+    icon: <GitBranch size={18} />,
     title: "Launch and rollback",
     copy: `Use smoke tests, monitoring checks, API-key rotation notes, and rollback steps before pointing production apps at ${site.name}.`,
   },
 ];
 
-const useStyles = makeStyles({
-  card: { display: "flex", flexDirection: "column", gap: "16px", padding: "24px", scrollMarginTop: "80px" },
-  head: { display: "flex", flexDirection: "column", gap: "6px" },
-  spacer: { marginTop: "32px" },
-});
-
 export default function LaunchKitPage() {
-  const s = useStyles();
   return (
     <SiteShell>
       <PageHero
@@ -58,28 +44,32 @@ export default function LaunchKitPage() {
             <LinkButton
               href={launchKit.checkoutUrl}
               target="_blank"
-              appearance="primary"
-              size="large"
-              icon={<Open16Regular />}
+              variant="primary"
+              size="lg"
+              icon={<ExternalLink size={15} />}
               iconPosition="after"
             >
               Buy for {launchKit.price}
             </LinkButton>
-            <LinkButton href="#included-checklist" size="large" icon={<ArrowRight16Regular />} iconPosition="after">
+            <LinkButton href="#included-checklist" size="lg" icon={<ArrowRight size={15} />} iconPosition="after">
               See what is included
             </LinkButton>
           </>
         }
         note="Stripe checkout redirects to the printable kit after purchase."
         aside={
-          <Card id="included-checklist" className={s.card}>
-            <div className={s.head}>
+          <div
+            id="included-checklist"
+            className="rs-card rs-card-pad"
+            style={{ display: "flex", flexDirection: "column", gap: 16, scrollMarginTop: 80 }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <Eyebrow>Included checklist</Eyebrow>
-              <Title3 as="h2">{launchKit.name}</Title3>
+              <h2 className="rs-h3">{launchKit.name}</h2>
             </div>
-            <Divider />
+            <div style={{ height: 1, background: "var(--border-subtle)" }} />
             <CheckList items={launchKit.bullets} />
-          </Card>
+          </div>
         }
       />
 
@@ -92,15 +82,15 @@ export default function LaunchKitPage() {
           ))}
         </Grid>
 
-        <div className={s.spacer}>
+        <div style={{ marginTop: 28 }}>
           <PromoBand
             title="Need implementation help instead of a checklist?"
             actions={
               <LinkButton
                 href={deploymentReview.checkoutUrl}
                 target="_blank"
-                appearance="primary"
-                icon={<Open16Regular />}
+                variant="primary"
+                icon={<ExternalLink size={14} />}
                 iconPosition="after"
               >
                 Book deployment review
@@ -109,10 +99,7 @@ export default function LaunchKitPage() {
           >
             Start with a narrow {deploymentReview.price} review of your {site.name} deployment plan before committing to
             custom work. Using Amazon SES? Read the free{" "}
-            <AppLink href={sesProductionGuide.productUrl} inline>
-              SES production readiness guide
-            </AppLink>{" "}
-            too.
+            <AppLink href={sesProductionGuide.productUrl}>SES production readiness guide</AppLink> too.
           </PromoBand>
         </div>
       </Section>

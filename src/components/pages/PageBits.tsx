@@ -1,97 +1,10 @@
 "use client";
 
-import {
-  Body1,
-  Body2,
-  Card,
-  makeStyles,
-  mergeClasses,
-  Subtitle1,
-  Text,
-  Title1,
-  Title3,
-  tokens,
-} from "@fluentui/react-components";
-import { CheckmarkCircle20Filled } from "@fluentui/react-icons";
+import React from "react";
+import { CheckCircle2 } from "lucide-react";
 import { Container, Eyebrow } from "../ui/Layout";
+import { cn } from "../ui/primitives";
 
-const useStyles = makeStyles({
-  hero: {
-    paddingTop: "40px",
-    paddingBottom: "40px",
-    backgroundImage:
-      "radial-gradient(circle at 10% 0%, rgba(245, 158, 11, 0.14), transparent 45%), radial-gradient(circle at 100% 100%, rgba(16, 185, 129, 0.08), transparent 40%)",
-    "@media (min-width: 768px)": { paddingTop: "64px", paddingBottom: "56px" },
-  },
-  heroGrid: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    gap: "32px",
-    alignItems: "center",
-    "@media (min-width: 1024px)": { gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 0.85fr)" },
-  },
-  heroText: { display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 },
-  heroTitle: {
-    fontSize: tokens.fontSizeHero800,
-    lineHeight: tokens.lineHeightHero800,
-    "@media (min-width: 768px)": { fontSize: tokens.fontSizeHero900, lineHeight: tokens.lineHeightHero900 },
-  },
-  lead: { color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase400, lineHeight: tokens.lineHeightBase500 },
-  note: { color: tokens.colorNeutralForeground3 },
-  actions: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-    "@media (min-width: 560px)": { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
-  },
-  iconTile: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    width: "44px",
-    height: "44px",
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorBrandBackground2,
-    color: tokens.colorBrandForeground1,
-    fontSize: "24px",
-  },
-  iconTileWarning: {
-    backgroundColor: tokens.colorPaletteYellowBackground1,
-    color: tokens.colorPaletteMarigoldForeground2,
-  },
-  iconTileSuccess: {
-    backgroundColor: tokens.colorPaletteGreenBackground1,
-    color: tokens.colorPaletteGreenForeground1,
-  },
-  featureCard: { display: "flex", flexDirection: "column", gap: "12px", padding: "20px", height: "100%" },
-  muted: { color: tokens.colorNeutralForeground2 },
-  grid: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    gap: "16px",
-  },
-  grid2: { "@media (min-width: 768px)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } },
-  grid3: { "@media (min-width: 768px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } },
-  list: { listStyleType: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "10px" },
-  listItem: { display: "flex", gap: "10px", alignItems: "flex-start", minWidth: 0 },
-  listIcon: { flexShrink: 0, marginTop: "1px", color: tokens.colorPaletteGreenForeground1, fontSize: "20px" },
-  listText: { minWidth: 0, overflowWrap: "anywhere" },
-  promo: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    gap: "20px",
-    alignItems: "center",
-    padding: "24px",
-    borderRadius: tokens.borderRadiusXLarge,
-    backgroundColor: tokens.colorBrandBackground2,
-    border: `1px solid ${tokens.colorBrandStroke2}`,
-    "@media (min-width: 900px)": { gridTemplateColumns: "minmax(0, 1fr) auto", padding: "32px" },
-  },
-  promoText: { display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 },
-});
-
-/** Hero block for public pages: eyebrow, the page h1, lead copy, actions and an optional aside. */
 export function PageHero({
   eyebrow,
   title,
@@ -107,19 +20,31 @@ export function PageHero({
   note?: React.ReactNode;
   aside?: React.ReactNode;
 }) {
-  const s = useStyles();
   return (
-    <section className={s.hero}>
+    <section
+      style={{
+        padding: "56px 0",
+        background:
+          "radial-gradient(60% 50% at 50% 0%, rgba(255,255,255,0.07) 0%, transparent 70%), #000000",
+      }}
+    >
       <Container>
-        <div className={s.heroGrid}>
-          <div className={s.heroText}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: aside ? "repeat(auto-fit, minmax(300px, 1fr))" : "1fr",
+            gap: 36,
+            alignItems: "center",
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
             {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-            <Title1 as="h1" className={s.heroTitle}>
+            <h1 className="rs-h1" style={{ fontSize: "clamp(32px, 4.5vw, 48px)" }}>
               {title}
-            </Title1>
-            {lead ? <Text className={s.lead}>{lead}</Text> : null}
+            </h1>
+            {lead ? <p className="rs-lead">{lead}</p> : null}
             {actions ? <ButtonRow>{actions}</ButtonRow> : null}
-            {note ? <Body1 className={s.note}>{note}</Body1> : null}
+            {note ? <p style={{ margin: 0, fontSize: 13, color: "var(--text-muted)" }}>{note}</p> : null}
           </div>
           {aside ? <div>{aside}</div> : null}
         </div>
@@ -129,8 +54,14 @@ export function PageHero({
 }
 
 export function ButtonRow({ children, className }: { children: React.ReactNode; className?: string }) {
-  const s = useStyles();
-  return <div className={mergeClasses(s.actions, className)}>{children}</div>;
+  return (
+    <div
+      className={className}
+      style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function IconTile({
@@ -140,15 +71,28 @@ export function IconTile({
   icon: React.ReactNode;
   tone?: "brand" | "warning" | "success";
 }) {
-  const s = useStyles();
+  const colors =
+    tone === "success"
+      ? { bg: "var(--accent-emerald-bg)", fg: "var(--accent-emerald)", border: "var(--accent-emerald-border)" }
+      : tone === "warning"
+      ? { bg: "var(--accent-amber-bg)", fg: "var(--accent-amber)", border: "var(--accent-amber-border)" }
+      : { bg: "rgba(255,255,255,0.06)", fg: "#ffffff", border: "var(--border-subtle)" };
+
   return (
     <span
       aria-hidden="true"
-      className={mergeClasses(
-        s.iconTile,
-        tone === "warning" && s.iconTileWarning,
-        tone === "success" && s.iconTileSuccess
-      )}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        background: colors.bg,
+        color: colors.fg,
+        border: `1px solid ${colors.border}`,
+        flexShrink: 0,
+      }}
     >
       {icon}
     </span>
@@ -166,19 +110,22 @@ export function FeatureCard({
   children?: React.ReactNode;
   headingAs?: "h2" | "h3";
 }) {
-  const s = useStyles();
+  const Heading = headingAs;
   return (
-    <Card className={s.featureCard}>
+    <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 12, height: "100%" }}>
       {icon ? <IconTile icon={icon} /> : null}
-      <Subtitle1 as={headingAs}>{title}</Subtitle1>
+      <Heading className="rs-h3">{title}</Heading>
       {children}
-    </Card>
+    </div>
   );
 }
 
 export function Muted({ children, className }: { children: React.ReactNode; className?: string }) {
-  const s = useStyles();
-  return <Body1 className={mergeClasses(s.muted, className)}>{children}</Body1>;
+  return (
+    <p className={cn("rs-muted", className)} style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
+      {children}
+    </p>
+  );
 }
 
 export function Grid({
@@ -190,37 +137,52 @@ export function Grid({
   children: React.ReactNode;
   className?: string;
 }) {
-  const s = useStyles();
+  const minWidth = cols === 1 ? "100%" : cols === 3 ? "270px" : "300px";
   return (
-    <div className={mergeClasses(s.grid, cols === 2 && s.grid2, cols === 3 && s.grid3, className)}>{children}</div>
+    <div
+      className={className}
+      style={{
+        display: "grid",
+        gridTemplateColumns: cols === 1 ? "1fr" : `repeat(auto-fit, minmax(${minWidth}, 1fr))`,
+        gap: 16,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
 export function CheckList({
   items,
   icon,
-  iconClassName,
+  iconColor,
 }: {
   items: readonly React.ReactNode[];
   icon?: React.ReactNode;
-  iconClassName?: string;
+  iconColor?: string;
 }) {
-  const s = useStyles();
   return (
-    <ul className={s.list}>
+    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
       {items.map((item, i) => (
-        <li key={typeof item === "string" ? item : i} className={s.listItem}>
-          <span aria-hidden="true" className={mergeClasses(s.listIcon, iconClassName)}>
-            {icon ?? <CheckmarkCircle20Filled />}
+        <li key={typeof item === "string" ? item : i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+          <span
+            aria-hidden="true"
+            style={{
+              flexShrink: 0,
+              marginTop: 2,
+              color: iconColor ?? "var(--accent-emerald)",
+              display: "inline-flex",
+            }}
+          >
+            {icon ?? <CheckCircle2 size={16} />}
           </span>
-          <Body1 className={s.listText}>{item}</Body1>
+          <span style={{ fontSize: 14, color: "var(--text-secondary)", overflowWrap: "anywhere" }}>{item}</span>
         </li>
       ))}
     </ul>
   );
 }
 
-/** Highlighted call-to-action band. */
 export function PromoBand({
   eyebrow,
   title,
@@ -234,13 +196,27 @@ export function PromoBand({
   actions?: React.ReactNode;
   headingAs?: "h2" | "h3";
 }) {
-  const s = useStyles();
+  const Heading = headingAs;
   return (
-    <div className={s.promo}>
-      <div className={s.promoText}>
+    <div
+      className="rs-card"
+      style={{
+        padding: 28,
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 20,
+        background: "linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)",
+        borderColor: "var(--border-default)",
+      }}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: "1 1 320px" }}>
         {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-        <Title3 as={headingAs}>{title}</Title3>
-        {children ? <Body2 className={s.muted}>{children}</Body2> : null}
+        <Heading className="rs-h3" style={{ fontSize: 20 }}>
+          {title}
+        </Heading>
+        {children ? <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14 }}>{children}</p> : null}
       </div>
       {actions ? <ButtonRow>{actions}</ButtonRow> : null}
     </div>

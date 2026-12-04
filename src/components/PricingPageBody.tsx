@@ -1,127 +1,10 @@
 "use client";
 
-import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
-  Body1,
-  Body2,
-  Card,
-  Link,
-  makeStyles,
-  mergeClasses,
-  Subtitle1,
-  Subtitle2,
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-  Text,
-  Title1,
-  tokens,
-} from "@fluentui/react-components";
-import { ArrowSwap24Regular, Building24Regular, Savings24Regular } from "@fluentui/react-icons";
+import { ArrowLeftRight, Building2, ChevronDown, PiggyBank } from "lucide-react";
 import PricingCalculator from "./PricingCalculator";
 import { Container, Eyebrow, PageHeader, Section } from "./ui/Layout";
 import { LinkButton } from "./ui/links";
-import { brandColors } from "@/theme/brand";
 import { site } from "@/config/site";
-
-const useStyles = makeStyles({
-  hero: {
-    paddingTop: "40px",
-    paddingBottom: "32px",
-    textAlign: "center",
-    backgroundImage: `radial-gradient(ellipse at top, ${brandColors.amber}1f, transparent 60%)`,
-    "@media (min-width: 768px)": { paddingTop: "64px", paddingBottom: "40px" },
-  },
-  heroInner: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: "12px",
-  },
-  heroTitle: {
-    "@media (max-width: 480px)": {
-      fontSize: tokens.fontSizeHero700,
-      lineHeight: tokens.lineHeightHero700,
-    },
-  },
-  heroLead: {
-    maxWidth: "720px",
-    color: tokens.colorNeutralForeground2,
-  },
-  calcWrap: { paddingBottom: "48px" },
-  ctas: { display: "flex", flexDirection: "column", gap: "24px", minWidth: 0 },
-  grid3: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "16px",
-    "@media (min-width: 768px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
-  },
-  benefit: { padding: "24px", gap: "10px" },
-  benefitIcon: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: "44px",
-    height: "44px",
-    borderRadius: tokens.borderRadiusCircular,
-    backgroundColor: tokens.colorBrandBackground2,
-    color: tokens.colorBrandForeground1,
-  },
-  muted: { color: tokens.colorNeutralForeground3 },
-  band: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    textAlign: "center",
-    gap: "12px",
-    padding: "32px 20px",
-    borderRadius: tokens.borderRadiusXLarge,
-    border: `1px solid ${tokens.colorBrandStroke2}`,
-    backgroundColor: tokens.colorBrandBackground2,
-    "@media (min-width: 768px)": { padding: "40px" },
-  },
-  bandActions: {
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: "12px",
-    marginTop: "8px",
-  },
-  twoCol: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "24px",
-    "@media (min-width: 900px)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
-  },
-  panel: { padding: "20px", gap: "12px", minWidth: 0, "@media (min-width: 768px)": { padding: "24px" } },
-  tableScroll: { overflowX: "auto", maxWidth: "100%" },
-  table: { minWidth: "320px" },
-  formula: {
-    display: "block",
-    padding: "12px",
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground3,
-    fontFamily: tokens.fontFamilyMonospace,
-    fontSize: tokens.fontSizeBase200,
-    overflowWrap: "anywhere",
-  },
-  list: {
-    margin: 0,
-    paddingLeft: "20px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "6px",
-    color: tokens.colorNeutralForeground2,
-  },
-  providers: { marginTop: "24px" },
-  free: { color: tokens.colorStatusSuccessForeground1, fontWeight: tokens.fontWeightSemibold },
-});
 
 const RESEND_TIERS = [
   { range: "0 – 3,000 emails", price: "Free" },
@@ -174,182 +57,201 @@ const FAQ = [
   },
 ];
 
-/** Body of /pricing. The CTA blocks are passed in from the server page. */
 export default function PricingPageBody({ ctas }: { ctas?: React.ReactNode }) {
-  const s = useStyles();
-
   return (
     <>
-      <div className={s.hero}>
+      <div
+        style={{
+          padding: "56px 0 40px",
+          textAlign: "center",
+          background:
+            "radial-gradient(60% 50% at 50% 0%, rgba(255,255,255,0.08) 0%, transparent 70%), #000000",
+        }}
+      >
         <Container narrow>
-          <div className={s.heroInner}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
             <Eyebrow>Pricing</Eyebrow>
-            <Title1 as="h1" className={s.heroTitle}>
-              Pricing calculator
-            </Title1>
-            <Body2 className={s.heroLead}>
-              See what you would pay Resend for your email volume, and what the same volume costs with{" "}
-              {site.name} on Brevo or Amazon SES. The estimate includes hosting and upkeep, not just
-              sending fees.
-            </Body2>
+            <h1 className="rs-h1">Pricing calculator</h1>
+            <p className="rs-lead" style={{ maxWidth: 680 }}>
+              See what you would pay Resend for your email volume, and what the same volume costs with {site.name} on
+              Brevo or Amazon SES. The estimate includes hosting and upkeep, not just sending fees.
+            </p>
           </div>
         </Container>
       </div>
 
-      <Container className={s.calcWrap}>
-        <PricingCalculator />
+      <Container>
+        <div style={{ paddingBottom: 48 }}>
+          <PricingCalculator />
+        </div>
       </Container>
 
       {ctas ? (
         <Section alt>
-          <div className={s.ctas}>{ctas}</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>{ctas}</div>
         </Section>
       ) : null}
 
       <Section>
         <PageHeader as="h2" title={`Why teams choose ${site.name}`} />
-        <div className={s.grid3}>
-          <Card className={s.benefit}>
-            <span className={s.benefitIcon} aria-hidden="true">
-              <Savings24Regular />
-            </span>
-            <Subtitle1 as="h3">Lower sending costs</Subtitle1>
-            <Body1 className={s.muted}>
-              Use Brevo&apos;s free plan (about 300 emails a day, no card needed) or Amazon SES at about
-              $0.10 per 1,000 emails, with no markup on top.
-            </Body1>
-          </Card>
-          <Card className={s.benefit}>
-            <span className={s.benefitIcon} aria-hidden="true">
-              <ArrowSwap24Regular />
-            </span>
-            <Subtitle1 as="h3">One-line migration</Subtitle1>
-            <Body1 className={s.muted}>
-              Change one environment variable and your existing Resend SDK code sends through{" "}
-              {site.name}. No other code changes.
-            </Body1>
-          </Card>
-          <Card className={s.benefit}>
-            <span className={s.benefitIcon} aria-hidden="true">
-              <Building24Regular />
-            </span>
-            <Subtitle1 as="h3">Your domain, your control</Subtitle1>
-            <Body1 className={s.muted}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
+          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <PiggyBank size={20} />
+            <h3 className="rs-h3">Lower sending costs</h3>
+            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5 }}>
+              Use Brevo&apos;s free plan (about 300 emails a day, no card needed) or Amazon SES at about $0.10 per 1,000
+              emails, with no markup on top.
+            </p>
+          </div>
+          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <ArrowLeftRight size={20} />
+            <h3 className="rs-h3">One-line migration</h3>
+            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5 }}>
+              Change one environment variable and your existing Resend SDK code sends through {site.name}. No other code
+              changes.
+            </p>
+          </div>
+          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <Building2 size={20} />
+            <h3 className="rs-h3">Your domain, your control</h3>
+            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5 }}>
               Send from your own domain with your own provider account, on infrastructure you choose.
-            </Body1>
-          </Card>
+            </p>
+          </div>
         </div>
       </Section>
 
       <Section alt>
         <PageHeader as="h2" title="How the numbers work" />
-        <div className={s.twoCol}>
-          <Card className={s.panel}>
-            <Subtitle2 as="h3">Resend pricing tiers</Subtitle2>
-            <div className={s.tableScroll}>
-              <Table size="small" className={s.table} aria-label="Resend pricing tiers">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell>Monthly volume</TableHeaderCell>
-                    <TableHeaderCell>Price</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20 }}>
+          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <h3 className="rs-h3">Resend pricing tiers</h3>
+            <div className="rs-table-wrap">
+              <table className="rs-table" aria-label="Resend pricing tiers">
+                <thead>
+                  <tr>
+                    <th>Monthly volume</th>
+                    <th>Price</th>
+                  </tr>
+                </thead>
+                <tbody>
                   {RESEND_TIERS.map((t) => (
-                    <TableRow key={t.range}>
-                      <TableCell>{t.range}</TableCell>
-                      <TableCell>
-                        <span className={t.price === "Free" ? s.free : undefined}>{t.price}</span>
-                      </TableCell>
-                    </TableRow>
+                    <tr key={t.range}>
+                      <td>{t.range}</td>
+                      <td style={{ color: t.price === "Free" ? "var(--accent-emerald)" : undefined, fontWeight: t.price === "Free" ? 600 : 400 }}>
+                        {t.price}
+                      </td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
-          </Card>
+          </div>
 
-          <Card className={s.panel}>
-            <Subtitle2 as="h3">{site.name} formula</Subtitle2>
-            <code className={s.formula}>
+          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <h3 className="rs-h3">{site.name} formula</h3>
+            <code
+              className="rs-mono"
+              style={{
+                display: "block",
+                padding: 12,
+                borderRadius: 8,
+                background: "#050507",
+                border: "1px solid var(--border-subtle)",
+                fontSize: 12.5,
+              }}
+            >
               Total = Platform fee + Hosting + Maintenance + (Volume ÷ 1,000) × Sending rate
             </code>
-            <ul className={s.list}>
+            <ul style={{ margin: 0, paddingLeft: 18, color: "var(--text-secondary)", fontSize: 13.5, display: "flex", flexDirection: "column", gap: 6 }}>
               <li>Platform fee: $0 when you self-host the open-source app</li>
               <li>
-                Sending rate: $0 on Brevo&apos;s free plan (about 300 emails a day), or about $0.10 per
-                1,000 emails on Amazon SES
+                Sending rate: $0 on Brevo&apos;s free plan (about 300 emails a day), or about $0.10 per 1,000 emails on
+                Amazon SES
               </li>
               <li>Hosting and maintenance: your own server and time, adjustable in the calculator</li>
               <li>Linear pricing, with no tier jumps</li>
             </ul>
-          </Card>
+          </div>
         </div>
 
-        <Card className={mergeClasses(s.panel, s.providers)}>
-          <Subtitle2 as="h3">Choosing a sending provider</Subtitle2>
-          <div className={s.tableScroll}>
-            <Table size="small" className={s.table} aria-label="Sending provider comparison">
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>Provider</TableHeaderCell>
-                  <TableHeaderCell>Cost</TableHeaderCell>
-                  <TableHeaderCell>Card needed</TableHeaderCell>
-                  <TableHeaderCell>Best for</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+        <div className="rs-card rs-card-pad" style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+          <h3 className="rs-h3">Choosing a sending provider</h3>
+          <div className="rs-table-wrap">
+            <table className="rs-table" aria-label="Sending provider comparison">
+              <thead>
+                <tr>
+                  <th>Provider</th>
+                  <th>Cost</th>
+                  <th>Card needed</th>
+                  <th>Best for</th>
+                </tr>
+              </thead>
+              <tbody>
                 {PROVIDERS.map((p) => (
-                  <TableRow key={p.name}>
-                    <TableCell>
-                      <Text weight="semibold">{p.name}</Text>
-                    </TableCell>
-                    <TableCell>{p.cost}</TableCell>
-                    <TableCell>{p.card}</TableCell>
-                    <TableCell>{p.bestFor}</TableCell>
-                  </TableRow>
+                  <tr key={p.name}>
+                    <td style={{ fontWeight: 500 }}>{p.name}</td>
+                    <td>{p.cost}</td>
+                    <td>{p.card}</td>
+                    <td style={{ color: "var(--text-secondary)" }}>{p.bestFor}</td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
           </div>
-        </Card>
+        </div>
       </Section>
 
       <Section narrow>
         <PageHeader as="h2" title="Frequently asked questions" />
-        <Accordion multiple collapsible>
+        <div>
           {FAQ.map((item) => (
-            <AccordionItem key={item.q} value={item.q}>
-              <AccordionHeader as="h3" expandIconPosition="end">
-                {item.q}
-              </AccordionHeader>
-              <AccordionPanel>
-                <Body1 className={s.muted}>
-                  {item.a}
-                  {item.contact ? (
-                    <>
-                      {" "}
-                      <Link href={site.contactUrl} target="_blank" rel="noopener noreferrer" inline>
-                        Contact {site.company}
-                      </Link>
-                      .
-                    </>
-                  ) : null}
-                </Body1>
-              </AccordionPanel>
-            </AccordionItem>
+            <details key={item.q} className="rs-details">
+              <summary>
+                <span>{item.q}</span>
+                <ChevronDown size={16} className="rs-details-chev" />
+              </summary>
+              <p style={{ margin: "0 0 18px", color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.65 }}>
+                {item.a}
+                {item.contact ? (
+                  <>
+                    {" "}
+                    <a href={site.contactUrl} target="_blank" rel="noopener noreferrer" className="rs-link">
+                      Contact {site.company}
+                    </a>
+                    .
+                  </>
+                ) : null}
+              </p>
+            </details>
           ))}
-        </Accordion>
+        </div>
       </Section>
 
       <Section>
-        <div className={s.band}>
-          <Subtitle1 as="h2">Ready to start sending?</Subtitle1>
-          <Body1 className={s.muted}>Set up {site.name} and send your first email in a few minutes.</Body1>
-          <div className={s.bandActions}>
-            <LinkButton href="/" appearance="primary" size="large">
+        <div
+          className="rs-card"
+          style={{
+            padding: 36,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
+            gap: 14,
+            background: "linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)",
+          }}
+        >
+          <h2 className="rs-h3" style={{ fontSize: 22 }}>
+            Ready to start sending?
+          </h2>
+          <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 14.5 }}>
+            Set up {site.name} and send your first email in a few minutes.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, marginTop: 4 }}>
+            <LinkButton href="/" variant="primary" size="lg">
               Get started
             </LinkButton>
-            <LinkButton href={site.contactUrl} target="_blank" appearance="outline" size="large">
+            <LinkButton href={site.contactUrl} target="_blank" variant="secondary" size="lg">
               Talk to {site.company}
             </LinkButton>
           </div>

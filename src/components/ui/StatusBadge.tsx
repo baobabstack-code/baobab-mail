@@ -1,27 +1,42 @@
 "use client";
 
-import { Badge, type BadgeProps } from "@fluentui/react-components";
+import { Badge } from "./primitives";
 
-type Color = NonNullable<BadgeProps["color"]>;
+type Tone = "success" | "info" | "warning" | "danger" | "neutral";
 
-const COLORS: Record<string, Color> = {
+const TONES: Record<string, Tone> = {
   verified: "success",
   delivered: "success",
-  sent: "brand",
+  published: "success",
+  active: "success",
+  subscribed: "success",
+  sent: "info",
+  scheduled: "info",
+  opened: "info",
+  clicked: "info",
+  sending: "info",
   pending: "warning",
+  draft: "warning",
+  invited: "warning",
+  paused: "warning",
+  delivery_delayed: "warning",
   failed: "danger",
   bounced: "danger",
-  complained: "severe",
+  complained: "danger",
+  cancelled: "danger",
+  unsubscribed: "neutral",
 };
 
 const LABELS: Record<string, string> = {
   complained: "spam complaint",
+  delivery_delayed: "delayed",
 };
 
 export default function StatusBadge({ status }: { status: string }) {
+  const key = status.toLowerCase();
   return (
-    <Badge appearance="tint" color={COLORS[status] ?? "informative"} shape="rounded">
-      {LABELS[status] ?? status}
+    <Badge tone={TONES[key] ?? "neutral"} dot>
+      {LABELS[key] ?? status}
     </Badge>
   );
 }

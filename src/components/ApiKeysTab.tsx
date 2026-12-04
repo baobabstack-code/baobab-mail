@@ -1,40 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Badge,
-  Body1,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  Dropdown,
-  Field,
-  Input,
-  makeStyles,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
-  MessageBarTitle,
-  Option,
-  Spinner,
-  Subtitle2,
-  Table,
-  TableBody,
-  TableCell,
-  TableCellLayout,
-  TableHeader,
-  TableHeaderCell,
-  TableRow,
-  Text,
-  tokens,
-} from "@fluentui/react-components";
-import { Add20Regular, Delete20Regular, Dismiss20Regular, Key20Regular } from "@fluentui/react-icons";
+import { KeyRound, Plus, Shield, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
-import { PageHeader, PanelCard } from "./ui/Layout";
+import { PageHeader } from "./ui/Layout";
+import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner } from "./ui/primitives";
 import CopyField from "./ui/CopyField";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import { errorMessage, useNotify } from "./ui/toast";
@@ -47,45 +17,21 @@ interface Domain {
 
 interface ApiKey {
   id: string;
-  domain_id: string;
+  domain_id: string | null;
   key_name: string;
   key_prefix: string;
   permissions: string[];
+  permission_level?: "full_access" | "sending_access";
   last_used_at?: string;
   created_at: string;
-  domains?: { domain: string };
+  domains?: { domain: string } | null;
 }
-
-const useStyles = makeStyles({
-  tableCard: { padding: 0, overflow: "hidden" },
-  tableWrap: { overflowX: "auto" },
-  table: { minWidth: "720px" },
-  name: { fontWeight: tokens.fontWeightSemibold },
-  mono: { fontFamily: tokens.fontFamilyMonospace, fontSize: tokens.fontSizeBase200 },
-  muted: { color: tokens.colorNeutralForeground3 },
-  end: { display: "flex", justifyContent: "flex-end" },
-  empty: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    textAlign: "center",
-    gap: "8px",
-    padding: "48px 16px",
-    color: tokens.colorNeutralForeground3,
-  },
-  emptyIcon: { fontSize: "40px", color: tokens.colorBrandForeground1 },
-  form: { display: "flex", flexDirection: "column", gap: "16px" },
-  gap: { height: "16px" },
-  created: { display: "flex", flexDirection: "column", gap: "12px", width: "100%" },
-  loading: { padding: "48px" },
-});
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
 export default function ApiKeysTab() {
-  const s = useStyles();
   const notify = useNotify();
 
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
@@ -94,6 +40,7 @@ export default function ApiKeysTab() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [permissionLevel, setPermissionLevel] = useState<"full_access" | "sending_access">("full_access");
   const [domainId, setDomainId] = useState("");
   const [keyName, setKeyName] = useState("");
   const [createdKey, setCreatedKey] = useState<string | null>(null);
@@ -117,6 +64,7 @@ export default function ApiKeysTab() {
   }, []);
 
   const openCreate = () => {
+    setPermissionLevel("full_access");
     setDomainId(domains[0]?.id ?? "");
     setKeyName("");
     setCreateOpen(true);
@@ -124,17 +72,25 @@ export default function ApiKeysTab() {
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!domainId || !keyName.trim()) return;
+    if (!keyName.trim()) return;
+    if (permissionLevel === "sending_access" && !domainId) return;
+
     setCreating(true);
     try {
-      const response = await api.createApiKey(domainId, keyName.trim());
-      const domain = domains.find((d) => d.id === domainId);
+      const targetDomain = permissionLevel === "full_access" ? null : domainId;
+      const perms = permissionLevel === "full_access" ? ["send", "full_access"] : ["send"];
+      const response = await api.createApiKey(targetDomain, keyName.trim(), perms, permissionLevel);
+      const domain = domains.find((d) => d.id === targetDomain);
       setApiKeys((list) => [
-        { ...response.data.apiKey, domains: response.data.apiKey.domains ?? (domain ? { domain: domain.domain } : undefined) },
+        {
+          ...response.data.apiKey,
+          domains: response.data.apiKey.domains ?? (domain ? { domain: domain.domain } : null),
+        },
         ...list,
       ]);
       setCreatedKey(response.data.apiKey.key);
       setCreateOpen(false);
+      notify.success("API key created", "Copy it now — it will not be shown again.");
     } catch (error) {
       notify.error("Couldn't create API key", errorMessage(error));
     } finally {
@@ -148,7 +104,7 @@ export default function ApiKeysTab() {
     try {
       await api.deleteApiKey(toDelete.id);
       setApiKeys((list) => list.filter((k) => k.id !== toDelete.id));
-      notify.success("API key deleted", `"${toDelete.key_name}" can no longer send email.`);
+      notify.success("API key revoked", `"${toDelete.key_name}" can no longer authenticate.`);
       setToDelete(null);
     } catch (error) {
       notify.error("Couldn't delete API key", errorMessage(error));
@@ -157,171 +113,227 @@ export default function ApiKeysTab() {
     }
   };
 
-  const noDomains = !loading && domains.length === 0;
-
   return (
     <>
       <PageHeader
-        title="API keys"
-        description="Each key can send from one verified domain. Use it as a Bearer token with the Resend-compatible API."
+        title="API Keys"
+        description="Authenticate with the Resend-compatible REST API and official SDKs using Bearer tokens."
         actions={
-          <Button appearance="primary" icon={<Add20Regular />} onClick={openCreate} disabled={loading || noDomains}>
-            Create API key
+          <Button variant="primary" onClick={openCreate} disabled={loading}>
+            <Plus size={15} /> Create API Key
           </Button>
         }
       />
 
-      {noDomains ? (
-        <>
-          <MessageBar intent="warning">
-            <MessageBarBody>
-              <MessageBarTitle>No verified domains</MessageBarTitle>
-              Verify a domain on the Domains tab before creating an API key.
-            </MessageBarBody>
-          </MessageBar>
-          <div className={s.gap} />
-        </>
-      ) : null}
-
       {createdKey ? (
-        <>
-          <MessageBar intent="success" layout="multiline">
-            <MessageBarBody>
-              <div className={s.created}>
-                <MessageBarTitle>Your new API key</MessageBarTitle>
-                <Body1>Copy it now. For your security it won’t be shown again.</Body1>
-                <CopyField value={createdKey} />
-              </div>
-            </MessageBarBody>
-            <MessageBarActions
-              containerAction={
-                <Button
-                  appearance="transparent"
-                  aria-label="Dismiss"
-                  icon={<Dismiss20Regular />}
-                  onClick={() => setCreatedKey(null)}
-                />
-              }
-            />
-          </MessageBar>
-          <div className={s.gap} />
-        </>
+        <div style={{ marginBottom: 18 }}>
+          <Alert
+            intent="success"
+            title="Your new API key"
+            action={
+              <Button variant="ghost" size="sm" iconOnly aria-label="Dismiss" onClick={() => setCreatedKey(null)}>
+                <X size={15} />
+              </Button>
+            }
+          >
+            <p style={{ margin: "4px 0 10px" }}>
+              Copy and store this token securely. For your protection, you won&apos;t be able to view it again.
+            </p>
+            <CopyField value={createdKey} />
+          </Alert>
+        </div>
       ) : null}
 
-      <PanelCard className={s.tableCard}>
+      <div className="rs-card" style={{ overflow: "hidden" }}>
         {loading ? (
-          <Spinner className={s.loading} label="Loading API keys…" />
+          <Spinner label="Loading API keys…" />
         ) : apiKeys.length === 0 ? (
-          <div className={s.empty}>
-            <Key20Regular className={s.emptyIcon} />
-            <Subtitle2>No API keys yet</Subtitle2>
-            <Body1>Create a key to send email from your app.</Body1>
-          </div>
+          <EmptyState
+            icon={<KeyRound size={22} />}
+            title="No API keys yet"
+            description="Create a Full access or Sending access API key to integrate Baobab Mail with your app."
+            action={
+              <Button variant="primary" onClick={openCreate}>
+                <Plus size={15} /> Create API Key
+              </Button>
+            }
+          />
         ) : (
-          <div className={s.tableWrap}>
-            <Table className={s.table} aria-label="API keys">
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>Name</TableHeaderCell>
-                  <TableHeaderCell>Domain</TableHeaderCell>
-                  <TableHeaderCell>Key</TableHeaderCell>
-                  <TableHeaderCell>Created</TableHeaderCell>
-                  <TableHeaderCell>Last used</TableHeaderCell>
-                  <TableHeaderCell aria-label="Actions" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {apiKeys.map((key) => (
-                  <TableRow key={key.id}>
-                    <TableCell>
-                      <TableCellLayout media={<Key20Regular />}>
-                        <span className={s.name}>{key.key_name}</span>{" "}
-                        {key.permissions.map((p) => (
-                          <Badge key={p} size="small" appearance="tint" color="informative">
-                            {p}
-                          </Badge>
-                        ))}
-                      </TableCellLayout>
-                    </TableCell>
-                    <TableCell>{key.domains?.domain ?? "Unknown"}</TableCell>
-                    <TableCell>
-                      <span className={s.mono}>{key.key_prefix}_••••••••</span>
-                    </TableCell>
-                    <TableCell>
-                      <Text className={s.muted}>{formatDate(key.created_at)}</Text>
-                    </TableCell>
-                    <TableCell>
-                      <Text className={s.muted}>{key.last_used_at ? formatDate(key.last_used_at) : "Never"}</Text>
-                    </TableCell>
-                    <TableCell>
-                      <div className={s.end}>
-                        <Button
-                          size="small"
-                          appearance="subtle"
-                          icon={<Delete20Regular />}
-                          aria-label={`Delete ${key.key_name}`}
-                          onClick={() => setToDelete(key)}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <div className="rs-table-wrap">
+            <table className="rs-table" aria-label="API keys">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Token</th>
+                  <th>Permission</th>
+                  <th>Domain</th>
+                  <th>Last Used</th>
+                  <th>Created</th>
+                  <th style={{ textAlign: "right" }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {apiKeys.map((key) => {
+                  const isFull =
+                    key.permission_level === "full_access" ||
+                    key.permissions.includes("full_access") ||
+                    !key.domain_id;
+                  return (
+                    <tr key={key.id}>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <KeyRound size={14} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                          <span style={{ fontWeight: 500, color: "var(--text-primary)" }}>{key.key_name}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <span className="rs-mono" style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
+                          {key.key_prefix}_••••••••
+                        </span>
+                      </td>
+                      <td>
+                        <Badge tone={isFull ? "info" : "neutral"}>
+                          {isFull ? "Full access" : "Sending access"}
+                        </Badge>
+                      </td>
+                      <td style={{ color: "var(--text-secondary)", fontSize: 13 }}>
+                        {key.domains?.domain ?? "All domains"}
+                      </td>
+                      <td style={{ color: "var(--text-muted)", fontSize: 13 }}>
+                        {key.last_used_at ? formatDate(key.last_used_at) : "Never"}
+                      </td>
+                      <td style={{ color: "var(--text-muted)", fontSize: 13 }}>{formatDate(key.created_at)}</td>
+                      <td>
+                        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            aria-label={`Delete ${key.key_name}`}
+                            onClick={() => setToDelete(key)}
+                          >
+                            <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
-      </PanelCard>
+      </div>
 
-      <Dialog open={createOpen} onOpenChange={(_, d) => !creating && setCreateOpen(d.open)}>
-        <DialogSurface>
-          <form onSubmit={create}>
-            <DialogBody>
-              <DialogTitle>Create API key</DialogTitle>
-              <DialogContent className={s.form}>
-                <Field label="Domain" required>
-                  <Dropdown
-                    value={domains.find((d) => d.id === domainId)?.domain ?? ""}
-                    selectedOptions={domainId ? [domainId] : []}
-                    onOptionSelect={(_, d) => setDomainId(d.optionValue ?? "")}
-                    placeholder="Choose a verified domain"
-                  >
-                    {domains.map((d) => (
-                      <Option key={d.id} value={d.id}>
-                        {d.domain}
-                      </Option>
-                    ))}
-                  </Dropdown>
-                </Field>
-                <Field label="Key name" required hint="Helps you recognise where the key is used, e.g. “Production app”.">
-                  <Input value={keyName} onChange={(_, d) => setKeyName(d.value)} placeholder="Production app" />
-                </Field>
-              </DialogContent>
-              <DialogActions>
-                <Button appearance="secondary" onClick={() => setCreateOpen(false)} disabled={creating}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  appearance="primary"
-                  disabled={creating || !domainId || !keyName.trim()}
-                  icon={creating ? <Spinner size="tiny" /> : undefined}
-                >
-                  {creating ? "Creating…" : "Create key"}
-                </Button>
-              </DialogActions>
-            </DialogBody>
-          </form>
-        </DialogSurface>
-      </Dialog>
+      <Modal
+        open={createOpen}
+        onClose={() => !creating && setCreateOpen(false)}
+        title="Add API Key"
+        subtitle="Choose a name and permission scope for this token."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)} disabled={creating}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="create-api-key-form"
+              variant="primary"
+              loading={creating}
+              disabled={!keyName.trim() || (permissionLevel === "sending_access" && !domainId)}
+            >
+              Add
+            </Button>
+          </>
+        }
+      >
+        <form id="create-api-key-form" onSubmit={create} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <Field label="Name" required hint="Identify where this key is used, e.g. Production API.">
+            <input
+              type="text"
+              className="rs-input"
+              placeholder="Production app"
+              value={keyName}
+              onChange={(e) => setKeyName(e.target.value)}
+              required
+            />
+          </Field>
+
+          <Field label="Permission">
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setPermissionLevel("full_access")}
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  textAlign: "left",
+                  border: "1px solid",
+                  borderColor: permissionLevel === "full_access" ? "rgba(255,255,255,0.45)" : "var(--border-subtle)",
+                  background: permissionLevel === "full_access" ? "rgba(255,255,255,0.06)" : "var(--bg-input)",
+                  cursor: "pointer",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 500, fontSize: 13.5 }}>
+                  <Shield size={14} /> Full access
+                </div>
+                <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+                  Create, read, update, and delete any resource across all domains.
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPermissionLevel("sending_access")}
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  textAlign: "left",
+                  border: "1px solid",
+                  borderColor: permissionLevel === "sending_access" ? "rgba(255,255,255,0.45)" : "var(--border-subtle)",
+                  background: permissionLevel === "sending_access" ? "rgba(255,255,255,0.06)" : "var(--bg-input)",
+                  cursor: "pointer",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 500, fontSize: 13.5 }}>
+                  <KeyRound size={14} /> Sending access
+                </div>
+                <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+                  Restricted to sending emails from one verified domain only.
+                </div>
+              </button>
+            </div>
+          </Field>
+
+          {permissionLevel === "sending_access" ? (
+            domains.length === 0 ? (
+              <Alert intent="warning" title="No verified domains">
+                Verify a domain on the Domains page first, or select Full access.
+              </Alert>
+            ) : (
+              <Field label="Domain" required>
+                <select className="rs-select" value={domainId} onChange={(e) => setDomainId(e.target.value)} required>
+                  {domains.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.domain}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )
+          ) : null}
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={!!toDelete}
-        title={`Delete “${toDelete?.key_name}”?`}
+        title={`Revoke "${toDelete?.key_name}"?`}
+        confirmLabel="Revoke key"
         busy={deleting}
         onCancel={() => setToDelete(null)}
         onConfirm={remove}
       >
-        Apps using this key will stop sending immediately. This can’t be undone.
+        Any service authenticating with this API key will immediately receive HTTP 401 errors. This cannot be undone.
       </ConfirmDialog>
     </>
   );

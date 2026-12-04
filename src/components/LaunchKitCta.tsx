@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardTaskListLtr20Regular } from "@fluentui/react-icons";
+import { ClipboardList } from "lucide-react";
 import { launchKit } from "@/config/launch-kit";
 import { site } from "@/config/site";
 import OfferCta from "./pages/OfferCta";
@@ -13,7 +13,7 @@ export default function LaunchKitCta({ compact = false }: LaunchKitCtaProps) {
   return (
     <OfferCta
       compact={compact}
-      badgeIcon={<ClipboardTaskListLtr20Regular />}
+      badgeIcon={<ClipboardList size={13} />}
       badge="Optional launch kit"
       title={`Launch ${site.name} with fewer missed setup steps.`}
       description={

@@ -1,30 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import {
-  Body1,
-  Button,
-  Caption1,
-  Field,
-  Input,
-  makeStyles,
-  mergeClasses,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
-  Spinner,
-  Subtitle1,
-  Text,
-  tokens,
-} from "@fluentui/react-components";
-import {
-  ArrowClockwise16Regular,
-  CheckmarkCircle48Regular,
-  Mail24Regular,
-} from "@fluentui/react-icons";
+import { CheckCircle2, Mail, RotateCw } from "lucide-react";
 import { site } from "@/config/site";
+import { Alert, Button, cn, Field } from "./ui/primitives";
 
-// Google Analytics (gtag.js) is optional; it is only present when the site loads it.
 declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void;
@@ -36,7 +16,7 @@ interface WaitlistSignupProps {
   onSuccess?: () => void;
   compact?: boolean;
   className?: string;
-  trackingContext?: string; // For analytics tracking
+  trackingContext?: string;
 }
 
 interface UTMParams {
@@ -77,7 +57,6 @@ interface FormState {
   optimisticSubmit: boolean;
 }
 
-// Capture UTM parameters from the current URL
 const captureUTMParams = (): UTMParams => {
   if (typeof window === "undefined") return {};
 
@@ -91,56 +70,6 @@ const captureUTMParams = (): UTMParams => {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const useStyles = makeStyles({
-  root: {
-    padding: "24px",
-    minWidth: 0,
-  },
-  compact: {
-    padding: "16px",
-  },
-  intro: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    textAlign: "center",
-    gap: "6px",
-    marginBottom: "20px",
-  },
-  introIcon: {
-    color: tokens.colorBrandForeground1,
-    fontSize: "32px",
-  },
-  muted: {
-    color: tokens.colorNeutralForeground3,
-  },
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "16px",
-  },
-  submit: {
-    width: "100%",
-  },
-  privacy: {
-    display: "block",
-    marginTop: "16px",
-    textAlign: "center",
-    color: tokens.colorNeutralForeground3,
-  },
-  success: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    textAlign: "center",
-    gap: "8px",
-  },
-  successIcon: {
-    color: tokens.colorStatusSuccessForeground1,
-    fontSize: "48px",
-  },
-});
-
 export default function WaitlistSignup({
   estimatedVolume,
   onSuccess,
@@ -148,7 +77,6 @@ export default function WaitlistSignup({
   className = "",
   trackingContext = "unknown",
 }: WaitlistSignupProps) {
-  const s = useStyles();
   const baseId = useId();
   const emailErrorId = `${baseId}-email-error`;
 
@@ -164,9 +92,6 @@ export default function WaitlistSignup({
     optimisticSubmit: false,
   });
 
-  // UTM params are read once on mount and kept in a ref, so trackEvent stays stable
-  // (storing them in state made trackEvent change identity every render and re-ran
-  // the mount effect in a loop: "Maximum update depth exceeded").
   const utmParamsRef = useRef<UTMParams>({});
 
   const trackEvent = useCallback((eventName: string, properties: Record<string, unknown> = {}) => {
@@ -185,7 +110,6 @@ export default function WaitlistSignup({
     }
   }, []);
 
-  // Capture UTM parameters and track the form view once, on mount.
   useEffect(() => {
     utmParamsRef.current = captureUTMParams();
 
@@ -194,11 +118,9 @@ export default function WaitlistSignup({
       has_estimated_volume: !!estimatedVolume,
       compact_mode: compact,
     });
-    // Intentionally mount-only: this records a single "viewed" event per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Real-time email validation with debouncing
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       const emailError =
@@ -350,21 +272,33 @@ export default function WaitlistSignup({
     }
   };
 
-  const rootClass = mergeClasses(s.root, compact && s.compact, className);
+  const rootStyle: React.CSSProperties = {
+    padding: compact ? 16 : 24,
+    minWidth: 0,
+  };
 
   if (formState.submitted) {
     return (
-      <div className={rootClass}>
-        <div className={s.success} role="status">
-          <CheckmarkCircle48Regular className={s.successIcon} aria-hidden="true" />
-          <Subtitle1 as="h3">You&apos;re on the waitlist!</Subtitle1>
-          <Body1 className={s.muted}>
+      <div className={cn(className)} style={rootStyle}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
+            gap: 8,
+          }}
+          role="status"
+        >
+          <CheckCircle2 size={44} style={{ color: "var(--accent-emerald)" }} aria-hidden="true" />
+          <h3 className="rs-h3">You&apos;re on the waitlist!</h3>
+          <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5 }}>
             We&apos;ll notify you when the hosted version of {site.name} becomes available.
-          </Body1>
+          </p>
           {formState.volume ? (
-            <Caption1 className={s.muted}>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
               Expected volume: {parseInt(formState.volume.toString(), 10).toLocaleString("en-US")} emails/month
-            </Caption1>
+            </span>
           ) : null}
         </div>
       </div>
@@ -372,34 +306,43 @@ export default function WaitlistSignup({
   }
 
   return (
-    <div className={rootClass}>
+    <div className={cn(className)} style={rootStyle}>
       {!compact && (
-        <div className={s.intro}>
-          <Mail24Regular className={s.introIcon} aria-hidden="true" />
-          <Subtitle1 as="h3">Join the waitlist</Subtitle1>
-          <Body1 className={s.muted}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
+            gap: 6,
+            marginBottom: 20,
+          }}
+        >
+          <Mail size={28} style={{ color: "#ffffff" }} aria-hidden="true" />
+          <h3 className="rs-h3">Join the waitlist</h3>
+          <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5 }}>
             Be the first to know when hosted {site.name} launches.
-          </Body1>
+          </p>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className={s.form}>
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <Field
           label="Email address"
           required
-          validationState={formState.emailError ? "error" : "none"}
-          validationMessage={
-            formState.emailError ? { id: emailErrorId, children: formState.emailError } : undefined
-          }
+          error={formState.emailError ? <span id={emailErrorId}>{formState.emailError}</span> : undefined}
         >
-          <Input
+          <input
             type="email"
+            required
+            className="rs-input"
             value={formState.email}
-            onChange={(e, data) => {
-              setFormState((prev) => ({ ...prev, email: data.value }));
+            onChange={(e) => {
+              const value = e.target.value;
+              setFormState((prev) => ({ ...prev, email: value }));
               trackEvent("waitlist_form_email_input", {
                 context: trackingContext,
-                has_value: !!data.value,
+                has_value: !!value,
               });
             }}
             onBlur={() => {
@@ -411,22 +354,23 @@ export default function WaitlistSignup({
             }}
             placeholder="you@company.com"
             autoComplete="email"
+            aria-invalid={!!formState.emailError}
+            aria-describedby={formState.emailError ? emailErrorId : undefined}
             disabled={formState.loading}
           />
         </Field>
 
-        <Field
-          label="Expected monthly email volume (optional)"
-          hint="Helps us understand your needs."
-        >
-          <Input
+        <Field label="Expected monthly email volume (optional)" hint="Helps us understand your needs.">
+          <input
             type="number"
+            className="rs-input"
             value={formState.volume.toString()}
-            onChange={(e, data) => {
-              setFormState((prev) => ({ ...prev, volume: data.value }));
+            onChange={(e) => {
+              const value = e.target.value;
+              setFormState((prev) => ({ ...prev, volume: value }));
               trackEvent("waitlist_form_volume_input", {
                 context: trackingContext,
-                volume: parseInt(data.value, 10) || 0,
+                volume: parseInt(value, 10) || 0,
               });
             }}
             placeholder="e.g. 50000"
@@ -438,14 +382,16 @@ export default function WaitlistSignup({
 
         {!compact && (
           <Field label="Current email provider (optional)">
-            <Input
+            <input
               type="text"
+              className="rs-input"
               value={formState.currentProvider}
-              onChange={(e, data) => {
-                setFormState((prev) => ({ ...prev, currentProvider: data.value }));
+              onChange={(e) => {
+                const value = e.target.value;
+                setFormState((prev) => ({ ...prev, currentProvider: value }));
                 trackEvent("waitlist_form_provider_input", {
                   context: trackingContext,
-                  provider: data.value.toLowerCase(),
+                  provider: value.toLowerCase(),
                 });
               }}
               placeholder="e.g. Resend, SendGrid, Mailgun"
@@ -456,30 +402,27 @@ export default function WaitlistSignup({
         )}
 
         {formState.error && (
-          <MessageBar intent="error" layout="multiline">
-            <MessageBarBody>{formState.error}</MessageBarBody>
-            {formState.retryCount < 3 && (
-              <MessageBarActions>
-                <Button
-                  type="button"
-                  size="small"
-                  icon={<ArrowClockwise16Regular />}
-                  onClick={handleRetry}
-                >
-                  Try again
+          <Alert
+            intent="error"
+            action={
+              formState.retryCount < 3 ? (
+                <Button type="button" size="sm" variant="secondary" onClick={handleRetry}>
+                  <RotateCw size={13} /> Try again
                 </Button>
-              </MessageBarActions>
-            )}
-          </MessageBar>
+              ) : undefined
+            }
+          >
+            {formState.error}
+          </Alert>
         )}
 
         <Button
           type="submit"
-          appearance="primary"
-          size="large"
-          className={s.submit}
+          variant="primary"
+          size="lg"
+          style={{ width: "100%" }}
+          loading={formState.loading}
           disabled={formState.loading || !!formState.emailError || !formState.email}
-          icon={formState.loading ? <Spinner size="tiny" /> : undefined}
           onClick={() => {
             trackEvent("waitlist_form_submit_clicked", {
               context: trackingContext,
@@ -497,10 +440,10 @@ export default function WaitlistSignup({
         </Button>
       </form>
 
-      <Text size={200} className={s.privacy}>
-        We&apos;ll only use your email to tell you about the hosted {site.name} launch. No spam, and you
-        can unsubscribe at any time.
-      </Text>
+      <p style={{ margin: "14px 0 0", textAlign: "center", fontSize: 12, color: "var(--text-muted)" }}>
+        We&apos;ll only use your email to tell you about the hosted {site.name} launch. No spam, and you can
+        unsubscribe at any time.
+      </p>
     </div>
   );
 }

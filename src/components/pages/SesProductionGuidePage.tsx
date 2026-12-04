@@ -1,20 +1,16 @@
 "use client";
 
-import { Body1, Card, makeStyles, Title3, tokens } from "@fluentui/react-components";
 import {
-  Alert24Regular,
-  ArrowRight16Regular,
-  ArrowRight20Regular,
-  ClipboardTask20Regular,
-  ClipboardTaskListLtr24Regular,
-  Flow24Regular,
-  MailCheckmark20Regular,
-  MailCheckmark24Regular,
-  Open16Regular,
-  Pulse24Regular,
-  ShieldCheckmark24Regular,
-  Warning20Filled,
-} from "@fluentui/react-icons";
+  Activity,
+  ArrowRight,
+  ClipboardCheck,
+  ClipboardList,
+  ExternalLink,
+  GitBranch,
+  MailCheck,
+  ShieldCheck,
+  TriangleAlert,
+} from "lucide-react";
 import { deploymentReview, launchKit, sesRequestHelper } from "@/config/launch-kit";
 import { site } from "@/config/site";
 import { SiteShell } from "../ui/SiteChrome";
@@ -24,25 +20,25 @@ import { CheckList, FeatureCard, Grid, IconTile, Muted, PageHero, PromoBand } fr
 
 const readinessSteps = [
   {
-    icon: <ShieldCheckmark24Regular />,
+    icon: <ShieldCheck size={18} />,
     title: "Authenticate the sending domain",
     copy: "Verify the domain in SES, publish DKIM records, keep SPF aligned with the real sender, and set a DMARC policy that reports failures before it rejects mail.",
     checks: ["DKIM records resolve", "SPF includes the sending path", "DMARC reporting address works"],
   },
   {
-    icon: <MailCheckmark24Regular />,
+    icon: <MailCheck size={18} />,
     title: "Move SES out of sandbox deliberately",
     copy: "Confirm the production region, requested daily quota, expected peak send rate, suppression list behaviour, and the account identity that will own the launch.",
     checks: ["Production access approved", "Quota matches first-week traffic", "Region matches app config"],
   },
   {
-    icon: <Flow24Regular />,
+    icon: <GitBranch size={18} />,
     title: "Wire bounce and complaint events",
     copy: `Use SNS or EventBridge to feed ${site.name} webhook handling, then test the path before any customer-facing transactional mail depends on it.`,
     checks: ["Bounce path tested", "Complaint path tested", "Suppression updates observable"],
   },
   {
-    icon: <Pulse24Regular />,
+    icon: <Activity size={18} />,
     title: "Run a production smoke test",
     copy: "Send a low-volume test from the production app path, inspect headers, confirm logs, and make sure rollback does not require editing secrets in a hurry.",
     checks: ["Headers show aligned domain", "App logs preserve message IDs", "Rollback owner is named"],
@@ -63,27 +59,7 @@ const handoffQuestions = [
   "Who can roll back the sender configuration during the first production hour?",
 ];
 
-const useStyles = makeStyles({
-  asideCard: { display: "flex", flexDirection: "column", gap: "12px", padding: "24px" },
-  asideHead: { display: "flex", gap: "12px", alignItems: "flex-start" },
-  asideText: { display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 },
-  sectionHead: { display: "flex", flexDirection: "column", gap: "8px", marginBottom: "24px", maxWidth: "720px" },
-  stepCopy: { color: tokens.colorNeutralForeground2 },
-  riskCard: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "16px",
-    padding: "24px",
-    border: `1px solid ${tokens.colorPaletteYellowBorder1}`,
-  },
-  riskIcon: { color: tokens.colorPaletteYellowForeground2 },
-  card: { display: "flex", flexDirection: "column", gap: "12px", padding: "24px" },
-  arrowIcon: { color: tokens.colorBrandForeground1 },
-  spacer: { marginTop: "24px" },
-});
-
 export default function SesProductionGuidePage() {
-  const s = useStyles();
   return (
     <SiteShell>
       <PageHero
@@ -98,16 +74,16 @@ export default function SesProductionGuidePage() {
         }
         actions={
           <>
-            <LinkButton href="/tools/email-dns-checker" appearance="primary" icon={<MailCheckmark20Regular />}>
+            <LinkButton href="/tools/email-dns-checker" variant="primary" icon={<MailCheck size={15} />}>
               Run DNS checker
             </LinkButton>
-            <LinkButton href={sesRequestHelper.productUrl} icon={<ClipboardTask20Regular />}>
+            <LinkButton href={sesRequestHelper.productUrl} icon={<ClipboardCheck size={15} />}>
               Draft SES request
             </LinkButton>
             <LinkButton
               href={deploymentReview.checkoutUrl}
               target="_blank"
-              icon={<Open16Regular />}
+              icon={<ExternalLink size={14} />}
               iconPosition="after"
             >
               Book review for {deploymentReview.price}
@@ -115,31 +91,31 @@ export default function SesProductionGuidePage() {
           </>
         }
         aside={
-          <Card className={s.asideCard}>
-            <div className={s.asideHead}>
-              <IconTile icon={<ClipboardTaskListLtr24Regular />} />
-              <div className={s.asideText}>
+          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <IconTile icon={<ClipboardList size={18} />} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <Eyebrow>Preflight order</Eyebrow>
-                <Title3 as="h2">Do not launch by DNS alone</Title3>
+                <h2 className="rs-h3">Do not launch by DNS alone</h2>
               </div>
             </div>
             <Muted>
               Passing SPF, DKIM, and DMARC is necessary, but production readiness also depends on SES account state,
               event handling, send-rate limits, and the human rollback path.
             </Muted>
-          </Card>
+          </div>
         }
       />
 
       <Section id="checklist">
-        <div className={s.sectionHead}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 24, maxWidth: 720 }}>
           <Eyebrow>Checklist</Eyebrow>
-          <Title3 as="h2">Four steps before the first production send</Title3>
+          <h2 className="rs-h2">Four steps before the first production send</h2>
         </div>
         <Grid cols={2}>
           {readinessSteps.map((step) => (
             <FeatureCard key={step.title} icon={step.icon} title={step.title} headingAs="h3">
-              <Body1 className={s.stepCopy}>{step.copy}</Body1>
+              <Muted>{step.copy}</Muted>
               <CheckList items={step.checks} />
             </FeatureCard>
           ))}
@@ -148,24 +124,32 @@ export default function SesProductionGuidePage() {
 
       <Section alt>
         <Grid cols={2}>
-          <Card className={s.riskCard}>
-            <IconTile icon={<Alert24Regular />} tone="warning" />
-            <Title3 as="h2">Common launch risks</Title3>
-            <CheckList items={launchRisks} icon={<Warning20Filled />} iconClassName={s.riskIcon} />
-          </Card>
+          <div
+            className="rs-card rs-card-pad"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 16,
+              borderColor: "var(--accent-amber-border)",
+            }}
+          >
+            <IconTile icon={<TriangleAlert size={18} />} tone="warning" />
+            <h2 className="rs-h3">Common launch risks</h2>
+            <CheckList items={launchRisks} icon={<TriangleAlert size={16} />} iconColor="var(--accent-amber)" />
+          </div>
 
-          <Card className={s.card}>
+          <div className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <Eyebrow>Handoff questions</Eyebrow>
-            <Title3 as="h2">What a reviewer needs before launch</Title3>
+            <h2 className="rs-h3">What a reviewer needs before launch</h2>
             <Muted>
               A useful deployment review does not need secrets. It needs the public sending domain, the intended SES
               region, the deployment notes, and the specific risk you want checked before production traffic.
             </Muted>
-            <CheckList items={handoffQuestions} icon={<ArrowRight20Regular />} iconClassName={s.arrowIcon} />
-          </Card>
+            <CheckList items={handoffQuestions} icon={<ArrowRight size={15} />} iconColor="#ffffff" />
+          </div>
         </Grid>
 
-        <div className={s.spacer}>
+        <div style={{ marginTop: 28 }}>
           <PromoBand
             eyebrow="Need a second set of eyes?"
             title="Turn the checklist into a deployment review."
@@ -174,13 +158,13 @@ export default function SesProductionGuidePage() {
                 <LinkButton
                   href={deploymentReview.checkoutUrl}
                   target="_blank"
-                  appearance="primary"
-                  icon={<Open16Regular />}
+                  variant="primary"
+                  icon={<ExternalLink size={14} />}
                   iconPosition="after"
                 >
                   Book review
                 </LinkButton>
-                <LinkButton href={launchKit.productUrl} icon={<ArrowRight16Regular />} iconPosition="after">
+                <LinkButton href={launchKit.productUrl} icon={<ArrowRight size={14} />} iconPosition="after">
                   View launch kit
                 </LinkButton>
               </>

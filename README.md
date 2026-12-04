@@ -10,15 +10,16 @@ Baobab Mail sends email from your own domain through **Brevo** (free tier, no ca
 
 ## Features
 
-- 🚀 **Resend-compatible API** - drop-in replacement using environment variables
+- 🚀 **Resend-compatible API** - drop-in replacement (`RESEND_BASE_URL`) supporting single, batch, scheduled, and templated emails with idempotency keys
 - ✉️ **Two providers** - Brevo (free plan) or Amazon SES, chosen with `EMAIL_PROVIDER`
-- 🌐 **Automatic DNS setup** - the dashboard shows the exact records to add, and can create them in DigitalOcean
-- 🔐 **DKIM, SPF and DMARC** - records generated per domain
-- 📈 **Delivery tracking** - delivered, bounced and spam events arrive by webhook and update each email's status
-- 🔑 **API key management** - multiple keys per domain
-- 📊 **Email logs** - every email with its status, content preview and event timeline
-- 🎨 **Fluent UI dashboard** - light and dark mode, works on phones
-- 🔒 **Secure** - JWT sessions, hashed API keys, token-protected webhooks
+- 📡 **Broadcasts & Audiences** - manage subscriber lists, import/export CSV contacts, and send personalized campaigns
+- 🧩 **Reusable Templates** - live HTML/text editor with `{{variable}}` interpolation and Desktop/Mobile preview
+- 🌐 **Automatic DNS setup** - SPF, DKIM, and DMARC records per domain, click/open tracking toggles, TLS policies, and optional DigitalOcean automation
+- 🔔 **Outbound & Inbound Webhooks** - HMAC-SHA256 signed (Svix-compatible) user webhooks with delivery logs + inbound Brevo/SES event processing
+- 📈 **Deliverability Metrics & API Logs** - live KPI cards, volume charts, per-domain health, and full HTTP request/response JSON inspection
+- 🔑 **API key management** - Full access or domain-scoped Sending access keys
+- 🎨 **Resend-inspired dark UI** - obsidian monochrome design system with left sidebar console, mobile responsive drawers, and interactive landing page
+- 🔒 **Secure** - JWT sessions, hashed API keys, HMAC-signed webhooks, workspace team management
 - 🐳 **Docker and Kubernetes ready**
 
 ## Quick Start
