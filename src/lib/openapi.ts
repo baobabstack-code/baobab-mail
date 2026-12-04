@@ -786,6 +786,164 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           responses: { "200": okResponse("SMTP credentials revoked", { type: "object" }) },
         },
       },
+      "/api/domains/bulk": {
+        post: {
+          tags: ["Domains & DNS"],
+          summary: "Bulk import up to 50 domains from JSON array, CSV, or newline list",
+          security: bearerAuth,
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              properties: {
+                domains: { type: "array", items: { type: "string" }, example: ["pianolingo.online", "scholaris.co.zw"] },
+                csv: { type: "string", example: "domain,brand_name,product_description,primary_color,theme\npianolingo.online,PianoLingo,Interactive piano learning,#6366f1,dark" },
+              },
+            }),
+          },
+          responses: { "201": okResponse("Bulk domain import summary", { type: "object" }) },
+        },
+      },
+      "/api/domains/{id}/brand": {
+        get: {
+          tags: ["Domains & DNS"],
+          summary: "Get a domain's Brand Kit (colors, logo, theme, product description)",
+          security: bearerAuth,
+          parameters: [idParam("id", "Domain UUID")],
+          responses: { "200": okResponse("Normalized domain brand profile", { type: "object" }) },
+        },
+        patch: {
+          tags: ["Domains & DNS"],
+          summary: "Update a domain's Brand Kit colors, theme, logo, and product description",
+          security: bearerAuth,
+          parameters: [idParam("id", "Domain UUID")],
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              properties: {
+                brand_name: { type: "string", example: "PianoLingo" },
+                product_description: { type: "string", example: "Interactive piano lessons and ear training online." },
+                primary_color: { type: "string", example: "#6366f1" },
+                accent_color: { type: "string", example: "#10b981" },
+                logo_url: { type: "string", format: "uri" },
+                theme: { type: "string", enum: ["light", "dark", "minimal", "bold"] },
+              },
+            }),
+          },
+          responses: { "200": okResponse("Brand profile saved", { type: "object" }) },
+        },
+      },
+      "/api/domains/{id}/brand/extract": {
+        post: {
+          tags: ["Domains & DNS"],
+          summary: "Scan live website (https://<domain>) to auto-extract brand colors, logo, theme & description",
+          security: bearerAuth,
+          parameters: [idParam("id", "Domain UUID")],
+          responses: { "200": okResponse("Extracted brand profile and scan notes", { type: "object" }) },
+        },
+      },
+      "/api/inboxes/bulk": {
+        post: {
+          tags: ["Inboxes"],
+          summary: "Bulk create up to 100 domain-linked mailboxes from CSV or JSON",
+          security: bearerAuth,
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              properties: {
+                csv: { type: "string", example: "address,display_name,forward_to\nhello@pianolingo.online,Hello,team@baobabstack.co.zw" },
+                inboxes: { type: "array", items: { type: "object" } },
+              },
+            }),
+          },
+          responses: { "201": okResponse("Bulk mailbox import summary", { type: "object" }) },
+        },
+      },
+      "/api/templates/generate": {
+        post: {
+          tags: ["Templates"],
+          summary: "Generate brand-matched responsive email templates across 1 or more domains in bulk",
+          security: bearerAuth,
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              required: ["domain_ids", "categories"],
+              properties: {
+                domain_ids: { type: "array", items: { type: "string", format: "uuid" } },
+                categories: {
+                  type: "array",
+                  items: {
+                    type: "string",
+                    enum: ["welcome", "verification", "password_reset", "invoice_receipt", "newsletter", "reminder", "support_reply"],
+                  },
+                },
+                auto_scan_missing: { type: "boolean", default: true },
+                overwrite_existing: { type: "boolean", default: false },
+                status: { type: "string", enum: ["draft", "published"], default: "published" },
+                brand_override: { type: "object" },
+              },
+            }),
+          },
+          responses: { "201": okResponse("Generated branded templates and per-domain summary", { type: "object" }) },
+        },
+      },
+      "/api/templates/bulk": {
+        post: {
+          tags: ["Templates"],
+          summary: "Bulk import up to 100 email templates from CSV or JSON array",
+          security: bearerAuth,
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              properties: {
+                csv: { type: "string" },
+                templates: { type: "array", items: { $ref: "#/components/schemas/Template" } },
+              },
+            }),
+          },
+          responses: { "201": okResponse("Bulk template import summary", { type: "object" }) },
+        },
+      },
+      "/api/audiences/bulk": {
+        post: {
+          tags: ["Audiences & Contacts"],
+          summary: "Bulk create up to 100 audiences from newline list, CSV, or JSON array",
+          security: bearerAuth,
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              properties: {
+                text: { type: "string", example: "PianoLingo Students\nScholaris Parents\nFarmerFlow Growers" },
+                audiences: { type: "array", items: { type: "string" } },
+              },
+            }),
+          },
+          responses: { "201": okResponse("Bulk audience creation summary", { type: "object" }) },
+        },
+      },
+      "/api/suppressions/bulk": {
+        post: {
+          tags: ["Suppressions & Unsubscribe"],
+          summary: "Bulk import up to 500 suppressed email addresses from CSV, newline list, or JSON",
+          security: bearerAuth,
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              properties: {
+                csv: { type: "string", example: "email,reason,note\nbounced@example.com,hard_bounce,Migrated from Brevo" },
+                default_reason: { type: "string", enum: ["hard_bounce", "complaint", "unsubscribe", "manual"], default: "manual" },
+              },
+            }),
+          },
+          responses: { "201": okResponse("Bulk suppression import summary", { type: "object" }) },
+        },
+      },
 
       // ===================== DOMAIN RESELLER (BETA) =====================
       "/api/domains/search": {

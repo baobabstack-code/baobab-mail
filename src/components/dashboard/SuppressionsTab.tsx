@@ -1,13 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, RefreshCw, Search, ShieldBan, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Search, ShieldBan, Trash2, Upload } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Suppression, SuppressionReason } from "@/lib/database";
 import { PageHeader } from "../ui/Layout";
 import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
 import { errorMessage, useNotify } from "../ui/toast";
+
+const SAMPLE_SUPPRESSIONS_CSV = `email,reason,note
+bounced@example.com,hard_bounce,Legacy hard bounce
+optout@example.com,unsubscribe,Requested opt-out`;
 
 const REASON_META: Record<
   SuppressionReason,
@@ -43,6 +48,8 @@ export default function SuppressionsTab() {
   const [reasonFilter, setReasonFilter] = useState("");
 
   const [addOpen, setAddOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkDefaultReason, setBulkDefaultReason] = useState<SuppressionReason>("manual");
   const [saving, setSaving] = useState(false);
   const [email, setEmail] = useState("");
   const [reason, setReason] = useState<SuppressionReason>("manual");
@@ -94,6 +101,17 @@ export default function SuppressionsTab() {
     }
   };
 
+  const handleBulkSuppressions = async (rawText: string): Promise<BulkImportSummary> => {
+    const res = await api.bulkImportSuppressions({ csv: rawText, default_reason: bulkDefaultReason });
+    const d = res.data;
+    await load();
+    return {
+      headline: `Processed ${d.total} address${d.total === 1 ? "" : "es"}`,
+      imported: d.imported,
+      failed: d.invalid,
+    };
+  };
+
   const handleRemove = async () => {
     if (!toDelete) return;
     setDeleting(true);
@@ -118,6 +136,9 @@ export default function SuppressionsTab() {
           <>
             <Button variant="secondary" onClick={load} disabled={loading}>
               <RefreshCw size={14} /> Refresh
+            </Button>
+            <Button variant="secondary" onClick={() => setBulkOpen(true)}>
+              <Upload size={14} /> Bulk import
             </Button>
             <Button variant="primary" onClick={() => setAddOpen(true)}>
               <Plus size={15} /> Add address
@@ -283,6 +304,33 @@ export default function SuppressionsTab() {
           </Field>
         </form>
       </Modal>
+
+      <BulkImportModal
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="Bulk Import Suppressions"
+        subtitle="Import up to 500 bounced, complained, or opted-out email addresses from a CSV file or pasted list."
+        placeholder={SAMPLE_SUPPRESSIONS_CSV}
+        sampleCsv={SAMPLE_SUPPRESSIONS_CSV}
+        sampleFilename="baobab-suppressions-sample.csv"
+        hint="Paste one email per line or CSV columns: email,reason,note (valid reasons: hard_bounce, complaint, unsubscribe, manual)."
+        submitLabel="Import suppressions"
+        extraControls={
+          <Field label="Default reason (used when row omits reason)">
+            <select
+              className="rs-select"
+              value={bulkDefaultReason}
+              onChange={(e) => setBulkDefaultReason(e.target.value as SuppressionReason)}
+            >
+              <option value="manual">Manual block</option>
+              <option value="hard_bounce">Hard bounce</option>
+              <option value="complaint">Spam complaint</option>
+              <option value="unsubscribe">Unsubscribed</option>
+            </select>
+          </Field>
+        }
+        onImport={handleBulkSuppressions}
+      />
 
       <ConfirmDialog
         open={!!toDelete}

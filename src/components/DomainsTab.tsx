@@ -8,20 +8,33 @@ import {
   ExternalLink,
   Globe,
   Mail,
+  Palette,
   Plus,
   RefreshCw,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  Upload,
   Wand2,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import {
+  normalizeBrandProfile,
+  type BrandTheme,
+  type DomainBrandProfile,
+} from "@/lib/brand-templates";
 import { PageHeader, PanelCard } from "./ui/Layout";
 import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Switch, Tooltip } from "./ui/primitives";
 import StatusBadge from "./ui/StatusBadge";
 import CopyField from "./ui/CopyField";
 import ConfirmDialog from "./ui/ConfirmDialog";
+import BulkImportModal, { type BulkImportSummary } from "./ui/BulkImportModal";
 import { errorMessage, useNotify } from "./ui/toast";
+
+const SAMPLE_DOMAINS_CSV = `domain,brand_name,product_description,primary_color,theme
+pianolingo.online,PianoLingo,Interactive piano lessons and ear training online,#6366f1,dark
+scholaris.co.zw,Scholaris,Modern school management and parent communication platform,#0ea5e9,light`;
 
 export interface ProviderInfo {
   name: "ses" | "brevo";
@@ -128,6 +141,7 @@ interface Domain {
   tls?: "opportunistic" | "enforced";
   dns_records: DnsRecord[];
   smtp_credentials?: SmtpCredentials;
+  brand_profile?: Partial<DomainBrandProfile> | null;
   created_at: string;
 }
 
@@ -226,11 +240,108 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
   const [toDelete, setToDelete] = useState<Domain | null>(null);
   const [smtpToDelete, setSmtpToDelete] = useState<Domain | null>(null);
 
+  // Bulk import domains & per-domain Brand Kit modal
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [brandDomain, setBrandDomain] = useState<Domain | null>(null);
+  const [brandDraft, setBrandDraft] = useState<DomainBrandProfile | null>(null);
+  const [scanningBrand, setScanningBrand] = useState(false);
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [generatingTemplates, setGeneratingTemplates] = useState(false);
+  const [brandNotes, setBrandNotes] = useState<string[]>([]);
+
   const replaceDomain = useCallback((updated: Partial<Domain> & { id: string }) => {
     setDomains((list) => list.map((d) => (d.id === updated.id ? { ...d, ...updated } : d)));
     setDnsDomain((d) => (d && d.id === updated.id ? { ...d, ...updated } : d));
     setSettingsDomain((d) => (d && d.id === updated.id ? { ...d, ...updated } : d));
+    setBrandDomain((d) => (d && d.id === updated.id ? { ...d, ...updated } : d));
   }, []);
+
+  const openBrandKit = (domain: Domain) => {
+    setBrandDomain(domain);
+    setBrandDraft(normalizeBrandProfile(domain.domain, domain.brand_profile));
+    setBrandNotes([]);
+  };
+
+  const scanDomainBrand = async () => {
+    if (!brandDomain) return;
+    setScanningBrand(true);
+    setBrandNotes([]);
+    try {
+      const res = await api.extractDomainBrand(brandDomain.id, true);
+      const profile = res.data?.brand_profile as DomainBrandProfile;
+      if (profile) {
+        setBrandDraft(profile);
+        replaceDomain({ id: brandDomain.id, brand_profile: profile });
+      }
+      setBrandNotes(res.data?.notes || []);
+      notify.success(
+        res.data?.scanned ? "Website brand scanned!" : "Smart defaults loaded",
+        `Extracted colors and product description for ${brandDomain.domain}.`
+      );
+    } catch (err) {
+      notify.error("Brand scan failed", errorMessage(err));
+    } finally {
+      setScanningBrand(false);
+    }
+  };
+
+  const saveDomainBrand = async () => {
+    if (!brandDomain || !brandDraft) return;
+    setSavingBrand(true);
+    try {
+      const res = await api.updateDomainBrand(brandDomain.id, brandDraft as unknown as Record<string, unknown>);
+      if (res.data?.brand_profile) {
+        replaceDomain({ id: brandDomain.id, brand_profile: res.data.brand_profile });
+      }
+      notify.success("Brand kit saved", `${brandDomain.domain} brand theme updated.`);
+    } catch (err) {
+      notify.error("Couldn't save brand kit", errorMessage(err));
+    } finally {
+      setSavingBrand(false);
+    }
+  };
+
+  const generateCoreTemplatesForDomain = async () => {
+    if (!brandDomain || !brandDraft) return;
+    setGeneratingTemplates(true);
+    try {
+      const res = await api.generateBrandedTemplates({
+        domain_ids: [brandDomain.id],
+        categories: ["welcome", "verification", "password_reset", "invoice_receipt"],
+        overwrite_existing: true,
+        status: "published",
+        brand_override: brandDraft as unknown as Record<string, unknown>,
+      });
+      const d = res.data;
+      replaceDomain({ id: brandDomain.id, brand_profile: brandDraft });
+      notify.success(
+        "Branded templates ready!",
+        `${d.created_count + d.updated_count} brand-matched templates created for ${brandDomain.domain}. Open the Templates tab to preview or edit.`
+      );
+      setBrandDomain(null);
+    } catch (err) {
+      notify.error("Couldn't generate templates", errorMessage(err));
+    } finally {
+      setGeneratingTemplates(false);
+    }
+  };
+
+  const handleBulkDomains = async (rawText: string): Promise<BulkImportSummary> => {
+    const res = await api.bulkImportDomains({ csv: rawText });
+    const d = res.data;
+    await load();
+    return {
+      headline: `Processed ${d.total} domain${d.total === 1 ? "" : "s"}`,
+      created: d.created,
+      skipped: d.skipped,
+      failed: d.failed,
+      items: (d.results || []).map((r: { domain: string; status: "created" | "skipped" | "failed"; message?: string }) => ({
+        label: r.domain,
+        status: r.status,
+        message: r.message,
+      })),
+    };
+  };
 
   const load = useCallback(async () => {
     try {
@@ -588,6 +699,9 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
           <Button type="submit" variant="primary" loading={adding} disabled={!newDomain.trim()}>
             <Plus size={15} /> Add domain
           </Button>
+          <Button type="button" variant="secondary" onClick={() => setBulkOpen(true)}>
+            <Upload size={14} /> Bulk import domains
+          </Button>
         </form>
       </PanelCard>
 
@@ -620,7 +734,15 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
                     <tr key={domain.id}>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          <Globe size={15} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                          <span
+                            style={{
+                              width: 10,
+                              height: 10,
+                              borderRadius: 999,
+                              background: domain.brand_profile?.primary_color || "var(--text-muted)",
+                              flexShrink: 0,
+                            }}
+                          />
                           <span style={{ fontWeight: 500, color: "var(--text-primary)" }}>{domain.domain}</span>
                         </div>
                       </td>
@@ -658,6 +780,11 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
                               </Button>
                             </Tooltip>
                           ) : null}
+                          <Tooltip content="Configure brand colors, theme, logo & generate email templates for this domain">
+                            <Button variant="secondary" size="sm" onClick={() => openBrandKit(domain)}>
+                              <Palette size={13} /> Brand
+                            </Button>
+                          </Tooltip>
                           <Tooltip content="View SPF, DKIM, and DMARC records + Auto-configure DNS">
                             <Button variant="secondary" size="sm" onClick={() => setDnsDomain(domain)}>
                               DNS
@@ -1149,6 +1276,169 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
           </div>
         ) : null}
       </Modal>
+
+      {/* Domain Brand Kit & Quick Template Generator Modal */}
+      <Modal
+        open={!!brandDomain && !!brandDraft}
+        onClose={() => !savingBrand && !generatingTemplates && setBrandDomain(null)}
+        size="lg"
+        title={brandDomain ? `Brand Kit · ${brandDomain.domain}` : "Domain Brand Kit"}
+        subtitle="Match your email templates to this product's brand colors, logo, theme, and messaging."
+        footer={
+          brandDomain && brandDraft ? (
+            <>
+              <Button variant="secondary" onClick={() => setBrandDomain(null)} disabled={savingBrand || generatingTemplates}>
+                Close
+              </Button>
+              <Button variant="secondary" onClick={saveDomainBrand} loading={savingBrand} disabled={generatingTemplates}>
+                Save Brand Kit
+              </Button>
+              <Button variant="primary" onClick={generateCoreTemplatesForDomain} loading={generatingTemplates} disabled={savingBrand}>
+                <Sparkles size={14} /> Generate 4 Core Templates
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {brandDomain && brandDraft ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 10,
+                padding: "12px 14px",
+                borderRadius: 10,
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border-subtle)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    background: brandDraft.primary_color,
+                    color: "#ffffff",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontWeight: 700,
+                  }}
+                >
+                  {brandDraft.brand_name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 13.5 }}>{brandDraft.brand_name}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    Scan https://{brandDomain.domain} to pull colors, logo &amp; description automatically
+                  </div>
+                </div>
+              </div>
+              <Button type="button" variant="secondary" size="sm" loading={scanningBrand} onClick={scanDomainBrand}>
+                <RefreshCw size={13} /> Scan Website Brand
+              </Button>
+            </div>
+
+            {brandNotes.length > 0 ? <Alert intent="info">{brandNotes.join(" ")}</Alert> : null}
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <Field label="Brand / Product Name">
+                <input
+                  className="rs-input"
+                  value={brandDraft.brand_name}
+                  onChange={(e) => setBrandDraft({ ...brandDraft, brand_name: e.target.value })}
+                />
+              </Field>
+              <Field label="Email Theme">
+                <select
+                  className="rs-select"
+                  value={brandDraft.theme}
+                  onChange={(e) => setBrandDraft({ ...brandDraft, theme: e.target.value as BrandTheme })}
+                >
+                  <option value="light">Crisp Light Card</option>
+                  <option value="dark">Obsidian Dark Mode</option>
+                  <option value="bold">Bold Brand Hero Banner</option>
+                  <option value="minimal">Minimal Editorial</option>
+                </select>
+              </Field>
+              <Field label="Primary Brand Color">
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <input
+                    type="color"
+                    value={brandDraft.primary_color}
+                    onChange={(e) => setBrandDraft({ ...brandDraft, primary_color: e.target.value })}
+                    style={{ width: 38, height: 36, padding: 2, borderRadius: 8, border: "1px solid var(--border-subtle)", background: "transparent", cursor: "pointer" }}
+                  />
+                  <input
+                    className="rs-input rs-mono"
+                    value={brandDraft.primary_color}
+                    onChange={(e) => setBrandDraft({ ...brandDraft, primary_color: e.target.value })}
+                  />
+                </div>
+              </Field>
+              <Field label="Accent Color">
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <input
+                    type="color"
+                    value={brandDraft.accent_color}
+                    onChange={(e) => setBrandDraft({ ...brandDraft, accent_color: e.target.value })}
+                    style={{ width: 38, height: 36, padding: 2, borderRadius: 8, border: "1px solid var(--border-subtle)", background: "transparent", cursor: "pointer" }}
+                  />
+                  <input
+                    className="rs-input rs-mono"
+                    value={brandDraft.accent_color}
+                    onChange={(e) => setBrandDraft({ ...brandDraft, accent_color: e.target.value })}
+                  />
+                </div>
+              </Field>
+            </div>
+
+            <Field label="What does this product do?">
+              <textarea
+                className="rs-textarea"
+                rows={2}
+                value={brandDraft.product_description}
+                onChange={(e) => setBrandDraft({ ...brandDraft, product_description: e.target.value })}
+              />
+            </Field>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <Field label="Logo URL (optional)">
+                <input
+                  className="rs-input"
+                  value={brandDraft.logo_url}
+                  onChange={(e) => setBrandDraft({ ...brandDraft, logo_url: e.target.value })}
+                  placeholder={`https://${brandDomain.domain}/logo.png`}
+                />
+              </Field>
+              <Field label="Footer Text">
+                <input
+                  className="rs-input"
+                  value={brandDraft.footer_text}
+                  onChange={(e) => setBrandDraft({ ...brandDraft, footer_text: e.target.value })}
+                />
+              </Field>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <BulkImportModal
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="Bulk Import Domains"
+        subtitle="Add up to 50 domains at once (each gets SES DKIM tokens, SNS event tracking, Catch-All inbox, and optional Brand Kit)."
+        placeholder={SAMPLE_DOMAINS_CSV}
+        sampleCsv={SAMPLE_DOMAINS_CSV}
+        sampleFilename="baobab-domains-sample.csv"
+        hint="Paste one domain per line (e.g. pianolingo.online) OR CSV with optional columns: domain,brand_name,product_description,primary_color,theme"
+        submitLabel="Import domains"
+        onImport={handleBulkDomains}
+      />
 
       <ConfirmDialog
         open={!!toDelete}

@@ -9,7 +9,17 @@ import { Button, EmptyState, Field, Modal, Spinner, Switch } from "../ui/primiti
 import StatusBadge from "../ui/StatusBadge";
 import CopyField from "../ui/CopyField";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
 import { errorMessage, useNotify } from "../ui/toast";
+
+const SAMPLE_CONTACTS_CSV = `email,first_name,last_name
+alice@example.com,Alice,Moyo
+bob@example.com,Bob,Ndlovu`;
+
+const SAMPLE_AUDIENCES_CSV = `name
+PianoLingo Students
+Scholaris Parents
+FarmerFlow Growers`;
 
 function parseCsvContacts(raw: string): Array<{ email: string; first_name?: string; last_name?: string }> {
   const lines = raw
@@ -40,6 +50,7 @@ export default function AudiencesTab() {
 
   // Audience modal
   const [createAudienceOpen, setCreateAudienceOpen] = useState(false);
+  const [bulkAudiencesOpen, setBulkAudiencesOpen] = useState(false);
   const [audienceName, setAudienceName] = useState("");
   const [creatingAudience, setCreatingAudience] = useState(false);
   const [audienceToDelete, setAudienceToDelete] = useState<Audience | null>(null);
@@ -57,8 +68,6 @@ export default function AudiencesTab() {
 
   // CSV Import modal
   const [importOpen, setImportOpen] = useState(false);
-  const [csvText, setCsvText] = useState("email,first_name,last_name\n");
-  const [importing, setImporting] = useState(false);
 
   const loadAudiences = useCallback(async () => {
     setLoading(true);
@@ -173,27 +182,29 @@ export default function AudiencesTab() {
     }
   };
 
-  const handleImport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedAudience) return;
-    const parsed = parseCsvContacts(csvText);
+  const handleBulkContactsImport = async (rawText: string): Promise<BulkImportSummary> => {
+    if (!selectedAudience) throw new Error("No audience selected");
+    const parsed = parseCsvContacts(rawText);
     if (parsed.length === 0) {
-      notify.error("No valid contacts found", "Use format: email,first_name,last_name");
-      return;
+      throw new Error("No valid contacts found. Use format: email,first_name,last_name");
     }
-    setImporting(true);
-    try {
-      const res = await api.importContacts(selectedAudience.id, parsed);
-      notify.success(`Imported ${res.imported} contact(s)`);
-      setImportOpen(false);
-      setCsvText("email,first_name,last_name\n");
-      loadContacts(selectedAudience.id);
-      loadAudiences();
-    } catch (error) {
-      notify.error("Import failed", errorMessage(error));
-    } finally {
-      setImporting(false);
-    }
+    const res = await api.importContacts(selectedAudience.id, parsed);
+    await Promise.all([loadContacts(selectedAudience.id), loadAudiences()]);
+    return {
+      headline: `Imported contacts into ${selectedAudience.name}`,
+      imported: res.imported ?? parsed.length,
+    };
+  };
+
+  const handleBulkAudiencesImport = async (rawText: string): Promise<BulkImportSummary> => {
+    const res = await api.bulkImportAudiences({ text: rawText });
+    const d = res.data;
+    await loadAudiences();
+    return {
+      headline: `Processed ${d.total} audience${d.total === 1 ? "" : "s"}`,
+      created: d.created,
+      skipped: d.skipped,
+    };
   };
 
   const csvCell = (val: string) => {
@@ -383,34 +394,18 @@ export default function AudiencesTab() {
         </Modal>
 
         {/* CSV Import Modal */}
-        <Modal
+        <BulkImportModal
           open={importOpen}
-          onClose={() => !importing && setImportOpen(false)}
-          size="lg"
-          title="Import Contacts via CSV"
-          subtitle="Paste CSV rows with columns: email,first_name,last_name"
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setImportOpen(false)} disabled={importing}>
-                Cancel
-              </Button>
-              <Button type="submit" form="import-csv-form" variant="primary" loading={importing}>
-                Import contacts
-              </Button>
-            </>
-          }
-        >
-          <form id="import-csv-form" onSubmit={handleImport} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <Field label="CSV Data" required hint="Duplicate emails will update existing contact names.">
-              <textarea
-                className="rs-textarea rs-mono"
-                rows={10}
-                value={csvText}
-                onChange={(e) => setCsvText(e.target.value)}
-              />
-            </Field>
-          </form>
-        </Modal>
+          onClose={() => setImportOpen(false)}
+          title={`Bulk Import Contacts into ${selectedAudience.name}`}
+          subtitle="Upload a CSV file or paste rows with columns: email,first_name,last_name"
+          placeholder={SAMPLE_CONTACTS_CSV}
+          sampleCsv={SAMPLE_CONTACTS_CSV}
+          sampleFilename="baobab-contacts-sample.csv"
+          hint="Duplicate emails will automatically update existing contact names."
+          submitLabel="Import contacts"
+          onImport={handleBulkContactsImport}
+        />
       </>
     );
   }
@@ -422,9 +417,14 @@ export default function AudiencesTab() {
         title="Audiences"
         description="Group your contacts into lists for Broadcasts and manage subscriber preferences."
         actions={
-          <Button variant="primary" onClick={() => setCreateAudienceOpen(true)}>
-            <Plus size={15} /> Create audience
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setBulkAudiencesOpen(true)}>
+              <Upload size={14} /> Bulk import
+            </Button>
+            <Button variant="primary" onClick={() => setCreateAudienceOpen(true)}>
+              <Plus size={15} /> Create audience
+            </Button>
+          </>
         }
       />
 
@@ -517,6 +517,19 @@ export default function AudiencesTab() {
           </Field>
         </form>
       </Modal>
+
+      <BulkImportModal
+        open={bulkAudiencesOpen}
+        onClose={() => setBulkAudiencesOpen(false)}
+        title="Bulk Create Audiences"
+        subtitle="Create up to 100 subscriber audiences at once from a CSV / TXT file or pasted list."
+        placeholder={SAMPLE_AUDIENCES_CSV}
+        sampleCsv={SAMPLE_AUDIENCES_CSV}
+        sampleFilename="baobab-audiences-sample.csv"
+        hint="Enter one audience name per line or upload a CSV with a 'name' column."
+        submitLabel="Create audiences"
+        onImport={handleBulkAudiencesImport}
+      />
 
       <ConfirmDialog
         open={!!audienceToDelete}

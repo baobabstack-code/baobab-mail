@@ -122,6 +122,7 @@ psql "$DATABASE_URL" -f migrations/2026-12-04-suppressions.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-saas-billing-auth.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-domain-reseller-beta.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-inboxes.sql
+psql "$DATABASE_URL" -f migrations/2026-12-04-brand-kits-and-domain-templates.sql
 ```
 
 ### 4. Run dev server, tests & production build

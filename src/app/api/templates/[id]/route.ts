@@ -7,6 +7,8 @@ import { extractTemplateVariables } from "@/lib/template-engine";
 const updateTemplateSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   alias: z.string().max(255).optional().nullable(),
+  domain_id: z.string().uuid().optional().nullable(),
+  category: z.string().max(64).optional(),
   subject: z.string().max(500).optional(),
   from_email: z.string().max(255).optional().nullable(),
   html_content: z.string().optional(),
@@ -37,7 +39,13 @@ export async function GET(
   }
   const { id } = await params;
 
-  const result = await query("SELECT * FROM templates WHERE id = $1 AND user_id = $2", [id, auth.userId]);
+  const result = await query(
+    `SELECT t.*, d.domain AS domain_name, d.brand_profile->>'primary_color' AS brand_primary_color
+       FROM templates t
+       LEFT JOIN domains d ON t.domain_id = d.id
+      WHERE t.id = $1 AND t.user_id = $2`,
+    [id, auth.userId]
+  );
   if (result.rows.length === 0) {
     return cors(NextResponse.json({ error: "Template not found" }, { status: 404 }));
   }
@@ -64,6 +72,22 @@ export async function PATCH(
     const cur = existing.rows[0];
     const body = updateTemplateSchema.parse(await request.json());
 
+    let nextDomainId = cur.domain_id ?? null;
+    if (body.domain_id !== undefined) {
+      if (body.domain_id === null) {
+        nextDomainId = null;
+      } else {
+        const domCheck = await query("SELECT id FROM domains WHERE id = $1 AND user_id = $2 LIMIT 1", [
+          body.domain_id,
+          auth.userId,
+        ]);
+        if (domCheck.rows.length === 0) {
+          return cors(NextResponse.json({ error: "Selected domain not found" }, { status: 404 }));
+        }
+        nextDomainId = body.domain_id;
+      }
+    }
+
     const nextSubject = body.subject ?? cur.subject;
     const nextHtml = body.html_content ?? cur.html_content;
     const nextText = body.text_content !== undefined ? body.text_content : cur.text_content;
@@ -78,17 +102,22 @@ export async function PATCH(
       `UPDATE templates
           SET name = $1,
               alias = $2,
-              subject = $3,
-              from_email = $4,
-              html_content = $5,
-              text_content = $6,
-              variables = $7,
-              status = $8
-        WHERE id = $9 AND user_id = $10
+              domain_id = $3,
+              category = $4,
+              subject = $5,
+              from_email = $6,
+              html_content = $7,
+              text_content = $8,
+              variables = $9,
+              status = $10,
+              updated_at = NOW()
+        WHERE id = $11 AND user_id = $12
         RETURNING *`,
       [
         body.name?.trim() ?? cur.name,
         body.alias !== undefined ? body.alias : cur.alias,
+        nextDomainId,
+        body.category ?? cur.category ?? "custom",
         nextSubject,
         body.from_email !== undefined ? body.from_email : cur.from_email,
         nextHtml,

@@ -290,7 +290,7 @@ export default function DocsPageBody() {
               ))}
               <div style={{ height: 1, background: "var(--border-subtle)", margin: "10px 4px" }} />
               <LinkButton href="/docs/swagger" variant="secondary" size="sm" icon={<Play size={13} />}>
-                All 74 endpoints in Swagger UI
+                All 82 endpoints in Swagger UI
               </LinkButton>
               <LinkButton href="/login?mode=signup" variant="primary" size="sm" icon={<ArrowRight size={13} />} iconPosition="after">
                 Get your API key

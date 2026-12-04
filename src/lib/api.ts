@@ -572,6 +572,65 @@ class ApiClient {
     return this.request(`/inboxes/messages/${id}/reply`, { method: "POST", body: JSON.stringify(data) });
   }
 
+  // Domain Brand Kits & Branded Template Generator
+  async getDomainBrand(domainId: string) {
+    return this.request(`/domains/${domainId}/brand`);
+  }
+
+  async updateDomainBrand(domainId: string, data: Record<string, unknown>) {
+    return this.request(`/domains/${domainId}/brand`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async extractDomainBrand(domainId: string, save = true) {
+    return this.request(`/domains/${domainId}/brand/extract`, {
+      method: "POST",
+      body: JSON.stringify({ save }),
+    });
+  }
+
+  async generateBrandedTemplates(data: {
+    domain_ids: string[];
+    categories: string[];
+    auto_scan_missing?: boolean;
+    overwrite_existing?: boolean;
+    status?: "draft" | "published";
+    brand_override?: Record<string, unknown>;
+  }) {
+    return this.request("/templates/generate", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  // Platform-Wide Bulk Import Endpoints
+  async bulkImportDomains(payload: { domains?: unknown[]; csv?: string; text?: string }) {
+    return this.request("/domains/bulk", { method: "POST", body: JSON.stringify(payload) });
+  }
+
+  async bulkImportTemplates(payload: { templates?: unknown[]; csv?: string }) {
+    return this.request("/templates/bulk", { method: "POST", body: JSON.stringify(payload) });
+  }
+
+  async bulkImportAudiences(payload: { audiences?: unknown[]; csv?: string; text?: string }) {
+    return this.request("/audiences/bulk", { method: "POST", body: JSON.stringify(payload) });
+  }
+
+  async bulkImportInboxes(payload: { inboxes?: unknown[]; csv?: string; text?: string }) {
+    return this.request("/inboxes/bulk", { method: "POST", body: JSON.stringify(payload) });
+  }
+
+  async bulkImportSuppressions(payload: {
+    suppressions?: unknown[];
+    csv?: string;
+    text?: string;
+    default_reason?: string;
+  }) {
+    return this.request("/suppressions/bulk", { method: "POST", body: JSON.stringify(payload) });
+  }
+
   // Provider
   async getProvider(): Promise<{
     data: { name: "ses" | "brevo"; label: string; smtpMode: "per-domain" | "shared" };

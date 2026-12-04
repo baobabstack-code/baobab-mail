@@ -88,6 +88,7 @@ export interface Domain {
     port: number;
     domain?: string;
   };
+  brand_profile?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }
@@ -186,6 +187,10 @@ export interface TemplateVariable {
 export interface Template {
   id: string;
   user_id: string;
+  domain_id?: string | null;
+  domain_name?: string | null;
+  brand_primary_color?: string | null;
+  category?: string | null;
   name: string;
   alias?: string | null;
   subject: string;

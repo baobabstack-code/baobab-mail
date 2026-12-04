@@ -22,6 +22,7 @@ import {
   Sparkles,
   Star,
   Trash2,
+  Upload,
   Webhook,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -29,7 +30,13 @@ import { site } from "@/config/site";
 import { PageHeader, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import CopyField from "../ui/CopyField";
+import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
 import { errorMessage, useNotify } from "../ui/toast";
+
+const SAMPLE_INBOXES_CSV = `address,display_name,forward_to
+hello@pianolingo.online,PianoLingo Hello,
+support@pianolingo.online,PianoLingo Support,
+billing@baobabstack.co.zw,Baobab Billing,`;
 
 interface DomainOption {
   id: string;
@@ -162,6 +169,7 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
   // Drawers & Modals
   const [manageOpen, setManageOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [editingInbox, setEditingInbox] = useState<InboxItem | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [savingInbox, setSavingInbox] = useState(false);
@@ -430,6 +438,9 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
               disabled={loadingInboxes || loadingMessages}
             >
               <RefreshCw size={14} />
+            </Button>
+            <Button variant="secondary" onClick={() => setBulkOpen(true)} disabled={domains.length === 0}>
+              <Upload size={14} /> Bulk import
             </Button>
             <Button variant="primary" onClick={openCreateModal} disabled={domains.length === 0}>
               <Plus size={14} /> New inbox
@@ -1183,6 +1194,36 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
           <CopyField label="Inbound Webhook Endpoint (Platform)" value={inboundWebhookUrl} />
         </div>
       </Modal>
+
+      <BulkImportModal
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="Bulk Import Mailboxes"
+        subtitle="Create up to 100 dedicated mailboxes across your domains from a CSV file or pasted list."
+        placeholder={SAMPLE_INBOXES_CSV}
+        sampleCsv={SAMPLE_INBOXES_CSV}
+        sampleFilename="baobab-mailboxes-sample.csv"
+        hint="CSV columns: address,display_name,forward_to (or one email address per line for domains in your workspace)."
+        submitLabel="Import mailboxes"
+        onImport={async (rawText): Promise<BulkImportSummary> => {
+          const res = await api.bulkImportInboxes({ csv: rawText });
+          const d = res.data;
+          await loadBase();
+          return {
+            headline: `Processed ${d.total} mailbox${d.total === 1 ? "" : "es"}`,
+            created: d.created,
+            skipped: d.skipped,
+            failed: d.failed,
+            items: (d.results || []).map(
+              (r: { address: string; status: "created" | "skipped" | "failed"; message?: string }) => ({
+                label: r.address,
+                status: r.status,
+                message: r.message,
+              })
+            ),
+          };
+        }}
+      />
     </>
   );
 }
