@@ -117,7 +117,6 @@ export async function POST(request: NextRequest) {
       const domainName = String(raw.domainName || "").trim().toLowerCase();
       const action: "register" | "renew" | "transfer" =
         raw.action === "renew" || raw.action === "transfer" ? raw.action : "register";
-      const years = Math.max(1, Math.min(10, Math.floor(Number(raw.years) || 1)));
       const tld = extractTld(domainName);
       const pricing = pricingMap.get(tld);
 
@@ -126,6 +125,10 @@ export async function POST(request: NextRequest) {
           NextResponse.json({ error: `Unsupported or inactive extension for ${domainName}` }, { status: 400 })
         );
       }
+
+      const minYears = Math.max(1, Number(pricing.min_years) || 1);
+      const maxYears = Math.max(minYears, Math.min(10, Number(pricing.max_years) || 10));
+      const years = Math.max(minYears, Math.min(maxYears, Math.floor(Number(raw.years) || minYears)));
 
       const regYear1 = Number(pricing.retail_register_price);
       const renewYear = Number(pricing.retail_renew_price);

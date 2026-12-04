@@ -264,4 +264,48 @@ describe("DnaRegistrarProvider (DNA REST API v1 compliance)", () => {
     expect(ren.expirationDate).toBe("2028-10-30T12:04:17");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+  it("computes per-year wholesale cost from minRegistrationPeriod on unsorted catalogue prices", async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      text: async () =>
+        JSON.stringify({
+          items: [
+            {
+              name: "ai",
+              minRegistrationPeriod: 2,
+              maxRegistrationPeriod: 10,
+              isPrivacyAvailable: true,
+              isRequireDocument: false,
+              prices: [
+                {
+                  priceGroup: "Reseller",
+                  register: [
+                    { period: 4, price: 399.6, currency: "USD" },
+                    { period: 2, price: 199.8, currency: "USD" },
+                  ],
+                  renew: [{ period: 2, price: 199.8, currency: "USD" }],
+                  transfer: [{ period: 2, price: 199.8, currency: "USD" }],
+                },
+              ],
+            },
+          ],
+        }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const dna = new DnaRegistrarProvider({ apiKey: "test-key", resellerId: "reseller-guid" });
+    const items = await dna.fetchTldCatalogue("ai");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      tld: ".ai",
+      minYears: 2,
+      maxYears: 10,
+      wholesaleRegister: 99.9,
+      wholesaleRenew: 99.9,
+      wholesaleTransfer: 99.9,
+    });
+  });
 });

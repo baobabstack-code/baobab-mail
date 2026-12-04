@@ -108,6 +108,11 @@ export async function POST(request: NextRequest) {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
            ON CONFLICT (tld) DO UPDATE SET
              wholesale_cost = EXCLUDED.wholesale_cost,
+             retail_register_price = GREATEST(tld_pricing.retail_register_price, EXCLUDED.retail_register_price),
+             retail_renew_price = GREATEST(tld_pricing.retail_renew_price, EXCLUDED.retail_renew_price),
+             retail_transfer_price = GREATEST(tld_pricing.retail_transfer_price, EXCLUDED.retail_transfer_price),
+             min_years = EXCLUDED.min_years,
+             max_years = EXCLUDED.max_years,
              is_privacy_available = EXCLUDED.is_privacy_available,
              updated_at = NOW()`,
           [

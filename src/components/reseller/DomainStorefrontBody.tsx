@@ -49,6 +49,7 @@ interface CartItem {
   registerPrice: number;
   renewPrice: number;
   isPremium: boolean;
+  minYears: number;
   maxYears: number;
 }
 
@@ -179,15 +180,17 @@ export default function DomainStorefrontBody() {
     if (inCart(item.domainName)) {
       persistCart(cart.filter((c) => c.domainName !== item.domainName));
     } else {
+      const minYrs = Math.max(1, item.minYears || 1);
       persistCart([
         ...cart,
         {
           domainName: item.domainName,
           tld: item.tld,
-          years: 1,
+          years: minYrs,
           registerPrice: item.registerPrice,
           renewPrice: item.renewPrice,
           isPremium: item.isPremium,
+          minYears: minYrs,
           maxYears: item.maxYears,
         },
       ]);
@@ -269,7 +272,12 @@ export default function DomainStorefrontBody() {
         sandboxCheckoutEnabled: Boolean(orderData.sandboxCheckoutEnabled),
         providerMode: orderData.providerMode || "mock",
       });
-      notify.success("Order created", "Complete sandbox payment to provision your domains.");
+      notify.success(
+        "Order created",
+        orderData.sandboxCheckoutEnabled
+          ? "Complete sandbox payment to provision your domains."
+          : "Order saved. Connect Stripe to collect live payment and register domains."
+      );
     } catch (err) {
       notify.error("Checkout error", errorMessage(err));
     } finally {
@@ -579,11 +587,15 @@ export default function DomainStorefrontBody() {
                     disabled={item.isPremium}
                     onChange={(e) => updateYears(item.domainName, Number(e.target.value))}
                   >
-                    {Array.from({ length: Math.min(5, item.maxYears || 5) }, (_, i) => i + 1).map((yr) => (
-                      <option key={yr} value={yr}>
-                        {yr} year{yr === 1 ? "" : "s"}
-                      </option>
-                    ))}
+                    {(() => {
+                      const minYr = Math.max(1, item.minYears || 1);
+                      const maxYr = Math.max(minYr, Math.min(5, item.maxYears || 5));
+                      return Array.from({ length: maxYr - minYr + 1 }, (_, i) => minYr + i).map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr} year{yr === 1 ? "" : "s"}
+                        </option>
+                      ));
+                    })()}
                   </select>
                   <span style={{ fontWeight: 600 }}>${calcItemTotal(item).toFixed(2)}</span>
                 </div>

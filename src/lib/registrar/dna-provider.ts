@@ -282,7 +282,7 @@ export class DnaRegistrarProvider implements RegistrarProvider {
         const key = info.domainName.trim().toLowerCase();
         resultMap.set(key, {
           domainName: key,
-          tld: info.tld,
+          tld: (info.tld || "").trim().toLowerCase(),
           status: info.status,
           available: info.status === "AVAILABLE",
           isPremium: Boolean(info.isPremium),
@@ -585,17 +585,28 @@ export class DnaRegistrarProvider implements RegistrarProvider {
       .map((item) => {
         const rawTld = (item.tld || item.name || "").trim().toLowerCase();
         const tld = rawTld.startsWith(".") ? rawTld : `.${rawTld}`;
+        const minYears = Math.max(1, item.minRegistrationPeriod || 1);
         const priceGroup = item.prices?.[0];
-        const reg1 = priceGroup?.register?.find((p) => p.period === 1) || priceGroup?.register?.[0];
-        const ren1 = priceGroup?.renew?.find((p) => p.period === 1) || priceGroup?.renew?.[0];
-        const trn1 = priceGroup?.transfer?.find((p) => p.period === 1) || priceGroup?.transfer?.[0];
+        const pickBase = (arr?: Array<{ period: number; price: number; currency?: string }>) => {
+          if (!arr || arr.length === 0) return undefined;
+          const sorted = [...arr].sort((a, b) => a.period - b.period);
+          return sorted.find((p) => p.period === minYears) || sorted[0];
+        };
+        const toPerYear = (entry?: { period: number; price: number; currency?: string }) =>
+          entry && typeof entry.price === "number" && entry.period > 0
+            ? Math.round((entry.price / entry.period) * 100) / 100
+            : undefined;
+
+        const regBase = pickBase(priceGroup?.register);
+        const renBase = pickBase(priceGroup?.renew);
+        const trnBase = pickBase(priceGroup?.transfer);
         return {
           tld,
-          wholesaleRegister: reg1?.price,
-          wholesaleRenew: ren1?.price,
-          wholesaleTransfer: trn1?.price,
-          currency: reg1?.currency || "USD",
-          minYears: item.minRegistrationPeriod || 1,
+          wholesaleRegister: toPerYear(regBase),
+          wholesaleRenew: toPerYear(renBase),
+          wholesaleTransfer: toPerYear(trnBase),
+          currency: regBase?.currency || "USD",
+          minYears,
           maxYears: item.maxRegistrationPeriod || 10,
           isPrivacyAvailable: Boolean(item.isPrivacyAvailable),
           isDocumentRequired: Boolean(item.isRequireDocument),
