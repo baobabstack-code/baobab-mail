@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyJWT } from "@/lib/auth";
+import { resolveRequestAuth, cors } from "@/lib/middleware";
 import {
   getDomainById,
   refreshDomainDnsRecords,
@@ -7,35 +7,22 @@ import {
 } from "@/lib/domains";
 import { verifyDomainOwnership } from "@/lib/digitalocean";
 
-function cors(response: NextResponse) {
-  response.headers.set("Access-Control-Allow-Origin", "*");
-  response.headers.set(
-    "Access-Control-Allow-Methods",
-    "GET, POST, PUT, DELETE, OPTIONS"
-  );
-  response.headers.set(
-    "Access-Control-Allow-Headers",
-    "Content-Type, Authorization"
-  );
-  return response;
+export async function OPTIONS() {
+  return cors(new NextResponse(null, { status: 200 }));
 }
 
 /**
- * Refresh a domain's DNS records from the email provider, store them,
- * and push them to DigitalOcean when the domain is hosted there.
+ * Refresh a domain's required DNS records (SPF, DKIM, DMARC, verification)
+ * and optionally auto-sync them if the domain is managed via DigitalOcean.
  * POST /api/domains/:id/retry-dns
  */
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (request.method === "OPTIONS") {
-    return cors(new NextResponse(null, { status: 200 }));
-  }
-
   try {
-    const authHeader = request.headers.get("authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    const auth = await resolveRequestAuth(request);
+    if (!auth) {
       return cors(
         NextResponse.json(
           { error: "Missing or invalid authorization header" },
@@ -44,16 +31,9 @@ export async function POST(
       );
     }
 
-    const user = verifyJWT(authHeader.substring(7));
-    if (!user) {
-      return cors(
-        NextResponse.json({ error: "Invalid or expired token" }, { status: 401 })
-      );
-    }
-
     const { id } = await params;
     const domain = await getDomainById(id);
-    if (!domain || domain.user_id !== user.id) {
+    if (!domain || domain.user_id !== auth.userId) {
       return cors(
         NextResponse.json({ error: "Domain not found" }, { status: 404 })
       );
@@ -64,20 +44,19 @@ export async function POST(
     try {
       const dnsRecords = await refreshDomainDnsRecords(domain);
 
-      if (!(await verifyDomainOwnership(domainName))) {
-        return cors(
-          NextResponse.json(
-            {
-              success: false,
-              error: `Domain ${domainName} not found in your DigitalOcean account. Please add it first.`,
-              data: { domain: domainName, dnsRecords },
-            },
-            { status: 400 }
-          )
-        );
-      }
+      let createdRecords: unknown[] = [];
+      let setupInstructions =
+        "Publish the DNS records below at your DNS provider (Cloudflare, Namecheap, GoDaddy, Route 53, etc.), then click Verify.";
+      let message = `DNS records refreshed for ${domainName}.`;
 
-      const dns = await syncDnsToDigitalOcean(domainName, dnsRecords);
+      if (process.env.DO_API_TOKEN && (await verifyDomainOwnership(domainName))) {
+        const dns = await syncDnsToDigitalOcean(domainName, dnsRecords);
+        createdRecords = dns.records;
+        setupInstructions = dns.instructions;
+        if (dns.records.length > 0) {
+          message = `DNS records refreshed and synced (${dns.records.length} records).`;
+        }
+      }
 
       return cors(
         NextResponse.json({
@@ -85,14 +64,14 @@ export async function POST(
           data: {
             domain: domainName,
             dnsRecords,
-            createdRecords: dns.records,
-            setupInstructions: dns.instructions,
+            createdRecords,
+            setupInstructions,
           },
-          message: `DNS setup completed for ${domainName}. Synced ${dns.records.length} records.`,
+          message,
         })
       );
     } catch (error: unknown) {
-      console.error(`DNS retry failed for ${domainName}:`, error);
+      console.error(`DNS refresh failed for ${domainName}:`, error);
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       return cors(

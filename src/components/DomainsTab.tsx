@@ -362,7 +362,7 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
           dnsDomain ? (
             <>
               <Button variant="secondary" loading={busyId === dnsDomain.id} onClick={() => refreshDns(dnsDomain)}>
-                <RefreshCw size={14} /> Sync / Auto-DNS
+                <RefreshCw size={14} /> Refresh records
               </Button>
               <Button variant="primary" loading={busyId === dnsDomain.id} onClick={() => verify(dnsDomain)}>
                 <CheckCircle2 size={14} /> Verify domain
@@ -381,7 +381,7 @@ export default function DomainsTab({ provider }: { provider?: ProviderInfo | nul
             </div>
             {(dnsDomain.dns_records || []).length === 0 ? (
               <Alert intent="warning">
-                No DNS records were returned yet. Click Sync / Auto-DNS to re-fetch from {providerLabel}.
+                No DNS records were returned yet. Click Refresh records to fetch the latest records.
               </Alert>
             ) : (
               dnsDomain.dns_records.map((rec, idx) => (
