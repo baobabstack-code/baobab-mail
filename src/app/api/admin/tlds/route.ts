@@ -1,0 +1,178 @@
+import { NextRequest, NextResponse } from "next/server";
+import { query } from "@/lib/database";
+import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { getRegistrarProvider, isResellerAdmin, normalizeTld } from "@/lib/registrar";
+
+export async function OPTIONS() {
+  return cors(new NextResponse(null, { status: 200 }));
+}
+
+export async function GET(request: NextRequest) {
+  const auth = await resolveRequestAuth(request);
+  if (!auth) {
+    return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
+  }
+
+  const allowed = await isResellerAdmin(auth.userId);
+  if (!allowed) {
+    return cors(NextResponse.json({ error: "Admin access required" }, { status: 403 }));
+  }
+
+  try {
+    const [tldsRes, ordersRes] = await Promise.all([
+      query("SELECT * FROM tld_pricing ORDER BY is_active DESC, tld ASC"),
+      query(
+        `SELECT o.id, o.total_amount, o.currency, o.payment_status, o.provider_mode, o.refund_flagged, o.created_at,
+                u.email AS user_email,
+                COALESCE(
+                  json_agg(
+                    json_build_object(
+                      'domain_name', oi.domain_name,
+                      'action', oi.action,
+                      'years', oi.years,
+                      'price', oi.price,
+                      'provisioning_status', oi.provisioning_status,
+                      'error_code', oi.error_code,
+                      'error_message', oi.error_message
+                    ) ORDER BY oi.created_at ASC
+                  ) FILTER (WHERE oi.id IS NOT NULL),
+                  '[]'::json
+                ) AS items
+           FROM orders o
+           JOIN users u ON o.user_id = u.id
+           LEFT JOIN order_items oi ON oi.order_id = o.id
+          GROUP BY o.id, u.email
+          ORDER BY o.created_at DESC
+          LIMIT 30`
+      ),
+    ]);
+
+    const provider = getRegistrarProvider();
+    return cors(
+      NextResponse.json({
+        success: true,
+        data: {
+          provider: provider.name,
+          mode: provider.mode,
+          canSyncCatalogue: typeof provider.fetchTldCatalogue === "function",
+          tlds: tldsRes.rows,
+          recentOrders: ordersRes.rows,
+        },
+      })
+    );
+  } catch (error) {
+    console.error("GET /api/admin/tlds error:", error);
+    return cors(NextResponse.json({ error: "Failed to load admin pricing data" }, { status: 500 }));
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await resolveRequestAuth(request);
+  if (!auth) {
+    return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
+  }
+
+  const allowed = await isResellerAdmin(auth.userId);
+  if (!allowed) {
+    return cors(NextResponse.json({ error: "Admin access required" }, { status: 403 }));
+  }
+
+  try {
+    const body = await request.json();
+
+    // Optional action: sync wholesale costs from DomainNameAPI live/OTE TLD catalogue
+    if (body.action === "sync_catalogue") {
+      const provider = getRegistrarProvider();
+      if (!provider.fetchTldCatalogue) {
+        return cors(
+          NextResponse.json(
+            { error: "TLD catalogue sync requires DomainNameAPI credentials (DNA_API_KEY + DNA_RESELLER_ID)." },
+            { status: 400 }
+          )
+        );
+      }
+
+      const markupMultiplier = Math.max(1.05, Number(body.markupMultiplier) || 1.25);
+      const catalogue = await provider.fetchTldCatalogue(body.filterText ? String(body.filterText) : undefined);
+      let synced = 0;
+
+      for (const item of catalogue.slice(0, 50)) {
+        if (typeof item.wholesaleRegister !== "number" || item.wholesaleRegister <= 0) continue;
+        const reg = Math.round(item.wholesaleRegister * markupMultiplier * 100) / 100;
+        const ren = Math.round((item.wholesaleRenew ?? item.wholesaleRegister) * markupMultiplier * 100) / 100;
+        const trn = Math.round((item.wholesaleTransfer ?? item.wholesaleRegister) * markupMultiplier * 100) / 100;
+
+        await query(
+          `INSERT INTO tld_pricing
+             (tld, wholesale_cost, retail_register_price, retail_renew_price, retail_transfer_price, currency, min_years, max_years, is_privacy_available, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
+           ON CONFLICT (tld) DO UPDATE SET
+             wholesale_cost = EXCLUDED.wholesale_cost,
+             is_privacy_available = EXCLUDED.is_privacy_available,
+             updated_at = NOW()`,
+          [
+            item.tld,
+            item.wholesaleRegister,
+            reg,
+            ren,
+            trn,
+            item.currency || "USD",
+            item.minYears,
+            item.maxYears,
+            item.isPrivacyAvailable,
+          ]
+        );
+        synced++;
+      }
+
+      return cors(NextResponse.json({ success: true, synced }));
+    }
+
+    const tld = normalizeTld(String(body.tld || ""));
+    if (!/^\.[a-z0-9-]+(\.[a-z0-9-]+)?$/.test(tld)) {
+      return cors(NextResponse.json({ error: "Enter a valid TLD such as .com or .co.zw" }, { status: 400 }));
+    }
+
+    const wholesale_cost = Number(body.wholesale_cost);
+    const retail_register_price = Number(body.retail_register_price);
+    const retail_renew_price = Number(body.retail_renew_price);
+    const retail_transfer_price = Number(body.retail_transfer_price ?? retail_register_price);
+
+    if (
+      [wholesale_cost, retail_register_price, retail_renew_price, retail_transfer_price].some(
+        (n) => Number.isNaN(n) || n < 0
+      )
+    ) {
+      return cors(NextResponse.json({ error: "All pricing fields must be valid non-negative numbers." }, { status: 400 }));
+    }
+
+    const ins = await query(
+      `INSERT INTO tld_pricing
+         (tld, wholesale_cost, retail_register_price, retail_renew_price, retail_transfer_price, is_privacy_available, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (tld) DO UPDATE SET
+         wholesale_cost = EXCLUDED.wholesale_cost,
+         retail_register_price = EXCLUDED.retail_register_price,
+         retail_renew_price = EXCLUDED.retail_renew_price,
+         retail_transfer_price = EXCLUDED.retail_transfer_price,
+         is_privacy_available = EXCLUDED.is_privacy_available,
+         is_active = EXCLUDED.is_active,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        tld,
+        wholesale_cost,
+        retail_register_price,
+        retail_renew_price,
+        retail_transfer_price,
+        body.is_privacy_available !== false,
+        body.is_active !== false,
+      ]
+    );
+
+    return cors(NextResponse.json({ success: true, data: { tld: ins.rows[0] } }, { status: 201 }));
+  } catch (error) {
+    console.error("POST /api/admin/tlds error:", error);
+    return cors(NextResponse.json({ error: "Failed to save TLD pricing" }, { status: 500 }));
+  }
+}

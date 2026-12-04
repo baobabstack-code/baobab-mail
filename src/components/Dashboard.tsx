@@ -335,6 +335,24 @@ export default function Dashboard() {
         </button>
 
         <Link
+          href="/domains-beta"
+          className="rs-nav-item"
+          style={{ textDecoration: "none", fontSize: 12.5 }}
+        >
+          <ExternalLink size={14} />
+          <span>Domain Store (Beta)</span>
+        </Link>
+
+        <Link
+          href="/dashboard"
+          className="rs-nav-item"
+          style={{ textDecoration: "none", fontSize: 12.5 }}
+        >
+          <ExternalLink size={14} />
+          <span>My Domains (Beta)</span>
+        </Link>
+
+        <Link
           href="/docs"
           className="rs-nav-item"
           style={{ textDecoration: "none", fontSize: 12.5 }}

@@ -1,0 +1,840 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Globe,
+  Lock,
+  Plus,
+  Search,
+  ShieldCheck,
+  ShoppingCart,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { api } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { SiteShell } from "../ui/SiteChrome";
+import { Container, PanelCard } from "../ui/Layout";
+import { Alert, Badge, Button, Drawer, Field, Modal, Spinner } from "../ui/primitives";
+import { errorMessage, useNotify } from "../ui/toast";
+
+const CART_STORAGE_KEY = "baobab-domain-cart-v1";
+
+interface SearchResult {
+  domainName: string;
+  tld: string;
+  status: string;
+  available: boolean;
+  isPremium: boolean;
+  isDocumentRequired: boolean;
+  registerPrice: number;
+  renewPrice: number;
+  transferPrice: number;
+  currency: string;
+  minYears: number;
+  maxYears: number;
+  isPrivacyAvailable: boolean;
+  reason?: string | null;
+}
+
+interface CartItem {
+  domainName: string;
+  tld: string;
+  years: number;
+  registerPrice: number;
+  renewPrice: number;
+  isPremium: boolean;
+  maxYears: number;
+}
+
+interface RegistrantForm {
+  id?: string;
+  first_name: string;
+  last_name: string;
+  organization: string;
+  email: string;
+  phone_country_code: string;
+  phone: string;
+  address1: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+}
+
+interface ProvisionSummary {
+  orderId: string;
+  completedCount: number;
+  failedCount: number;
+  refundFlagged: boolean;
+  items: Array<{
+    domain_name: string;
+    provisioning_status: string;
+    error_message?: string | null;
+  }>;
+}
+
+function calcItemTotal(item: CartItem): number {
+  if (item.years <= 1) return item.registerPrice;
+  return Math.round((item.registerPrice + item.renewPrice * (item.years - 1)) * 100) / 100;
+}
+
+export default function DomainStorefrontBody() {
+  const { user } = useAuth();
+  const notify = useNotify();
+
+  const [queryText, setQueryText] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [providerMeta, setProviderMeta] = useState<{ provider: string; mode: string } | null>(null);
+
+  // Persistent Shopping Cart
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  // Checkout & ICANN Registrant Modal
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [loadingContact, setLoadingContact] = useState(false);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<{
+    orderId: string;
+    totalAmount: number;
+    checkoutUrl: string | null;
+    sandboxCheckoutEnabled: boolean;
+    providerMode: string;
+  } | null>(null);
+  const [confirmingSandbox, setConfirmingSandbox] = useState(false);
+  const [provisionResult, setProvisionResult] = useState<ProvisionSummary | null>(null);
+
+  const [contact, setContact] = useState<RegistrantForm>({
+    first_name: "",
+    last_name: "",
+    organization: "",
+    email: "",
+    phone_country_code: "1",
+    phone: "",
+    address1: "",
+    city: "",
+    state: "",
+    postal_code: "",
+    country: "US",
+  });
+
+  // Restore cart from localStorage
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(CART_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setCart(parsed);
+      }
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
+  const persistCart = useCallback((next: CartItem[]) => {
+    setCart(next);
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
+  const runSearch = useCallback(async (term: string) => {
+    const cleaned = term.trim();
+    if (!cleaned) return;
+    setSearching(true);
+    setSearchError("");
+    try {
+      const res = await api.searchResellerDomains(cleaned);
+      setResults(res.data?.results || []);
+      setProviderMeta({
+        provider: res.data?.provider || "mock",
+        mode: res.data?.mode || "mock",
+      });
+    } catch (err) {
+      setSearchError(errorMessage(err));
+      setResults([]);
+    } finally {
+      setSearching(false);
+    }
+  }, []);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    runSearch(queryText);
+  };
+
+  const inCart = (domainName: string) => cart.some((c) => c.domainName === domainName);
+
+  const toggleCartItem = (item: SearchResult) => {
+    if (inCart(item.domainName)) {
+      persistCart(cart.filter((c) => c.domainName !== item.domainName));
+    } else {
+      persistCart([
+        ...cart,
+        {
+          domainName: item.domainName,
+          tld: item.tld,
+          years: 1,
+          registerPrice: item.registerPrice,
+          renewPrice: item.renewPrice,
+          isPremium: item.isPremium,
+          maxYears: item.maxYears,
+        },
+      ]);
+      notify.success(`Added ${item.domainName} to cart`);
+    }
+  };
+
+  const updateYears = (domainName: string, years: number) => {
+    persistCart(cart.map((c) => (c.domainName === domainName ? { ...c, years } : c)));
+  };
+
+  const cartTotal = Math.round(cart.reduce((sum, item) => sum + calcItemTotal(item), 0) * 100) / 100;
+
+  const openCheckout = async () => {
+    setCartOpen(false);
+    setPendingOrder(null);
+    setProvisionResult(null);
+    setCheckoutOpen(true);
+
+    if (!user) return;
+    setLoadingContact(true);
+    try {
+      const res = await api.getRegistrantContacts();
+      const first = res.data?.contacts?.[0];
+      if (first) {
+        setContact({
+          id: first.id,
+          first_name: first.first_name || "",
+          last_name: first.last_name || "",
+          organization: first.organization || "",
+          email: first.email || user.email || "",
+          phone_country_code: first.phone_country_code || "1",
+          phone: first.phone || "",
+          address1: first.address1 || "",
+          city: first.city || "",
+          state: first.state || "",
+          postal_code: first.postal_code || "",
+          country: first.country || "US",
+        });
+      } else {
+        setContact((c) => ({ ...c, email: c.email || user.email || "" }));
+      }
+    } catch {
+      setContact((c) => ({ ...c, email: c.email || user.email || "" }));
+    } finally {
+      setLoadingContact(false);
+    }
+  };
+
+  const handleCreateOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || cart.length === 0) return;
+
+    setSubmittingOrder(true);
+    try {
+      const savedContact = await api.saveRegistrantContact({ ...contact });
+      const contactId = savedContact.data?.contact?.id;
+      if (!contactId) throw new Error("Could not save registrant contact.");
+
+      const ordRes = await api.createResellerOrder({
+        registrantContactId: contactId,
+        items: cart.map((c) => ({
+          domainName: c.domainName,
+          action: "register",
+          years: c.years,
+        })),
+      });
+
+      const orderData = ordRes.data;
+      if (orderData?.checkoutUrl) {
+        window.location.href = orderData.checkoutUrl;
+        return;
+      }
+
+      setPendingOrder({
+        orderId: orderData.order.id,
+        totalAmount: Number(orderData.order.total_amount),
+        checkoutUrl: orderData.checkoutUrl || null,
+        sandboxCheckoutEnabled: Boolean(orderData.sandboxCheckoutEnabled),
+        providerMode: orderData.providerMode || "mock",
+      });
+      notify.success("Order created", "Complete sandbox payment to provision your domains.");
+    } catch (err) {
+      notify.error("Checkout error", errorMessage(err));
+    } finally {
+      setSubmittingOrder(false);
+    }
+  };
+
+  const handleSandboxPay = async () => {
+    if (!pendingOrder) return;
+    setConfirmingSandbox(true);
+    try {
+      const res = await api.confirmSandboxPayment(pendingOrder.orderId);
+      const result: ProvisionSummary = res.data;
+      setProvisionResult(result);
+      persistCart([]);
+      if (result.failedCount === 0) {
+        notify.success(
+          "Domains provisioned!",
+          `${result.completedCount} domain${result.completedCount === 1 ? "" : "s"} registered.`
+        );
+      } else {
+        notify.info(
+          "Order processed with partial failures",
+          `${result.completedCount} completed, ${result.failedCount} failed (flagged for refund).`
+        );
+      }
+    } catch (err) {
+      notify.error("Provisioning failed", errorMessage(err));
+    } finally {
+      setConfirmingSandbox(false);
+    }
+  };
+
+  return (
+    <SiteShell>
+      <section style={{ padding: "56px 0 36px", background: "var(--bg-hero)", borderBottom: "1px solid var(--border-subtle)" }}>
+        <Container>
+          <div style={{ maxWidth: 780, margin: "0 auto", textAlign: "center" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
+              <Badge tone="info">
+                <Sparkles size={11} /> BETA FEATURE
+              </Badge>
+              <Badge tone="neutral">
+                {providerMeta?.mode === "live"
+                  ? "DNA Live Registry"
+                  : providerMeta?.mode === "ote"
+                  ? "DNA OTE Test Environment"
+                  : "Sandbox Mode · No Real Charges"}
+              </Badge>
+            </div>
+            <h1 className="rs-h1" style={{ marginBottom: 12 }}>
+              Search & Register Domains
+            </h1>
+            <p style={{ margin: "0 auto 24px", maxWidth: 600, fontSize: 15, color: "var(--text-secondary)" }}>
+              Find your next domain, register it with ICANN WHOIS privacy, manage nameservers, and connect it straight
+              to Baobab Mail. Powered by our DomainNameAPI (DNA) reseller integration.
+            </p>
+
+            <form
+              onSubmit={handleSearchSubmit}
+              style={{
+                display: "flex",
+                gap: 10,
+                maxWidth: 640,
+                margin: "0 auto",
+                flexWrap: "wrap",
+              }}
+            >
+              <div className="rs-input-wrap" style={{ flex: 1, minWidth: 240 }}>
+                <span className="rs-input-icon-left">
+                  <Search size={16} />
+                </span>
+                <input
+                  type="text"
+                  className="rs-input rs-input-with-left"
+                  style={{ height: 44, fontSize: 15 }}
+                  placeholder="Search a domain name (e.g. mybrand or acme.io)"
+                  value={queryText}
+                  onChange={(e) => setQueryText(e.target.value)}
+                />
+              </div>
+              <Button type="submit" variant="primary" size="lg" loading={searching}>
+                Search domains
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                onClick={() => setCartOpen(true)}
+                aria-label="Open domain cart"
+              >
+                <ShoppingCart size={16} />
+                <span>Cart ({cart.length})</span>
+              </Button>
+            </form>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                gap: 8,
+                flexWrap: "wrap",
+                marginTop: 14,
+                fontSize: 12.5,
+                color: "var(--text-muted)",
+              }}
+            >
+              <span>Try:</span>
+              {["baobabcloud", "acme-hq", "premium-ai.io", "taken-demo.com"].map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => {
+                    setQueryText(sample);
+                    runSearch(sample);
+                  }}
+                  style={{
+                    background: "var(--bg-subtle)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 999,
+                    padding: "2px 10px",
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                    cursor: "pointer",
+                  }}
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Container>
+      </section>
+
+      <section style={{ padding: "36px 0 72px" }}>
+        <Container>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13, color: "var(--text-secondary)" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <ShieldCheck size={15} style={{ color: "var(--accent-emerald)" }} /> Free WHOIS Privacy
+              </span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <Lock size={15} style={{ color: "var(--accent)" }} /> Registrar Transfer Lock
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Link href="/dashboard" className="rs-btn rs-btn-secondary rs-btn-sm" style={{ textDecoration: "none" }}>
+                <Globe size={14} /> My Domains Dashboard
+              </Link>
+              <Link href="/admin" className="rs-btn rs-btn-ghost rs-btn-sm" style={{ textDecoration: "none" }}>
+                Admin Pricing
+              </Link>
+            </div>
+          </div>
+
+          {searchError ? (
+            <div style={{ marginBottom: 16 }}>
+              <Alert intent="error">{searchError}</Alert>
+            </div>
+          ) : null}
+
+          {searching ? (
+            <PanelCard>
+              <Spinner label="Checking live registry availability across active TLDs…" />
+            </PanelCard>
+          ) : results.length > 0 ? (
+            <div className="rs-card" style={{ overflow: "hidden" }}>
+              <div className="rs-table-wrap">
+                <table className="rs-table" aria-label="Domain availability results">
+                  <thead>
+                    <tr>
+                      <th>Domain</th>
+                      <th>Availability</th>
+                      <th>1st Year</th>
+                      <th>Renewal</th>
+                      <th style={{ textAlign: "right" }}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {results.map((r) => {
+                      const added = inCart(r.domainName);
+                      return (
+                        <tr key={r.domainName}>
+                          <td>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                              <span style={{ fontWeight: 600, fontSize: 14.5 }}>{r.domainName}</span>
+                              {r.isPremium ? <Badge tone="warning">Premium · 1 yr</Badge> : null}
+                              {r.isDocumentRequired ? <Badge tone="info">Docs required</Badge> : null}
+                            </div>
+                          </td>
+                          <td>
+                            {r.available ? (
+                              <Badge tone="success" dot>
+                                Available
+                              </Badge>
+                            ) : (
+                              <Badge tone="neutral">{r.status === "NOTAVAILABLE" ? "Taken" : r.status}</Badge>
+                            )}
+                          </td>
+                          <td style={{ fontWeight: 600 }}>
+                            ${r.registerPrice.toFixed(2)}
+                            <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted)" }}>/yr</span>
+                          </td>
+                          <td style={{ color: "var(--text-secondary)", fontSize: 13 }}>
+                            ${r.renewPrice.toFixed(2)}/yr
+                          </td>
+                          <td style={{ textAlign: "right" }}>
+                            {r.available ? (
+                              <Button
+                                size="sm"
+                                variant={added ? "secondary" : "primary"}
+                                onClick={() => toggleCartItem(r)}
+                              >
+                                {added ? (
+                                  <>
+                                    <Check size={13} /> In cart
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus size={13} /> Add to cart
+                                  </>
+                                )}
+                              </Button>
+                            ) : (
+                              <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Unavailable</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <PanelCard style={{ textAlign: "center", padding: "48px 24px" }}>
+              <Globe size={28} style={{ color: "var(--text-muted)", marginBottom: 10 }} />
+              <h2 className="rs-h3" style={{ marginBottom: 6 }}>
+                Find your domain across 10+ extensions
+              </h2>
+              <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
+                Enter any name above to check availability across `.com`, `.io`, `.co`, `.net`, `.org`, `.dev`, `.app`,
+                and more with transparent wholesale-to-retail pricing.
+              </p>
+            </PanelCard>
+          )}
+        </Container>
+      </section>
+
+      {/* Persistent Shopping Cart Drawer */}
+      <Drawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        title={`Domain Cart (${cart.length})`}
+        subtitle="Review registration years and proceed to ICANN checkout."
+        footer={
+          cart.length > 0 ? (
+            <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Total due</div>
+                <div style={{ fontSize: 18, fontWeight: 700 }}>${cartTotal.toFixed(2)} USD</div>
+              </div>
+              <Button variant="primary" onClick={openCheckout}>
+                Proceed to Checkout <ArrowRight size={14} />
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        {cart.length === 0 ? (
+          <div style={{ textAlign: "center", padding: "40px 12px", color: "var(--text-muted)", fontSize: 13.5 }}>
+            Your cart is empty. Search for a domain and click <strong>Add to cart</strong>.
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {cart.map((item) => (
+              <div
+                key={item.domainName}
+                style={{
+                  padding: 14,
+                  borderRadius: 10,
+                  border: "1px solid var(--border-subtle)",
+                  background: "var(--bg-surface)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontWeight: 600 }}>{item.domainName}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    aria-label={`Remove ${item.domainName}`}
+                    onClick={() => persistCart(cart.filter((c) => c.domainName !== item.domainName))}
+                  >
+                    <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                  </Button>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <select
+                    className="rs-select"
+                    style={{ width: 130 }}
+                    aria-label={`Registration years for ${item.domainName}`}
+                    value={item.years}
+                    disabled={item.isPremium}
+                    onChange={(e) => updateYears(item.domainName, Number(e.target.value))}
+                  >
+                    {Array.from({ length: Math.min(5, item.maxYears || 5) }, (_, i) => i + 1).map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr} year{yr === 1 ? "" : "s"}
+                      </option>
+                    ))}
+                  </select>
+                  <span style={{ fontWeight: 600 }}>${calcItemTotal(item).toFixed(2)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Drawer>
+
+      {/* Checkout & ICANN Registrant Profile Modal */}
+      <Modal
+        open={checkoutOpen}
+        onClose={() => !submittingOrder && !confirmingSandbox && setCheckoutOpen(false)}
+        size="lg"
+        title="Domain Checkout & ICANN Registrant Profile"
+        subtitle="ICANN requires accurate registrant contact details for all domain registrations."
+      >
+        {!user ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "12px 0" }}>
+            <Alert intent="info" title="Sign in required">
+              Your cart ({cart.length} domain{cart.length === 1 ? "" : "s"} · ${cartTotal.toFixed(2)}) is saved. Sign in
+              or create an account to complete registration and manage your domains.
+            </Alert>
+            <div style={{ display: "flex", gap: 10 }}>
+              <Link href="/login" className="rs-btn rs-btn-primary" style={{ textDecoration: "none" }}>
+                Sign in to checkout
+              </Link>
+              <Link href="/login?mode=signup" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
+                Create free account
+              </Link>
+            </div>
+          </div>
+        ) : provisionResult ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <Alert
+              intent={provisionResult.failedCount === 0 ? "success" : "warning"}
+              title={
+                provisionResult.failedCount === 0
+                  ? "Registration Complete!"
+                  : "Registration completed with items flagged for refund"
+              }
+            >
+              Order <code>{provisionResult.orderId.slice(0, 8)}</code>: {provisionResult.completedCount} registered,{" "}
+              {provisionResult.failedCount} failed.
+            </Alert>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {provisionResult.items.map((it) => (
+                <div
+                  key={it.domain_name}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--bg-surface)",
+                    fontSize: 13.5,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600 }}>{it.domain_name}</div>
+                    {it.error_message ? (
+                      <div style={{ fontSize: 12, color: "var(--accent-rose)" }}>{it.error_message}</div>
+                    ) : null}
+                  </div>
+                  <Badge tone={it.provisioning_status === "completed" ? "success" : "danger"}>
+                    {it.provisioning_status === "completed" ? (
+                      <>
+                        <CheckCircle2 size={11} /> Completed
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle size={11} /> Failed · Refund Flagged
+                      </>
+                    )}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <Button variant="secondary" onClick={() => setCheckoutOpen(false)}>
+                Close
+              </Button>
+              <Link href="/dashboard" className="rs-btn rs-btn-primary" style={{ textDecoration: "none" }}>
+                Go to My Domains Dashboard <ArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+        ) : pendingOrder ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <Alert intent="info" title="Pending Order Ready for Payment">
+              Order <code>{pendingOrder.orderId.slice(0, 8)}</code> · Total{" "}
+              <strong>${pendingOrder.totalAmount.toFixed(2)} USD</strong> ({pendingOrder.providerMode} mode).
+            </Alert>
+            {pendingOrder.sandboxCheckoutEnabled ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
+                  Stripe live keys are not required in Beta sandbox mode. Trigger the idempotent payment webhook now to
+                  simulate payment confirmation and provision your domain(s).
+                </p>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                  <Button variant="secondary" onClick={() => setPendingOrder(null)} disabled={confirmingSandbox}>
+                    Back
+                  </Button>
+                  <Button variant="primary" loading={confirmingSandbox} onClick={handleSandboxPay}>
+                    Complete Sandbox Test Payment (${pendingOrder.totalAmount.toFixed(2)})
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Alert intent="warning">
+                Configure <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_WEBHOOK_SECRET</code> to process live
+                payments.
+              </Alert>
+            )}
+          </div>
+        ) : loadingContact ? (
+          <Spinner label="Loading saved registrant profile…" />
+        ) : (
+          <form onSubmit={handleCreateOrder} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <Field label="First name" required>
+                <input
+                  className="rs-input"
+                  value={contact.first_name}
+                  onChange={(e) => setContact({ ...contact, first_name: e.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Last name" required>
+                <input
+                  className="rs-input"
+                  value={contact.last_name}
+                  onChange={(e) => setContact({ ...contact, last_name: e.target.value })}
+                  required
+                />
+              </Field>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <Field label="Organization (optional)">
+                <input
+                  className="rs-input"
+                  placeholder="Baobab Stack Pvt Ltd"
+                  value={contact.organization}
+                  onChange={(e) => setContact({ ...contact, organization: e.target.value })}
+                />
+              </Field>
+              <Field label="Registrant Email" required>
+                <input
+                  type="email"
+                  className="rs-input"
+                  value={contact.email}
+                  onChange={(e) => setContact({ ...contact, email: e.target.value })}
+                  required
+                />
+              </Field>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "120px 1fr", gap: 10 }}>
+              <Field label="Dial code" required hint="Digits only">
+                <input
+                  className="rs-input"
+                  placeholder="263"
+                  value={contact.phone_country_code}
+                  onChange={(e) => setContact({ ...contact, phone_country_code: e.target.value.replace(/[^0-9]/g, "") })}
+                  required
+                />
+              </Field>
+              <Field label="Phone number" required hint="Digits only">
+                <input
+                  className="rs-input"
+                  placeholder="771234567"
+                  value={contact.phone}
+                  onChange={(e) => setContact({ ...contact, phone: e.target.value.replace(/[^0-9]/g, "") })}
+                  required
+                />
+              </Field>
+            </div>
+
+            <Field label="Street address" required>
+              <input
+                className="rs-input"
+                placeholder="123 Samora Machel Ave"
+                value={contact.address1}
+                onChange={(e) => setContact({ ...contact, address1: e.target.value })}
+                required
+              />
+            </Field>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 120px 100px", gap: 10 }}>
+              <Field label="City" required>
+                <input
+                  className="rs-input"
+                  value={contact.city}
+                  onChange={(e) => setContact({ ...contact, city: e.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="State / Province" required>
+                <input
+                  className="rs-input"
+                  value={contact.state}
+                  onChange={(e) => setContact({ ...contact, state: e.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Postal code" required>
+                <input
+                  className="rs-input"
+                  value={contact.postal_code}
+                  onChange={(e) => setContact({ ...contact, postal_code: e.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Country" required hint="ISO-2">
+                <input
+                  className="rs-input"
+                  maxLength={2}
+                  placeholder="ZW"
+                  value={contact.country}
+                  onChange={(e) => setContact({ ...contact, country: e.target.value.toUpperCase() })}
+                  required
+                />
+              </Field>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginTop: 8,
+                paddingTop: 12,
+                borderTop: "1px solid var(--border-subtle)",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  {cart.length} domain{cart.length === 1 ? "" : "s"} in order
+                </div>
+                <div style={{ fontSize: 17, fontWeight: 700 }}>${cartTotal.toFixed(2)} USD</div>
+              </div>
+              <Button type="submit" variant="primary" loading={submittingOrder}>
+                Save Contact & Continue to Payment
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </SiteShell>
+  );
+}

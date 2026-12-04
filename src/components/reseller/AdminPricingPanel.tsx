@@ -1,0 +1,429 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Plus, RefreshCw, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { SiteShell } from "../ui/SiteChrome";
+import { Container, PanelCard } from "../ui/Layout";
+import { Alert, Badge, Button, Field, Spinner } from "../ui/primitives";
+import { errorMessage, useNotify } from "../ui/toast";
+
+interface TldRow {
+  id: string;
+  tld: string;
+  wholesale_cost: string;
+  retail_register_price: string;
+  retail_renew_price: string;
+  retail_transfer_price: string;
+  currency: string;
+  is_privacy_available: boolean;
+  is_active: boolean;
+}
+
+interface AdminOrderRow {
+  id: string;
+  user_email: string;
+  total_amount: string;
+  payment_status: string;
+  provider_mode: string;
+  refund_flagged: boolean;
+  created_at: string;
+  items: Array<{
+    domain_name: string;
+    action: string;
+    years: number;
+    provisioning_status: string;
+    error_message?: string | null;
+  }>;
+}
+
+export default function AdminPricingPanel() {
+  const { user, loading: authLoading } = useAuth();
+  const notify = useNotify();
+
+  const [tlds, setTlds] = useState<TldRow[]>([]);
+  const [orders, setOrders] = useState<AdminOrderRow[]>([]);
+  const [meta, setMeta] = useState<{ provider: string; mode: string; canSyncCatalogue: boolean } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [forbidden, setForbidden] = useState(false);
+
+  const [form, setForm] = useState({
+    tld: "",
+    wholesale_cost: "10.00",
+    retail_register_price: "13.99",
+    retail_renew_price: "14.99",
+    retail_transfer_price: "13.99",
+  });
+  const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    setForbidden(false);
+    try {
+      const res = await api.getAdminTlds();
+      setTlds(res.data?.tlds || []);
+      setOrders(res.data?.recentOrders || []);
+      setMeta({
+        provider: res.data?.provider || "mock",
+        mode: res.data?.mode || "mock",
+        canSyncCatalogue: Boolean(res.data?.canSyncCatalogue),
+      });
+    } catch (err) {
+      const msg = errorMessage(err);
+      if (msg.toLowerCase().includes("admin") || msg.includes("403")) {
+        setForbidden(true);
+      } else {
+        notify.error("Couldn't load admin pricing", msg);
+      }
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  useEffect(() => {
+    if (user) load();
+  }, [user, load]);
+
+  const handleSaveTld = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.tld.trim()) return;
+    setSaving(true);
+    try {
+      await api.upsertAdminTld({
+        tld: form.tld.trim(),
+        wholesale_cost: Number(form.wholesale_cost),
+        retail_register_price: Number(form.retail_register_price),
+        retail_renew_price: Number(form.retail_renew_price),
+        retail_transfer_price: Number(form.retail_transfer_price),
+        is_active: true,
+      });
+      setForm({
+        tld: "",
+        wholesale_cost: "10.00",
+        retail_register_price: "13.99",
+        retail_renew_price: "14.99",
+        retail_transfer_price: "13.99",
+      });
+      notify.success("TLD pricing saved");
+      load();
+    } catch (err) {
+      notify.error("Couldn't save TLD", errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleActive = async (row: TldRow) => {
+    try {
+      const res = await api.updateAdminTld(row.id, { is_active: !row.is_active });
+      setTlds((list) => list.map((t) => (t.id === row.id ? res.data.tld : t)));
+      notify.success(`${row.tld} ${!row.is_active ? "enabled" : "disabled"}`);
+    } catch (err) {
+      notify.error("Update failed", errorMessage(err));
+    }
+  };
+
+  const handleDeleteTld = async (row: TldRow) => {
+    try {
+      await api.deleteAdminTld(row.id);
+      setTlds((list) => list.filter((t) => t.id !== row.id));
+      notify.success(`Removed ${row.tld}`);
+    } catch (err) {
+      notify.error("Delete failed", errorMessage(err));
+    }
+  };
+
+  const handleSyncDna = async () => {
+    setSyncing(true);
+    try {
+      const res = await api.syncAdminTldsFromDna(1.25);
+      notify.success(`Synced ${res.synced ?? 0} TLDs from DomainNameAPI catalogue`);
+      load();
+    } catch (err) {
+      notify.error("Catalogue sync failed", errorMessage(err));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  return (
+    <SiteShell>
+      <section style={{ padding: "40px 0 72px" }}>
+        <Container>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              gap: 16,
+              flexWrap: "wrap",
+              marginBottom: 24,
+            }}
+          >
+            <div>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <Badge tone="info">
+                  <Sparkles size={11} /> ADMIN · BETA
+                </Badge>
+                {meta ? (
+                  <Badge tone="neutral">
+                    Registrar: {meta.provider.toUpperCase()} ({meta.mode})
+                  </Badge>
+                ) : null}
+              </div>
+              <h1 className="rs-h1" style={{ fontSize: 28, marginBottom: 6 }}>
+                Reseller Pricing & Orders Admin
+              </h1>
+              <p style={{ margin: 0, fontSize: 14, color: "var(--text-secondary)" }}>
+                Configure wholesale costs, retail markups, active TLDs, and monitor order provisioning & refund flags.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {meta?.canSyncCatalogue ? (
+                <Button variant="secondary" loading={syncing} onClick={handleSyncDna}>
+                  <RefreshCw size={14} /> Sync DNA Catalogue (25% markup)
+                </Button>
+              ) : null}
+              <Link href="/domains-beta" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
+                View Storefront
+              </Link>
+              <Link href="/dashboard" className="rs-btn rs-btn-ghost" style={{ textDecoration: "none" }}>
+                My Domains
+              </Link>
+            </div>
+          </div>
+
+          {authLoading ? (
+            <Spinner label="Checking session…" />
+          ) : !user ? (
+            <PanelCard style={{ maxWidth: 480, margin: "40px auto", textAlign: "center" }}>
+              <h2 className="rs-h3" style={{ marginBottom: 8 }}>
+                Admin sign-in required
+              </h2>
+              <Link href="/login" className="rs-btn rs-btn-primary" style={{ textDecoration: "none" }}>
+                Sign in
+              </Link>
+            </PanelCard>
+          ) : forbidden ? (
+            <Alert intent="error" title="Admin access required">
+              Your account does not have admin privileges. Set <code>is_admin = TRUE</code> on your user row or set{" "}
+              <code>ADMIN_EMAIL</code> in Vercel environment variables.
+            </Alert>
+          ) : loading ? (
+            <Spinner label="Loading TLD pricing…" />
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+              <PanelCard>
+                <h2 className="rs-h3" style={{ marginBottom: 14 }}>
+                  Add or Update TLD Pricing
+                </h2>
+                <form
+                  onSubmit={handleSaveTld}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+                    gap: 10,
+                    alignItems: "end",
+                  }}
+                >
+                  <Field label="TLD" required>
+                    <input
+                      className="rs-input rs-mono"
+                      placeholder=".co.zw"
+                      value={form.tld}
+                      onChange={(e) => setForm({ ...form, tld: e.target.value })}
+                      required
+                    />
+                  </Field>
+                  <Field label="Wholesale ($)" required>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      className="rs-input"
+                      value={form.wholesale_cost}
+                      onChange={(e) => setForm({ ...form, wholesale_cost: e.target.value })}
+                      required
+                    />
+                  </Field>
+                  <Field label="Register ($)" required>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      className="rs-input"
+                      value={form.retail_register_price}
+                      onChange={(e) => setForm({ ...form, retail_register_price: e.target.value })}
+                      required
+                    />
+                  </Field>
+                  <Field label="Renew ($)" required>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      className="rs-input"
+                      value={form.retail_renew_price}
+                      onChange={(e) => setForm({ ...form, retail_renew_price: e.target.value })}
+                      required
+                    />
+                  </Field>
+                  <Field label="Transfer ($)" required>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      className="rs-input"
+                      value={form.retail_transfer_price}
+                      onChange={(e) => setForm({ ...form, retail_transfer_price: e.target.value })}
+                      required
+                    />
+                  </Field>
+                  <Button type="submit" variant="primary" loading={saving}>
+                    <Plus size={14} /> Save TLD
+                  </Button>
+                </form>
+              </PanelCard>
+
+              <div className="rs-card" style={{ overflow: "hidden" }}>
+                <div className="rs-table-wrap">
+                  <table className="rs-table" aria-label="TLD pricing table">
+                    <thead>
+                      <tr>
+                        <th>TLD</th>
+                        <th>Wholesale</th>
+                        <th>Register</th>
+                        <th>Renew</th>
+                        <th>Transfer</th>
+                        <th>Margin</th>
+                        <th>Status</th>
+                        <th style={{ textAlign: "right" }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tlds.map((row) => {
+                        const wholesale = Number(row.wholesale_cost);
+                        const retail = Number(row.retail_register_price);
+                        const margin = wholesale > 0 ? Math.round(((retail - wholesale) / wholesale) * 100) : 0;
+                        return (
+                          <tr key={row.id}>
+                            <td style={{ fontWeight: 600, fontFamily: "var(--font-mono)" }}>{row.tld}</td>
+                            <td>${wholesale.toFixed(2)}</td>
+                            <td style={{ fontWeight: 600 }}>${retail.toFixed(2)}</td>
+                            <td>${Number(row.retail_renew_price).toFixed(2)}</td>
+                            <td>${Number(row.retail_transfer_price).toFixed(2)}</td>
+                            <td>
+                              <Badge tone={margin >= 20 ? "success" : margin > 0 ? "info" : "danger"}>
+                                {margin >= 0 ? `+${margin}%` : `${margin}%`}
+                              </Badge>
+                            </td>
+                            <td>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleToggleActive(row)}
+                              >
+                                <Badge tone={row.is_active ? "success" : "neutral"} dot>
+                                  {row.is_active ? "Active" : "Paused"}
+                                </Badge>
+                              </Button>
+                            </td>
+                            <td style={{ textAlign: "right" }}>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  setForm({
+                                    tld: row.tld,
+                                    wholesale_cost: String(row.wholesale_cost),
+                                    retail_register_price: String(row.retail_register_price),
+                                    retail_renew_price: String(row.retail_renew_price),
+                                    retail_transfer_price: String(row.retail_transfer_price),
+                                  })
+                                }
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                iconOnly
+                                aria-label={`Delete ${row.tld}`}
+                                onClick={() => handleDeleteTld(row)}
+                              >
+                                <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {orders.length > 0 ? (
+                <div>
+                  <h2 className="rs-h3" style={{ marginBottom: 12 }}>
+                    Recent Reseller Orders & Refund Monitor
+                  </h2>
+                  <div className="rs-card" style={{ overflow: "hidden" }}>
+                    <div className="rs-table-wrap">
+                      <table className="rs-table" aria-label="All reseller orders">
+                        <thead>
+                          <tr>
+                            <th>Order</th>
+                            <th>Customer</th>
+                            <th>Items</th>
+                            <th>Amount</th>
+                            <th>Mode</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {orders.map((ord) => (
+                            <tr key={ord.id}>
+                              <td style={{ fontFamily: "var(--font-mono)", fontSize: 12.5 }}>{ord.id.slice(0, 8)}</td>
+                              <td style={{ fontSize: 13 }}>{ord.user_email}</td>
+                              <td style={{ fontSize: 12.5 }}>
+                                {(ord.items || []).map((it, idx) => (
+                                  <div key={idx}>
+                                    {it.domain_name} ({it.action} · {it.provisioning_status})
+                                  </div>
+                                ))}
+                              </td>
+                              <td style={{ fontWeight: 600 }}>${Number(ord.total_amount).toFixed(2)}</td>
+                              <td>
+                                <Badge tone="neutral">{ord.provider_mode}</Badge>
+                              </td>
+                              <td>
+                                {ord.refund_flagged ? (
+                                  <Badge tone="danger">
+                                    <ShieldAlert size={11} /> Refund needed
+                                  </Badge>
+                                ) : (
+                                  <Badge tone={ord.payment_status === "paid" ? "success" : "warning"}>
+                                    {ord.payment_status}
+                                  </Badge>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </Container>
+      </section>
+    </SiteShell>
+  );
+}

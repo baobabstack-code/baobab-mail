@@ -423,6 +423,85 @@ class ApiClient {
     return this.request("/cron/process-scheduled", { method: "POST" });
   }
 
+  // Domain Reseller (Beta)
+  async searchResellerDomains(q: string) {
+    return this.request(`/domains/search?q=${encodeURIComponent(q)}`);
+  }
+
+  async getRegistrantContacts() {
+    return this.request("/reseller/contacts");
+  }
+
+  async saveRegistrantContact(data: Record<string, unknown>) {
+    return this.request("/reseller/contacts", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async getResellerOrders() {
+    return this.request("/reseller/orders");
+  }
+
+  async createResellerOrder(data: {
+    items: Array<{ domainName: string; action?: "register" | "renew" | "transfer"; years?: number }>;
+    registrantContactId?: string | null;
+  }) {
+    return this.request("/reseller/orders", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async confirmSandboxPayment(orderId: string) {
+    return this.request("/webhooks/payment", { method: "POST", body: JSON.stringify({ orderId }) });
+  }
+
+  async getRegisteredDomains() {
+    return this.request("/reseller/domains");
+  }
+
+  async refreshRegisteredDomain(id: string) {
+    return this.request(`/reseller/domains/${id}`);
+  }
+
+  async updateRegisteredDomain(
+    id: string,
+    data: {
+      nameservers?: string[];
+      whois_privacy?: boolean;
+      auto_renew?: boolean;
+      transfer_lock?: boolean;
+      dnssecMode?: 0 | 1 | 2;
+    }
+  ) {
+    return this.request(`/reseller/domains/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async renewRegisteredDomain(id: string, years = 1) {
+    return this.request(`/reseller/domains/${id}/renew`, {
+      method: "POST",
+      body: JSON.stringify({ years }),
+    });
+  }
+
+  async getAdminTlds() {
+    return this.request("/admin/tlds");
+  }
+
+  async upsertAdminTld(data: Record<string, unknown>) {
+    return this.request("/admin/tlds", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async syncAdminTldsFromDna(markupMultiplier = 1.25) {
+    return this.request("/admin/tlds", {
+      method: "POST",
+      body: JSON.stringify({ action: "sync_catalogue", markupMultiplier }),
+    });
+  }
+
+  async updateAdminTld(id: string, data: Record<string, unknown>) {
+    return this.request(`/admin/tlds/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteAdminTld(id: string) {
+    return this.request(`/admin/tlds/${id}`, { method: "DELETE" });
+  }
+
   // Provider
   async getProvider(): Promise<{
     data: { name: "ses" | "brevo"; label: string; smtpMode: "per-domain" | "shared" };

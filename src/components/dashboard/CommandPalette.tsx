@@ -162,6 +162,36 @@ export default function CommandPalette({
         run: () => onStartTour(),
       },
       {
+        id: "domains-beta",
+        label: "Open Domain Store (Beta) — Search & Register",
+        group: "Actions",
+        keywords: "buy register domain reseller dna beta search cart",
+        icon: <ExternalLink size={15} />,
+        run: () => {
+          window.location.href = "/domains-beta";
+        },
+      },
+      {
+        id: "customer-domains-dashboard",
+        label: "Open My Registered Domains Dashboard (Beta)",
+        group: "Actions",
+        keywords: "nameservers whois privacy auto renew registered domains",
+        icon: <ExternalLink size={15} />,
+        run: () => {
+          window.location.href = "/dashboard";
+        },
+      },
+      {
+        id: "admin-pricing",
+        label: "Open Admin TLD Pricing Panel (Beta)",
+        group: "Actions",
+        keywords: "admin tld wholesale markup retail pricing",
+        icon: <ExternalLink size={15} />,
+        run: () => {
+          window.location.href = "/admin";
+        },
+      },
+      {
         id: "api-docs",
         label: "Open API Documentation & SDK Guide",
         group: "Actions",
