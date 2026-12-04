@@ -1,8 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Archive,
+  ArrowLeft,
+  AtSign,
+  Code2,
+  FileText,
   Forward,
   Globe,
   Inbox as InboxIcon,
@@ -14,6 +18,7 @@ import {
   Search,
   Send,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Trash2,
@@ -22,7 +27,7 @@ import {
 import { api } from "@/lib/api";
 import { site } from "@/config/site";
 import { PageHeader, PanelCard } from "../ui/Layout";
-import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
+import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import CopyField from "../ui/CopyField";
 import { errorMessage, useNotify } from "../ui/toast";
 
@@ -95,6 +100,32 @@ interface FullMessage extends ThreadMessage {
   reply_to?: string | null;
 }
 
+const AVATAR_PALETTE = [
+  "#0284c7",
+  "#7c3aed",
+  "#059669",
+  "#d97706",
+  "#e11d48",
+  "#2563eb",
+  "#0d9488",
+  "#9333ea",
+];
+
+function avatarColor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
+}
+
+function getInitials(name?: string | null, email?: string): string {
+  const source = (name || email || "?").trim();
+  const parts = source.split(/[\s@._-]+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return source.slice(0, 2).toUpperCase();
+}
+
 function formatShortDate(iso: string): string {
   const d = new Date(iso);
   const now = new Date();
@@ -115,7 +146,7 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
 
   // Filters
   const [selectedInboxId, setSelectedInboxId] = useState<string>("");
-  const [folder, setFolder] = useState<"inbox" | "sent" | "archived" | "trash" | "starred">("inbox");
+  const [folder, setFolder] = useState<"inbox" | "starred" | "sent" | "archived" | "trash">("inbox");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [searchText, setSearchText] = useState("");
 
@@ -128,7 +159,8 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
   const [replyText, setReplyText] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
 
-  // Modals
+  // Drawers & Modals
+  const [manageOpen, setManageOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingInbox, setEditingInbox] = useState<InboxItem | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -195,6 +227,21 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
     loadMessages();
   }, [loadMessages]);
 
+  const totalUnread = useMemo(
+    () => inboxes.reduce((sum, i) => sum + Number(i.unread_count || 0), 0),
+    [inboxes]
+  );
+
+  const inboxesByDomain = useMemo(() => {
+    const map = new Map<string, InboxItem[]>();
+    for (const inb of inboxes) {
+      const list = map.get(inb.domain_name) || [];
+      list.push(inb);
+      map.set(inb.domain_name, list);
+    }
+    return Array.from(map.entries());
+  }, [inboxes]);
+
   const openMessage = async (msg: MessageSummary) => {
     setSelectedId(msg.id);
     setLoadingDetail(true);
@@ -224,7 +271,7 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
     setEditingInbox(null);
     setInboxForm({
       domain_id: domains[0]?.id || "",
-      local_part: "hello",
+      local_part: "support",
       is_catch_all: false,
       display_name: "",
       forward_to: "",
@@ -302,6 +349,7 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
     try {
       await api.simulateInboundMessage({ inbox_id: inboxId });
       notify.success(`Test email delivered to ${address}`);
+      setManageOpen(false);
       await loadBase();
       await loadMessages();
     } catch (err) {
@@ -332,9 +380,8 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
     }
   };
 
-  const handleSendReply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedMsg || !replyText.trim()) return;
+  const sendReply = async () => {
+    if (!selectedMsg || !replyText.trim() || sendingReply) return;
     setSendingReply(true);
     try {
       const res = await api.replyToInboxMessage(selectedMsg.id, { text: replyText.trim() });
@@ -349,32 +396,43 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
     }
   };
 
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendReply();
+  };
+
   const origin = typeof window !== "undefined" ? window.location.origin : site.url;
   const inboundWebhookUrl = `${origin}/api/webhooks/inbound`;
   const selectedDomain = domains.find((d) => d.id === inboxForm.domain_id);
+  const activeInbox = inboxes.find((i) => i.id === selectedInboxId) || null;
 
   return (
     <>
       <PageHeader
         title="Inboxes"
-        description="Create custom mailboxes and catch-all inboxes linked to your domains, receive mail, auto-forward, and reply directly."
+        description="Unified mailboxes linked automatically to your domains — receive, organize, forward, and reply directly."
         actions={
           <>
-            <Button variant="secondary" onClick={() => setSetupOpen(true)}>
-              <Webhook size={14} /> Inbound DNS & Webhook
+            <Button variant="secondary" onClick={() => setManageOpen(true)} disabled={domains.length === 0}>
+              <SlidersHorizontal size={14} /> Manage ({inboxes.length})
+            </Button>
+            <Button variant="ghost" onClick={() => setSetupOpen(true)}>
+              <Webhook size={14} /> Setup
             </Button>
             <Button
               variant="secondary"
+              iconOnly
+              aria-label="Refresh inboxes"
               onClick={() => {
                 loadBase();
                 loadMessages();
               }}
               disabled={loadingInboxes || loadingMessages}
             >
-              <RefreshCw size={14} /> Refresh
+              <RefreshCw size={14} />
             </Button>
             <Button variant="primary" onClick={openCreateModal} disabled={domains.length === 0}>
-              <Plus size={14} /> Create inbox
+              <Plus size={14} /> New inbox
             </Button>
           </>
         }
@@ -385,7 +443,7 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
           <EmptyState
             icon={<Globe size={24} />}
             title="Add a domain first"
-            description="Inboxes link directly to the domains you add in Baobab Mail (e.g. support@yourdomain.com or *@yourdomain.com)."
+            description="Every domain you add automatically gets a ready-to-use inbox (e.g. *@yourdomain.com), plus you can add dedicated mailboxes like support@ and billing@."
             action={
               onNavigate ? (
                 <Button variant="primary" onClick={() => onNavigate("domains")}>
@@ -396,38 +454,71 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
           />
         </PanelCard>
       ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(220px, 250px) minmax(280px, 340px) minmax(320px, 1fr)",
-            gap: 14,
-            alignItems: "start",
-          }}
-        >
-          {/* Left Column: Folders & Domain-Linked Mailboxes */}
-          <div className="rs-card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", padding: "2px 8px" }}>
-                Folders
-              </div>
+        <div className="rs-inbox-shell">
+          {/* Row 1: Horizontal Domain Mailbox Switcher */}
+          <div className="rs-inbox-strip" role="tablist" aria-label="Domain mailboxes">
+            <button
+              type="button"
+              role="tab"
+              className="rs-mailbox-pill"
+              data-active={selectedInboxId === ""}
+              onClick={() => setSelectedInboxId("")}
+            >
+              <InboxIcon size={13} />
+              <span>All Mailboxes</span>
+              {totalUnread > 0 ? <span className="rs-mailbox-count">{totalUnread}</span> : null}
+            </button>
+
+            {inboxes.map((inb) => (
+              <button
+                key={inb.id}
+                type="button"
+                role="tab"
+                className="rs-mailbox-pill"
+                data-active={selectedInboxId === inb.id}
+                onClick={() => {
+                  setSelectedInboxId(selectedInboxId === inb.id ? "" : inb.id);
+                  if (folder !== "inbox" && folder !== "starred") setFolder("inbox");
+                }}
+              >
+                <AtSign size={12} />
+                <span>{inb.address}</span>
+                {inb.unread_count > 0 ? <span className="rs-mailbox-count">{inb.unread_count}</span> : null}
+              </button>
+            ))}
+
+            {activeInbox ? (
+              <Tooltip content={`Configure forwarding & auto-reply for ${activeInbox.address}`}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => openEditModal(activeInbox)}
+                  style={{ marginLeft: "auto", flexShrink: 0 }}
+                >
+                  <Settings2 size={13} /> Settings
+                </Button>
+              </Tooltip>
+            ) : null}
+          </div>
+
+          {/* Row 2: Folders + Search + Unread Filter */}
+          <div className="rs-inbox-toolbar">
+            <div className="rs-inbox-folders" role="group" aria-label="Folders">
               {(
                 [
-                  ["inbox", "Inbox", <InboxIcon key="i" size={14} />],
-                  ["starred", "Starred", <Star key="st" size={14} />],
-                  ["sent", "Sent Replies", <Send key="s" size={14} />],
-                  ["archived", "Archived", <Archive key="a" size={14} />],
-                  ["trash", "Trash", <Trash2 key="t" size={14} />],
+                  ["inbox", "Inbox", <InboxIcon key="i" size={13} />],
+                  ["starred", "Starred", <Star key="st" size={13} />],
+                  ["sent", "Sent", <Send key="s" size={13} />],
+                  ["archived", "Archived", <Archive key="a" size={13} />],
+                  ["trash", "Trash", <Trash2 key="t" size={13} />],
                 ] as const
               ).map(([key, label, icon]) => (
                 <button
                   key={key}
                   type="button"
-                  className="rs-nav-item"
-                  aria-current={folder === key && !selectedInboxId ? "page" : undefined}
-                  onClick={() => {
-                    setFolder(key);
-                    setSelectedInboxId("");
-                  }}
+                  className="rs-inbox-folder-btn"
+                  aria-pressed={folder === key}
+                  onClick={() => setFolder(key)}
                 >
                   {icon}
                   <span>{label}</span>
@@ -435,111 +526,7 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
               ))}
             </div>
 
-            <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 6px" }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase" }}>
-                  Domain Inboxes ({inboxes.length})
-                </span>
-                <Tooltip content="Create a new inbox linked to a domain">
-                  <Button variant="ghost" size="sm" iconOnly aria-label="Add inbox" onClick={openCreateModal}>
-                    <Plus size={13} />
-                  </Button>
-                </Tooltip>
-              </div>
-
-              {loadingInboxes ? (
-                <Spinner />
-              ) : inboxes.length === 0 ? (
-                <div style={{ padding: "12px 8px", fontSize: 12.5, color: "var(--text-muted)" }}>
-                  No inboxes yet. Create one like <code>hello@{domains[0]?.domain}</code>.
-                </div>
-              ) : (
-                inboxes.map((inb) => (
-                  <div
-                    key={inb.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
-                      borderRadius: 8,
-                      padding: "6px 8px",
-                      background: selectedInboxId === inb.id ? "var(--bg-subtle)" : "transparent",
-                      border:
-                        selectedInboxId === inb.id
-                          ? "1px solid var(--border-strong)"
-                          : "1px solid transparent",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedInboxId(selectedInboxId === inb.id ? "" : inb.id);
-                        setFolder("inbox");
-                      }}
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        background: "none",
-                        border: "none",
-                        padding: 0,
-                        textAlign: "left",
-                        cursor: "pointer",
-                        color: "var(--text-primary)",
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontSize: 12.5,
-                          fontWeight: inb.unread_count > 0 ? 600 : 500,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {inb.address}
-                      </div>
-                      <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", gap: 6, alignItems: "center" }}>
-                        {inb.is_catch_all ? <span>Catch-all</span> : <span>{inb.display_name || inb.domain_name}</span>}
-                        {inb.forward_to ? (
-                          <span title={`Forwards to ${inb.forward_to}`} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-                            <Forward size={10} /> fwd
-                          </span>
-                        ) : null}
-                      </div>
-                    </button>
-                    {inb.unread_count > 0 ? <Badge tone="info">{inb.unread_count}</Badge> : null}
-                    <Tooltip content="Send simulated test email to this inbox">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        aria-label={`Simulate email to ${inb.address}`}
-                        loading={simulatingId === inb.id}
-                        onClick={() => handleSimulateInbound(inb.id, inb.address)}
-                      >
-                        <Sparkles size={12} />
-                      </Button>
-                    </Tooltip>
-                    <Tooltip content="Inbox forwarding & auto-reply settings">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        aria-label={`Configure ${inb.address}`}
-                        onClick={() => openEditModal(inb)}
-                      >
-                        <Settings2 size={12} />
-                      </Button>
-                    </Tooltip>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          {/* Middle Column: Message List */}
-          <div className="rs-card" style={{ overflow: "hidden", display: "flex", flexDirection: "column", minHeight: 520 }}>
-            <div style={{ padding: 10, borderBottom: "1px solid var(--border-subtle)", display: "flex", gap: 8, alignItems: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, maxWidth: 380, minWidth: 220 }}>
               <div className="rs-input-wrap" style={{ flex: 1 }}>
                 <span className="rs-input-icon-left">
                   <Search size={13} />
@@ -548,302 +535,502 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
                   type="search"
                   className="rs-input rs-input-with-left"
                   style={{ height: 34, fontSize: 13 }}
-                  placeholder="Search messages…"
+                  placeholder="Search sender, subject, or message…"
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
                 />
               </div>
               <Button
                 size="sm"
-                variant={unreadOnly ? "primary" : "ghost"}
+                variant={unreadOnly ? "primary" : "secondary"}
                 onClick={() => setUnreadOnly((u) => !u)}
               >
                 Unread
               </Button>
             </div>
-
-            {loadingMessages ? (
-              <Spinner label="Loading messages…" />
-            ) : messages.length === 0 ? (
-              <div style={{ padding: "44px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
-                <Mail size={22} style={{ marginBottom: 8 }} />
-                <div style={{ fontWeight: 500, color: "var(--text-primary)", marginBottom: 4 }}>No messages here</div>
-                <div>
-                  {inboxes.length > 0
-                    ? "Click the sparkle icon next to any inbox to test delivery, or configure your MX / Inbound Webhook."
-                    : "Create your first domain-linked inbox on the left to start receiving email."}
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", maxHeight: 620, overflowY: "auto" }}>
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    onClick={() => openMessage(m)}
-                    style={{
-                      padding: "11px 12px",
-                      borderBottom: "1px solid var(--border-subtle)",
-                      cursor: "pointer",
-                      background:
-                        selectedId === m.id
-                          ? "var(--bg-subtle)"
-                          : !m.is_read
-                          ? "var(--bg-surface)"
-                          : "transparent",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                        {!m.is_read ? (
-                          <span
-                            style={{
-                              width: 7,
-                              height: 7,
-                              borderRadius: "50%",
-                              background: "var(--accent)",
-                              flexShrink: 0,
-                            }}
-                          />
-                        ) : null}
-                        <span
-                          style={{
-                            fontSize: 13,
-                            fontWeight: m.is_read ? 500 : 700,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {m.from_name || m.from_email}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
-                        {formatShortDate(m.received_at)}
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: m.is_read ? 400 : 600,
-                        marginTop: 2,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {m.subject}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text-muted)",
-                        marginTop: 2,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {m.snippet || m.inbox_address}
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 5 }}>
-                      <Badge tone="neutral">{m.inbox_address}</Badge>
-                      <button
-                        type="button"
-                        aria-label={m.is_starred ? "Unstar" : "Star"}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleMessageAction(m.id, { is_starred: !m.is_starred });
-                        }}
-                        style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}
-                      >
-                        <Star
-                          size={13}
-                          style={{
-                            color: m.is_starred ? "var(--accent-amber)" : "var(--text-muted)",
-                            fill: m.is_starred ? "var(--accent-amber)" : "none",
-                          }}
-                        />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
-          {/* Right Column: Message Reader & Inline Reply */}
-          <div className="rs-card" style={{ padding: 18, minHeight: 520, display: "flex", flexDirection: "column", gap: 14 }}>
-            {loadingDetail ? (
-              <Spinner label="Loading conversation…" />
-            ) : !selectedMsg ? (
-              <div style={{ margin: "auto", textAlign: "center", color: "var(--text-muted)", fontSize: 13.5, padding: 32 }}>
-                <MailOpen size={26} style={{ marginBottom: 8 }} />
-                <div>Select a message to read and reply from your domain inbox.</div>
-              </div>
-            ) : (
-              <>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", paddingBottom: 12, borderBottom: "1px solid var(--border-subtle)" }}>
-                  <div style={{ minWidth: 0 }}>
-                    <h2 className="rs-h3" style={{ margin: "0 0 6px" }}>
-                      {selectedMsg.subject}
-                    </h2>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, color: "var(--text-secondary)" }}>
-                      <span>
-                        <strong>From:</strong> {selectedMsg.from_name ? `${selectedMsg.from_name} <${selectedMsg.from_email}>` : selectedMsg.from_email}
-                      </span>
-                      <Badge tone="info">{selectedMsg.inbox_address}</Badge>
-                    </div>
+          {/* Row 3: Spacious 2-Pane Split View */}
+          <div className="rs-inbox-split" data-has-selection={Boolean(selectedId)}>
+            {/* Left Pane: Message List */}
+            <div className="rs-inbox-list">
+              {loadingMessages ? (
+                <Spinner label="Loading messages…" />
+              ) : messages.length === 0 ? (
+                <div style={{ padding: "56px 24px", textAlign: "center", color: "var(--text-muted)", fontSize: 13.5 }}>
+                  <Mail size={26} style={{ marginBottom: 10, opacity: 0.7 }} />
+                  <div style={{ fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>
+                    {folder === "inbox" ? "Your inbox is all caught up" : `No messages in ${folder}`}
                   </div>
-                  <div style={{ display: "flex", gap: 4 }}>
-                    <Tooltip content={selectedMsg.is_starred ? "Unstar" : "Star"}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        iconOnly
-                        aria-label="Toggle star"
-                        onClick={() => handleMessageAction(selectedMsg.id, { is_starred: !selectedMsg.is_starred })}
-                      >
-                        <Star
-                          size={14}
-                          style={{
-                            color: selectedMsg.is_starred ? "var(--accent-amber)" : undefined,
-                            fill: selectedMsg.is_starred ? "var(--accent-amber)" : "none",
-                          }}
-                        />
-                      </Button>
-                    </Tooltip>
-                    <Tooltip content="Mark as unread">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        iconOnly
-                        aria-label="Mark unread"
-                        onClick={() => handleMessageAction(selectedMsg.id, { is_read: false })}
-                      >
-                        <Mail size={14} />
-                      </Button>
-                    </Tooltip>
-                    <Tooltip content="Archive">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        iconOnly
-                        aria-label="Archive"
-                        onClick={() => handleMessageAction(selectedMsg.id, { folder: "archived" })}
-                      >
-                        <Archive size={14} />
-                      </Button>
-                    </Tooltip>
-                    <Tooltip content="Move to trash">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        iconOnly
-                        aria-label="Move to trash"
-                        onClick={() => handleMessageAction(selectedMsg.id, { folder: "trash" })}
-                      >
-                        <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
-                      </Button>
-                    </Tooltip>
-                  </div>
-                </div>
-
-                {/* Thread messages */}
-                <div style={{ display: "flex", flexDirection: "column", gap: 12, flex: 1 }}>
-                  {thread.map((msg) => (
-                    <div
-                      key={msg.id}
-                      style={{
-                        padding: 14,
-                        borderRadius: 10,
-                        border: "1px solid var(--border-subtle)",
-                        background: msg.direction === "outbound" ? "var(--bg-subtle)" : "var(--bg-surface)",
+                  <p style={{ margin: "0 0 16px", fontSize: 12.5 }}>
+                    {inboxes.length > 0
+                      ? `Send a real email to ${activeInbox?.address || inboxes[0].address} or test delivery below.`
+                      : "Create your first mailbox to receive emails."}
+                  </p>
+                  {inboxes.length > 0 && folder === "inbox" ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={simulatingId === (activeInbox?.id || inboxes[0].id)}
+                      onClick={() => {
+                        const target = activeInbox || inboxes[0];
+                        handleSimulateInbound(target.id, target.address);
                       }}
                     >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, fontSize: 12, color: "var(--text-muted)" }}>
-                        <span>
-                          <strong style={{ color: "var(--text-primary)" }}>{msg.from_name || msg.from_email}</strong>{" "}
-                          {msg.direction === "outbound" ? "(Sent reply)" : ""}
+                      <Sparkles size={13} /> Send test email
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className="rs-inbox-row"
+                    data-unread={!m.is_read}
+                    data-selected={selectedId === m.id}
+                    onClick={() => openMessage(m)}
+                  >
+                    <div
+                      className="rs-inbox-avatar"
+                      style={{ background: avatarColor(m.from_email) }}
+                      aria-hidden="true"
+                    >
+                      {getInitials(m.from_name, m.from_email)}
+                    </div>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                          {!m.is_read ? (
+                            <span
+                              style={{
+                                width: 7,
+                                height: 7,
+                                borderRadius: "50%",
+                                background: "var(--accent)",
+                                flexShrink: 0,
+                              }}
+                            />
+                          ) : null}
+                          <span
+                            style={{
+                              fontSize: 13.5,
+                              fontWeight: m.is_read ? 500 : 700,
+                              color: "var(--text-primary)",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {m.from_name || m.from_email}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                          {formatShortDate(m.received_at)}
                         </span>
-                        <span>{new Date(msg.received_at).toLocaleString()}</span>
                       </div>
-                      {msg.html_content && viewMode === "html" ? (
-                        <iframe
-                          title={`Message ${msg.id}`}
-                          srcDoc={msg.html_content}
-                          sandbox=""
-                          referrerPolicy="no-referrer"
+
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: m.is_read ? 450 : 600,
+                          color: "var(--text-primary)",
+                          marginTop: 2,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {m.subject}
+                      </div>
+
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text-muted)",
+                          marginTop: 2,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {m.snippet || m.from_email}
+                      </div>
+
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
+                        <span
                           style={{
-                            width: "100%",
-                            minHeight: 160,
+                            fontSize: 11,
+                            color: "var(--text-muted)",
+                            padding: "1px 7px",
+                            borderRadius: 999,
+                            background: "var(--bg-subtle)",
                             border: "1px solid var(--border-subtle)",
-                            borderRadius: 8,
-                            background: "#ffffff",
-                          }}
-                        />
-                      ) : (
-                        <pre
-                          style={{
-                            margin: 0,
-                            whiteSpace: "pre-wrap",
-                            fontFamily: "inherit",
-                            fontSize: 13.5,
-                            lineHeight: 1.55,
-                            color: "var(--text-primary)",
                           }}
                         >
-                          {msg.text_content || "(empty body)"}
-                        </pre>
-                      )}
+                          {m.inbox_address}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={m.is_starred ? "Unstar message" : "Star message"}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMessageAction(m.id, { is_starred: !m.is_starred });
+                          }}
+                          style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}
+                        >
+                          <Star
+                            size={13}
+                            style={{
+                              color: m.is_starred ? "var(--accent-amber)" : "var(--text-muted)",
+                              fill: m.is_starred ? "var(--accent-amber)" : "none",
+                            }}
+                          />
+                        </button>
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))
+              )}
+            </div>
 
-                {/* Inline Reply Composer */}
-                <form
-                  onSubmit={handleSendReply}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 10,
-                    paddingTop: 12,
-                    borderTop: "1px solid var(--border-subtle)",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12.5 }}>
-                    <span style={{ color: "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <Reply size={13} /> Replying from <strong>{selectedMsg.inbox_address}</strong> to{" "}
-                      <strong>{selectedMsg.reply_to || selectedMsg.from_email}</strong>
-                    </span>
-                    {selectedMsg.domain_status !== "verified" ? (
-                      <Badge tone="warning">Verify domain to send</Badge>
-                    ) : null}
+            {/* Right Pane: Spacious Conversation Reader & Inline Reply */}
+            <div className="rs-inbox-reader">
+              {loadingDetail ? (
+                <div style={{ margin: "auto" }}>
+                  <Spinner label="Loading conversation…" />
+                </div>
+              ) : !selectedMsg ? (
+                <div style={{ margin: "auto", textAlign: "center", color: "var(--text-muted)", padding: 40, maxWidth: 380 }}>
+                  <div
+                    style={{
+                      width: 52,
+                      height: 52,
+                      borderRadius: 14,
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border-subtle)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginBottom: 14,
+                    }}
+                  >
+                    <MailOpen size={24} />
                   </div>
-                  <textarea
-                    className="rs-textarea"
-                    rows={3}
-                    placeholder="Write your reply…"
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    disabled={sendingReply}
-                  />
-                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      loading={sendingReply}
-                      disabled={!replyText.trim() || selectedMsg.domain_status !== "verified"}
-                    >
-                      <Send size={13} /> Send reply
-                    </Button>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>
+                    Select a conversation
                   </div>
-                </form>
-              </>
-            )}
+                  <div style={{ fontSize: 13 }}>
+                    Choose any message on the left to read the full thread and reply directly from your domain inbox.
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Sticky Reader Header */}
+                  <div className="rs-inbox-reader-head">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+                      <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          iconOnly
+                          className="rs-mobile-only"
+                          aria-label="Back to messages"
+                          onClick={() => {
+                            setSelectedId(null);
+                            setSelectedMsg(null);
+                          }}
+                        >
+                          <ArrowLeft size={16} />
+                        </Button>
+                        <div style={{ minWidth: 0 }}>
+                          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.3 }}>
+                            {selectedMsg.subject}
+                          </h2>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6, fontSize: 12.5, color: "var(--text-secondary)" }}>
+                            <span>
+                              <strong>{selectedMsg.from_name || selectedMsg.from_email}</strong>
+                              {selectedMsg.from_name ? ` <${selectedMsg.from_email}>` : ""}
+                            </span>
+                            <span>→</span>
+                            <Badge tone="info">{selectedMsg.inbox_address}</Badge>
+                            {thread.length > 1 ? <Badge tone="neutral">{thread.length} messages</Badge> : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                        {selectedMsg.html_content ? (
+                          <Tooltip content={viewMode === "html" ? "Switch to plain text" : "Switch to HTML view"}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              iconOnly
+                              aria-label="Toggle HTML or plain text"
+                              onClick={() => setViewMode((v) => (v === "html" ? "text" : "html"))}
+                            >
+                              {viewMode === "html" ? <FileText size={14} /> : <Code2 size={14} />}
+                            </Button>
+                          </Tooltip>
+                        ) : null}
+                        <Tooltip content={selectedMsg.is_starred ? "Unstar" : "Star"}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            iconOnly
+                            aria-label="Toggle star"
+                            onClick={() => handleMessageAction(selectedMsg.id, { is_starred: !selectedMsg.is_starred })}
+                          >
+                            <Star
+                              size={14}
+                              style={{
+                                color: selectedMsg.is_starred ? "var(--accent-amber)" : undefined,
+                                fill: selectedMsg.is_starred ? "var(--accent-amber)" : "none",
+                              }}
+                            />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content="Mark as unread">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            iconOnly
+                            aria-label="Mark unread"
+                            onClick={() => handleMessageAction(selectedMsg.id, { is_read: false })}
+                          >
+                            <Mail size={14} />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content="Archive">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            iconOnly
+                            aria-label="Archive"
+                            onClick={() => handleMessageAction(selectedMsg.id, { folder: "archived" })}
+                          >
+                            <Archive size={14} />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content="Move to trash">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            iconOnly
+                            aria-label="Move to trash"
+                            onClick={() => handleMessageAction(selectedMsg.id, { folder: "trash" })}
+                          >
+                            <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                          </Button>
+                        </Tooltip>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Conversation Thread */}
+                  <div className="rs-inbox-thread">
+                    {thread.map((msg) => (
+                      <div key={msg.id} className="rs-inbox-msg-card" data-direction={msg.direction}>
+                        <div className="rs-inbox-msg-head">
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                            <div
+                              className="rs-inbox-avatar"
+                              style={{
+                                width: 24,
+                                height: 24,
+                                fontSize: 10.5,
+                                background:
+                                  msg.direction === "outbound"
+                                    ? "var(--accent)"
+                                    : avatarColor(msg.from_email),
+                              }}
+                            >
+                              {getInitials(msg.from_name, msg.from_email)}
+                            </div>
+                            <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                              {msg.from_name || msg.from_email}
+                            </span>
+                            {msg.direction === "outbound" ? <Badge tone="info">Sent reply</Badge> : null}
+                          </div>
+                          <span style={{ fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                            {new Date(msg.received_at).toLocaleString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+
+                        <div style={{ padding: 16 }}>
+                          {msg.html_content && viewMode === "html" ? (
+                            <iframe
+                              title={`Message ${msg.id}`}
+                              srcDoc={msg.html_content}
+                              sandbox=""
+                              referrerPolicy="no-referrer"
+                              style={{
+                                width: "100%",
+                                minHeight: 200,
+                                border: "1px solid var(--border-subtle)",
+                                borderRadius: 8,
+                                background: "#ffffff",
+                              }}
+                            />
+                          ) : (
+                            <pre
+                              style={{
+                                margin: 0,
+                                whiteSpace: "pre-wrap",
+                                fontFamily: "inherit",
+                                fontSize: 13.5,
+                                lineHeight: 1.65,
+                                color: "var(--text-primary)",
+                              }}
+                            >
+                              {msg.text_content || "(empty message body)"}
+                            </pre>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Docked Inline Reply Composer */}
+                  <form className="rs-inbox-reply-dock" onSubmit={handleSendReply}>
+                    <div className="rs-inbox-reply-box">
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "var(--text-muted)" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <Reply size={12} /> Reply as{" "}
+                          <strong style={{ color: "var(--text-primary)" }}>
+                            {selectedMsg.inbox_is_catch_all
+                              ? `hello@${selectedMsg.domain_name}`
+                              : selectedMsg.inbox_address}
+                          </strong>{" "}
+                          to <strong style={{ color: "var(--text-primary)" }}>{selectedMsg.reply_to || selectedMsg.from_email}</strong>
+                        </span>
+                        {selectedMsg.domain_status !== "verified" ? (
+                          <Badge tone="warning">Verify domain to reply</Badge>
+                        ) : null}
+                      </div>
+
+                      <textarea
+                        placeholder="Write your reply… (Ctrl+Enter or ⌘+Enter to send)"
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                            e.preventDefault();
+                            void sendReply();
+                          }
+                        }}
+                        disabled={sendingReply}
+                      />
+
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                          Delivered via verified SES domain with thread headers
+                        </span>
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          size="sm"
+                          loading={sendingReply}
+                          disabled={!replyText.trim() || selectedMsg.domain_status !== "verified"}
+                        >
+                          <Send size={13} /> Send reply
+                        </Button>
+                      </div>
+                    </div>
+                  </form>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
+
+      {/* Manage Domain Mailboxes Drawer */}
+      <Drawer
+        open={manageOpen}
+        onClose={() => setManageOpen(false)}
+        title="Domain Mailboxes"
+        subtitle="Every domain automatically gets a default Catch-All inbox. Add dedicated addresses, forwarding, or auto-replies."
+        footer={
+          <Button
+            variant="primary"
+            onClick={() => {
+              setManageOpen(false);
+              openCreateModal();
+            }}
+          >
+            <Plus size={14} /> Create new inbox
+          </Button>
+        }
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          {inboxesByDomain.map(([domainName, list]) => (
+            <div key={domainName} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase" }}>
+                <Globe size={12} /> {domainName}
+              </div>
+              {list.map((inb) => (
+                <div
+                  key={inb.id}
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--bg-surface)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{inb.address}</div>
+                      <div style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
+                        {inb.is_catch_all ? <span>Catch-All</span> : <span>{inb.display_name || "Dedicated mailbox"}</span>}
+                        <span>· {inb.total_count} msg</span>
+                        {inb.forward_to ? (
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                            <Forward size={11} /> {inb.forward_to}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 4 }}>
+                      <Tooltip content="Send simulated test email">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={simulatingId === inb.id}
+                          onClick={() => handleSimulateInbound(inb.id, inb.address)}
+                        >
+                          <Sparkles size={12} /> Test
+                        </Button>
+                      </Tooltip>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        iconOnly
+                        aria-label={`Edit ${inb.address}`}
+                        onClick={() => {
+                          setManageOpen(false);
+                          openEditModal(inb);
+                        }}
+                      >
+                        <Settings2 size={14} />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </Drawer>
 
       {/* Create / Edit Inbox Modal */}
       <Modal
@@ -984,23 +1171,16 @@ export default function InboxesTab({ onNavigate }: { onNavigate?: (tab: string) 
         open={setupOpen}
         onClose={() => setSetupOpen(false)}
         size="lg"
-        title="Receive Live Emails in Your Domain Inboxes"
-        subtitle="Route incoming emails on your custom domains directly into Baobab Mail via AWS SES Receiving or Cloudflare Email Routing."
+        title="Inbound Receiving DNS"
+        subtitle="Inbound mail works automatically once your domain's MX record points to Baobab Mail."
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <Alert intent="info" title="Option 1: Amazon SES Inbound Receipt Rule → SNS (Recommended)">
-            1. Add the MX record below on your domain DNS.<br />
-            2. In AWS SES (<code>us-east-1</code>) → <strong>Email Receiving</strong>, create a Receipt Rule matching your
-            domain and add an <strong>SNS Topic</strong> action.<br />
-            3. Subscribe that SNS topic to the HTTPS webhook endpoint below — Baobab Mail confirms it automatically!
+          <Alert intent="success" title="Already active for all verified domains">
+            Every new domain automatically gets a default Catch-All inbox and includes the MX record below during
+            1-click Auto-Configure DNS.
           </Alert>
-          <CopyField label="MX Record Value (Priority 10, Host @)" value="inbound-smtp.us-east-1.amazonaws.com" />
-          <CopyField label="Inbound Webhook Endpoint (AWS SNS or Cloudflare Worker)" value={inboundWebhookUrl} />
-          <Alert intent="success" title="Option 2: Cloudflare Email Workers">
-            If your domain uses Cloudflare DNS, enable Email Routing and POST incoming messages as JSON{" "}
-            <code>{`{ "from", "to", "subject", "raw" }`}</code> to the same endpoint with{" "}
-            <code>Authorization: Bearer $INBOUND_WEBHOOK_SECRET</code>.
-          </Alert>
+          <CopyField label="MX Record (Host: @, Priority: 10)" value="inbound-smtp.us-east-1.amazonaws.com" />
+          <CopyField label="Inbound Webhook Endpoint (Platform)" value={inboundWebhookUrl} />
         </div>
       </Modal>
     </>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
 import { addDomain, getUserDomains } from "@/lib/domains";
+import { ensureDefaultInboxForDomain } from "@/lib/inboxes";
 import { assertCanAddDomain, QuotaExceededError } from "@/lib/plans";
 
 const addDomainSchema = z.object({
@@ -72,11 +73,15 @@ export async function POST(request: NextRequest) {
 
     const result = await addDomain(auth.userId, domain);
 
+    if (result?.domain?.id && result?.domain?.domain) {
+      await ensureDefaultInboxForDomain(auth.userId, result.domain.id, result.domain.domain);
+    }
+
     return cors(
       NextResponse.json({
         success: true,
         data: result,
-        message: "Domain added successfully. Please verify DNS records.",
+        message: "Domain added successfully with an automatic inbox. Please verify DNS records.",
       })
     );
   } catch (error: unknown) {

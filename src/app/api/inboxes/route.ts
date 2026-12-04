@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
+import { ensureDefaultInboxesForUser } from "@/lib/inboxes";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
 
 export async function OPTIONS() {
@@ -9,6 +10,7 @@ export async function OPTIONS() {
 /**
  * GET /api/inboxes
  * Lists all domain-linked inboxes owned by the authenticated user with unread & total counts.
+ * Automatically creates a default Catch-All inbox for any domain that has no inbox yet.
  */
 export async function GET(request: NextRequest) {
   const auth = await resolveRequestAuth(request);
@@ -17,6 +19,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    await ensureDefaultInboxesForUser(auth.userId);
     const res = await query(
       `SELECT i.*,
               d.domain AS domain_name,

@@ -2,6 +2,50 @@ import crypto from "crypto";
 import { query } from "./database";
 import { sendEmail } from "./ses";
 
+/**
+ * Automatically creates a ready-to-use default Catch-All inbox (`*@domain`) for a domain
+ * if the domain doesn't already have any inbox. Best-effort & idempotent.
+ */
+export async function ensureDefaultInboxForDomain(
+  userId: string,
+  domainId: string,
+  domainName: string
+): Promise<void> {
+  try {
+    const existing = await query("SELECT 1 FROM inboxes WHERE domain_id = $1 LIMIT 1", [domainId]);
+    if (existing.rows.length > 0) return;
+
+    const cleanDomain = domainName.trim().toLowerCase();
+    await query(
+      `INSERT INTO inboxes
+         (user_id, domain_id, local_part, address, display_name, is_catch_all, is_active)
+       VALUES ($1, $2, '*', $3, $4, TRUE, TRUE)
+       ON CONFLICT (address) DO NOTHING`,
+      [userId, domainId, `*@${cleanDomain}`, cleanDomain]
+    );
+  } catch (err) {
+    console.warn("[Inboxes] ensureDefaultInboxForDomain skipped:", err);
+  }
+}
+
+/** Ensures every domain owned by the user has at least one active inbox. */
+export async function ensureDefaultInboxesForUser(userId: string): Promise<void> {
+  try {
+    const missing = await query(
+      `SELECT d.id, d.domain
+         FROM domains d
+        WHERE d.user_id = $1
+          AND NOT EXISTS (SELECT 1 FROM inboxes i WHERE i.domain_id = d.id)`,
+      [userId]
+    );
+    for (const row of missing.rows as Array<{ id: string; domain: string }>) {
+      await ensureDefaultInboxForDomain(userId, row.id, row.domain);
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
 export interface InboundPayload {
   fromEmail: string;
   fromName?: string | null;
