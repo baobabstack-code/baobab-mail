@@ -32,6 +32,7 @@ import StatusBadge from "../ui/StatusBadge";
 import CopyField from "../ui/CopyField";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
+import ViewToggle, { useViewMode } from "../ui/ViewToggle";
 import { errorMessage, useNotify } from "../ui/toast";
 
 const STARTER_TEMPLATE = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;max-width:540px;margin:0 auto;color:#111113;">
@@ -53,6 +54,7 @@ Scholaris Parent Alert,Term update for {{student_name}},scholaris.co.zw,newslett
 
 export default function TemplatesTab() {
   const notify = useNotify();
+  const [viewMode, setViewMode] = useViewMode("templates");
   const [templates, setTemplates] = useState<Template[]>([]);
   const [domains, setDomains] = useState<Domain[]>([]);
   const [loading, setLoading] = useState(true);
@@ -378,6 +380,7 @@ export default function TemplatesTab() {
         description="Build custom HTML templates or auto-generate brand-matched email suites across every domain."
         actions={
           <>
+            <ViewToggle mode={viewMode} onChange={setViewMode} />
             <Button variant="secondary" onClick={() => setBulkOpen(true)}>
               <Upload size={14} /> Bulk import
             </Button>
@@ -454,10 +457,12 @@ export default function TemplatesTab() {
         </div>
       ) : null}
 
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading templates…" />
-        ) : filteredTemplates.length === 0 ? (
+        </div>
+      ) : filteredTemplates.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<FileCode2 size={22} />}
             title={domainFilter === "all" ? "No templates yet" : "No templates for this domain yet"}
@@ -477,7 +482,74 @@ export default function TemplatesTab() {
               </div>
             }
           />
-        ) : (
+        </div>
+      ) : viewMode === "cards" ? (
+        <div className="rs-card-grid">
+          {filteredTemplates.map((t) => (
+            <div
+              key={t.id}
+              className="rs-item-card"
+              style={{ borderTop: `3px solid ${t.brand_primary_color || "#6366f1"}` }}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14.5, color: "var(--text-primary)" }}>{t.name}</div>
+                  {t.alias ? (
+                    <div className="rs-mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 2 }}>
+                      {t.alias}
+                    </div>
+                  ) : null}
+                </div>
+                <StatusBadge status={t.status} />
+              </div>
+
+              <div style={{ fontSize: 13, color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <strong>Subject:</strong> {t.subject}
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {t.domain_name ? (
+                  <Badge tone="info">
+                    <span
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: 999,
+                        background: t.brand_primary_color || "#6366f1",
+                        display: "inline-block",
+                      }}
+                    />
+                    {t.domain_name}
+                  </Badge>
+                ) : null}
+                {(t.variables || []).slice(0, 3).map((v) => (
+                  <Badge key={v.key} tone="neutral">
+                    <span className="rs-mono">{`{{${v.key}}}`}</span>
+                  </Badge>
+                ))}
+              </div>
+
+              <div className="rs-item-card-foot">
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  Updated {new Date(t.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                </span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <Button variant="secondary" size="sm" onClick={() => setSnippetTemplate(t)}>
+                    <Code2 size={13} /> API
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => openEdit(t)}>
+                    <Edit3 size={13} /> Edit
+                  </Button>
+                  <Button variant="ghost" size="sm" iconOnly aria-label={`Delete ${t.name}`} onClick={() => setToDelete(t)}>
+                    <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
             <table className="rs-table" aria-label="Templates">
               <thead>
@@ -563,8 +635,8 @@ export default function TemplatesTab() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Generate Brand-Matched Domain Email Templates Modal */}
       <Modal

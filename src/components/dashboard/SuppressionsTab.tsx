@@ -8,6 +8,7 @@ import { PageHeader } from "../ui/Layout";
 import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
+import ViewToggle, { useViewMode } from "../ui/ViewToggle";
 import { errorMessage, useNotify } from "../ui/toast";
 
 const SAMPLE_SUPPRESSIONS_CSV = `email,reason,note
@@ -42,6 +43,7 @@ const REASON_META: Record<
 
 export default function SuppressionsTab() {
   const notify = useNotify();
+  const [viewMode, setViewMode] = useViewMode("suppressions");
   const [items, setItems] = useState<Suppression[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -134,6 +136,7 @@ export default function SuppressionsTab() {
         description="Automatically block hard bounces, spam complaints, and opted-out addresses to protect deliverability."
         actions={
           <>
+            <ViewToggle mode={viewMode} onChange={setViewMode} />
             <Button variant="secondary" onClick={load} disabled={loading}>
               <RefreshCw size={14} /> Refresh
             </Button>
@@ -182,10 +185,12 @@ export default function SuppressionsTab() {
         </select>
       </div>
 
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading suppression list…" />
-        ) : items.length === 0 ? (
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<ShieldBan size={22} />}
             title="Suppression list is clean"
@@ -196,7 +201,47 @@ export default function SuppressionsTab() {
               </Button>
             }
           />
-        ) : (
+        </div>
+      ) : viewMode === "cards" ? (
+        <div className="rs-card-grid">
+          {items.map((item) => {
+            const meta = REASON_META[item.reason] || REASON_META.manual;
+            return (
+              <div key={item.id} className="rs-item-card">
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14, color: "var(--text-primary)", wordBreak: "break-all" }}>
+                    {item.email}
+                  </div>
+                  <Tooltip content={meta.hint}>
+                    <Badge tone={meta.tone} dot>
+                      {meta.label}
+                    </Badge>
+                  </Tooltip>
+                </div>
+                <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+                  {item.note || "Automatically enforced across API sends and broadcasts."}
+                </div>
+                <div className="rs-item-card-foot">
+                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    Added {new Date(item.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                  </span>
+                  <Tooltip content="Remove from suppression list to allow sending again">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove ${item.email} from suppression list`}
+                      onClick={() => setToDelete(item)}
+                    >
+                      <Trash2 size={14} style={{ color: "var(--accent-rose)" }} /> Remove
+                    </Button>
+                  </Tooltip>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
             <table className="rs-table" aria-label="Suppression list">
               <thead>
@@ -252,8 +297,8 @@ export default function SuppressionsTab() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <Modal
         open={addOpen}

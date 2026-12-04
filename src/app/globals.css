@@ -1735,6 +1735,47 @@ textarea {
   border-radius: 8px;
 }
 
+/* Card-First Resource Grid (Default View Mode) */
+.rs-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.rs-item-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  min-width: 0;
+  transition: border-color 140ms ease, transform 140ms ease, background-color 140ms ease;
+}
+
+.rs-item-card-click {
+  cursor: pointer;
+}
+
+.rs-item-card-click:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  transform: translateY(-1px);
+}
+
+.rs-item-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
 @media print {
   .no-print {
     display: none !important;

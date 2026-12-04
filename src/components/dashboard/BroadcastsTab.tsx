@@ -8,6 +8,7 @@ import { PageHeader } from "../ui/Layout";
 import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner } from "../ui/primitives";
 import StatusBadge from "../ui/StatusBadge";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import ViewToggle, { useViewMode } from "../ui/ViewToggle";
 import { errorMessage, useNotify } from "../ui/toast";
 
 const DEFAULT_HTML = `<!doctype html>
@@ -27,6 +28,7 @@ const DEFAULT_HTML = `<!doctype html>
 
 export default function BroadcastsTab() {
   const notify = useNotify();
+  const [viewMode, setViewMode] = useViewMode("broadcasts");
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [audiences, setAudiences] = useState<Audience[]>([]);
   const [verifiedDomain, setVerifiedDomain] = useState<string>("");
@@ -171,16 +173,21 @@ export default function BroadcastsTab() {
         title="Broadcasts"
         description="Send marketing campaigns, newsletters, and product announcements to your Audiences."
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            <Plus size={15} /> Create broadcast
-          </Button>
+          <>
+            <ViewToggle mode={viewMode} onChange={setViewMode} />
+            <Button variant="primary" onClick={openCreate}>
+              <Plus size={15} /> Create broadcast
+            </Button>
+          </>
         }
       />
 
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading broadcasts…" />
-        ) : broadcasts.length === 0 ? (
+        </div>
+      ) : broadcasts.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<Radio size={22} />}
             title="No broadcasts yet"
@@ -191,7 +198,57 @@ export default function BroadcastsTab() {
               </Button>
             }
           />
-        ) : (
+        </div>
+      ) : viewMode === "cards" ? (
+        <div className="rs-card-grid">
+          {broadcasts.map((b) => (
+            <div key={b.id} className="rs-item-card">
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14.5, color: "var(--text-primary)" }}>{b.name}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                    {b.subject || "(no subject)"}
+                  </div>
+                </div>
+                <StatusBadge status={b.status} />
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                <Badge tone="neutral">{b.audience_name || "Unassigned"}</Badge>
+                {b.status === "sent" ? (
+                  <Badge tone="success">{b.sent_count}/{b.total_recipients} sent</Badge>
+                ) : null}
+              </div>
+
+              <div className="rs-item-card-foot">
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  {new Date(b.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                </span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  {b.status === "draft" || b.status === "scheduled" ? (
+                    <>
+                      <Button variant="primary" size="sm" onClick={() => setToSend(b)}>
+                        <Send size={13} /> Send
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={() => openEdit(b)}>
+                        <Edit3 size={13} /> Edit
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="secondary" size="sm" onClick={() => openEdit(b)}>
+                      <Eye size={13} /> View
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" iconOnly aria-label={`Delete ${b.name}`} onClick={() => setToDelete(b)}>
+                    <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
             <table className="rs-table" aria-label="Broadcasts">
               <thead>
@@ -259,8 +316,8 @@ export default function BroadcastsTab() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Broadcast Split Editor Modal */}
       <Modal

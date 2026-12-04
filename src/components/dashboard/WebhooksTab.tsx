@@ -8,6 +8,7 @@ import { PageHeader } from "../ui/Layout";
 import { Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Switch } from "../ui/primitives";
 import CopyField from "../ui/CopyField";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import ViewToggle, { useViewMode } from "../ui/ViewToggle";
 import { errorMessage, useNotify } from "../ui/toast";
 
 const EVENT_GROUPS = [
@@ -36,6 +37,7 @@ interface WebhookRow extends OutboundWebhook {
 
 export default function WebhooksTab() {
   const notify = useNotify();
+  const [viewMode, setViewMode] = useViewMode("webhooks");
   const [webhooks, setWebhooks] = useState<WebhookRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -157,16 +159,21 @@ export default function WebhooksTab() {
         title="Webhooks"
         description="Subscribe your endpoints to real-time signed email and contact events (Svix HMAC-SHA256 format)."
         actions={
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
-            <Plus size={15} /> Add webhook
-          </Button>
+          <>
+            <ViewToggle mode={viewMode} onChange={setViewMode} />
+            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+              <Plus size={15} /> Add webhook
+            </Button>
+          </>
         }
       />
 
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading webhooks…" />
-        ) : webhooks.length === 0 ? (
+        </div>
+      ) : webhooks.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<WebhookIcon size={22} />}
             title="No webhook endpoints yet"
@@ -177,7 +184,57 @@ export default function WebhooksTab() {
               </Button>
             }
           />
-        ) : (
+        </div>
+      ) : viewMode === "cards" ? (
+        <div className="rs-card-grid">
+          {webhooks.map((wh) => (
+            <div key={wh.id} className="rs-item-card rs-item-card-click" onClick={() => openDetail(wh)}>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div className="rs-mono" style={{ fontWeight: 600, fontSize: 13, color: "var(--text-primary)", wordBreak: "break-all" }}>
+                    {wh.endpoint_url}
+                  </div>
+                  {wh.description ? (
+                    <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 3 }}>{wh.description}</div>
+                  ) : null}
+                </div>
+                <div onClick={(e) => e.stopPropagation()}>
+                  <Switch
+                    checked={wh.enabled}
+                    ariaLabel={`Toggle webhook ${wh.endpoint_url}`}
+                    onChange={() => toggleEnabled(wh)}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                {wh.events.slice(0, 4).map((ev) => (
+                  <Badge key={ev} tone="neutral">
+                    <span className="rs-mono">{ev}</span>
+                  </Badge>
+                ))}
+                {wh.events.length > 4 ? <Badge tone="neutral">+{wh.events.length - 4}</Badge> : null}
+              </div>
+
+              <div className="rs-item-card-foot" onClick={(e) => e.stopPropagation()}>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  {wh.delivery_count ?? 0} deliveries
+                  {wh.failed_count ? <span style={{ color: "var(--accent-rose)", marginLeft: 6 }}>({wh.failed_count} failed)</span> : null}
+                </span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <Button variant="secondary" size="sm" onClick={() => openDetail(wh)}>
+                    <Play size={12} /> Inspect
+                  </Button>
+                  <Button variant="ghost" size="sm" iconOnly aria-label={`Delete webhook ${wh.endpoint_url}`} onClick={() => setToDelete(wh)}>
+                    <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
             <table className="rs-table" aria-label="Webhooks">
               <thead>
@@ -248,8 +305,8 @@ export default function WebhooksTab() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Add Webhook Modal */}
       <Modal

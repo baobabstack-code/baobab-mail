@@ -20,6 +20,7 @@ import { PageHeader } from "./ui/Layout";
 import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "./ui/primitives";
 import StatusBadge from "./ui/StatusBadge";
 import CopyField from "./ui/CopyField";
+import ViewToggle, { useViewMode } from "./ui/ViewToggle";
 import { errorMessage, useNotify } from "./ui/toast";
 
 type Status = "pending" | "scheduled" | "sent" | "failed" | "delivered" | "bounced" | "complained" | "cancelled";
@@ -89,6 +90,7 @@ function formatDateTime(value: string) {
 
 export default function EmailLogsTab() {
   const notify = useNotify();
+  const [viewMode, setViewMode] = useViewMode("emails");
 
   const [emails, setEmails] = useState<EmailLog[]>([]);
   const [domains, setDomains] = useState<Domain[]>([]);
@@ -266,6 +268,7 @@ export default function EmailLogsTab() {
         description="Inspect every transactional and broadcast email, delivery timelines, and send test emails."
         actions={
           <>
+            <ViewToggle mode={viewMode} onChange={setViewMode} />
             {hasScheduled ? (
               <Tooltip content="Dispatch all scheduled emails whose send time has arrived">
                 <Button variant="secondary" loading={processingScheduled} onClick={handleProcessScheduled}>
@@ -348,11 +351,13 @@ export default function EmailLogsTab() {
         </span>
       </div>
 
-      {/* Table */}
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {/* Emails Cards (default) or Table */}
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading emails…" />
-        ) : emails.length === 0 ? (
+        </div>
+      ) : emails.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<Mail size={22} />}
             title="No emails yet"
@@ -363,106 +368,153 @@ export default function EmailLogsTab() {
               </Button>
             }
           />
-        ) : (
-          <>
-            <div className="rs-table-wrap">
-              <table className="rs-table" aria-label="Emails">
-                <thead>
-                  <tr>
-                    <th>To</th>
-                    <th>Status</th>
-                    <th>Subject</th>
-                    <th>Sent</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {emails.map((email) => (
-                    <tr
-                      key={email.id}
-                      className="rs-row-click"
-                      tabIndex={0}
-                      onClick={() => openDetail(email)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          openDetail(email);
-                        }
+        </div>
+      ) : (
+        <>
+          {viewMode === "cards" ? (
+            <div className="rs-card-grid">
+              {emails.map((email) => (
+                <button
+                  key={email.id}
+                  type="button"
+                  className="rs-item-card rs-item-card-click"
+                  onClick={() => openDetail(email)}
+                >
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        fontSize: 14,
+                        color: "var(--text-primary)",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        minWidth: 0,
                       }}
                     >
-                      <td style={{ maxWidth: 240 }}>
-                        <div
-                          style={{
-                            fontWeight: 500,
-                            color: "var(--text-primary)",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {email.to_emails.join(", ")}
-                        </div>
-                        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{email.from_email}</div>
-                      </td>
-                      <td>
-                        <StatusBadge status={email.status} />
-                      </td>
-                      <td style={{ maxWidth: 320 }}>
-                        <div
-                          style={{
-                            color: "var(--text-primary)",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {email.subject || "(no subject)"}
-                        </div>
-                      </td>
-                      <td style={{ color: "var(--text-muted)", fontSize: 12.5, whiteSpace: "nowrap" }}>
-                        {formatDateTime(email.created_at)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      {email.subject || "(no subject)"}
+                    </div>
+                    <StatusBadge status={email.status} />
+                  </div>
+                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <strong>To:</strong> {email.to_emails.join(", ")}
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    From: {email.from_email}
+                  </div>
+                  <div className="rs-item-card-foot" style={{ paddingTop: 8 }}>
+                    <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                      {formatDateTime(email.created_at)}
+                    </span>
+                    <span style={{ fontSize: 12, color: "var(--accent)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <Eye size={12} /> Inspect
+                    </span>
+                  </div>
+                </button>
+              ))}
             </div>
-
-            {pagination.totalPages > 1 ? (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "12px 16px",
-                  borderTop: "1px solid var(--border-subtle)",
-                }}
-              >
-                <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
-                  Page {pagination.page} of {pagination.totalPages}
-                </span>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={pagination.page <= 1}
-                    onClick={() => setFilters((f) => ({ ...f, page: f.page - 1 }))}
-                  >
-                    <ChevronLeft size={14} /> Previous
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={pagination.page >= pagination.totalPages}
-                    onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
-                  >
-                    Next <ChevronRight size={14} />
-                  </Button>
-                </div>
+          ) : (
+            <div className="rs-card" style={{ overflow: "hidden" }}>
+              <div className="rs-table-wrap">
+                <table className="rs-table" aria-label="Emails">
+                  <thead>
+                    <tr>
+                      <th>To</th>
+                      <th>Status</th>
+                      <th>Subject</th>
+                      <th>Sent</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {emails.map((email) => (
+                      <tr
+                        key={email.id}
+                        className="rs-row-click"
+                        tabIndex={0}
+                        onClick={() => openDetail(email)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openDetail(email);
+                          }
+                        }}
+                      >
+                        <td style={{ maxWidth: 240 }}>
+                          <div
+                            style={{
+                              fontWeight: 500,
+                              color: "var(--text-primary)",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {email.to_emails.join(", ")}
+                          </div>
+                          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{email.from_email}</div>
+                        </td>
+                        <td>
+                          <StatusBadge status={email.status} />
+                        </td>
+                        <td style={{ maxWidth: 320 }}>
+                          <div
+                            style={{
+                              color: "var(--text-primary)",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {email.subject || "(no subject)"}
+                          </div>
+                        </td>
+                        <td style={{ color: "var(--text-muted)", fontSize: 12.5, whiteSpace: "nowrap" }}>
+                          {formatDateTime(email.created_at)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ) : null}
-          </>
-        )}
-      </div>
+            </div>
+          )}
+
+          {pagination.totalPages > 1 ? (
+            <div
+              className="rs-card"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "12px 16px",
+                marginTop: 14,
+              }}
+            >
+              <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                Page {pagination.page} of {pagination.totalPages}
+              </span>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={pagination.page <= 1}
+                  onClick={() => setFilters((f) => ({ ...f, page: f.page - 1 }))}
+                >
+                  <ChevronLeft size={14} /> Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
+                >
+                  Next <ChevronRight size={14} />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
 
       {/* Email Detail Drawer */}
       <Drawer

@@ -73,7 +73,7 @@ describe("Dashboard (Baobab Mail Console)", () => {
     renderWithTheme(<Dashboard />);
 
     const expectedNav = [
-      "Getting Started",
+      "Dashboard",
       "Emails",
       "Inboxes",
       "Broadcasts",
@@ -92,13 +92,14 @@ describe("Dashboard (Baobab Mail Console)", () => {
       expect(screen.getAllByRole("button", { name: label }).length).toBeGreaterThan(0);
     }
 
+    // Default root view is the live Overview Dashboard
+    expect(await screen.findByRole("heading", { level: 1, name: /Good (morning|afternoon|evening), Baobab/i })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Emails" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Emails" })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: "Inboxes" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Inboxes" })).toBeInTheDocument();
-
-    await user.click(screen.getAllByRole("button", { name: "Getting Started" })[0]);
-    expect(await screen.findByRole("heading", { level: 1, name: "Getting Started" })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: "Suppressions" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Suppressions" })).toBeInTheDocument();
@@ -126,6 +127,10 @@ describe("Dashboard (Baobab Mail Console)", () => {
 
     await user.click(screen.getAllByRole("button", { name: "Settings" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+
+    // Getting Started now lives inside Settings
+    await user.click(screen.getByRole("tab", { name: "Getting Started" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Getting Started" })).toBeInTheDocument();
 
     // Toggle light theme
     const themeBtn = screen.getByRole("button", { name: /switch to light theme/i });

@@ -13,8 +13,9 @@ import { Alert, Badge, Button, Field, Spinner, Tooltip } from "../ui/primitives"
 import StatusBadge from "../ui/StatusBadge";
 import CopyField from "../ui/CopyField";
 import { errorMessage, useNotify } from "../ui/toast";
+import QuickstartTab from "./QuickstartTab";
 
-type SettingsSection = "general" | "billing" | "provider" | "team" | "security";
+export type SettingsSection = "general" | "quickstart" | "billing" | "provider" | "team" | "security";
 
 interface BillingPayload {
   usage: WorkspaceUsage;
@@ -55,11 +56,25 @@ function MeterBar({ label, used, limit, percent }: { label: string; used: number
   );
 }
 
-export default function SettingsTab({ provider: _provider }: { provider?: ProviderInfo | null }) {
+export default function SettingsTab({
+  provider: _provider,
+  initialSection = "general",
+  onNavigate,
+  onStartTour,
+}: {
+  provider?: ProviderInfo | null;
+  initialSection?: SettingsSection;
+  onNavigate?: (tab: string) => void;
+  onStartTour?: () => void;
+}) {
   void _provider;
   const { user, refreshUser } = useAuth();
   const notify = useNotify();
-  const [section, setSection] = useState<SettingsSection>("general");
+  const [section, setSection] = useState<SettingsSection>(initialSection);
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
 
   // Profile
   const [name, setName] = useState(user?.name || "");
@@ -232,6 +247,7 @@ export default function SettingsTab({ provider: _provider }: { provider?: Provid
         {(
           [
             ["general", "General"],
+            ["quickstart", "Getting Started"],
             ["billing", "Billing & Usage"],
             ["provider", "API & SDK"],
             ["team", "Team"],
@@ -250,6 +266,13 @@ export default function SettingsTab({ provider: _provider }: { provider?: Provid
           </button>
         ))}
       </div>
+
+      {section === "quickstart" ? (
+        <QuickstartTab
+          onNavigate={onNavigate || (() => {})}
+          onStartTour={onStartTour || (() => {})}
+        />
+      ) : null}
 
       {section === "general" ? (
         <PanelCard style={{ maxWidth: 620 }}>

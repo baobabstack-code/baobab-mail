@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type { ApiRequestLog } from "@/lib/database";
 import { PageHeader } from "../ui/Layout";
 import { Badge, Button, Drawer, EmptyState, Spinner } from "../ui/primitives";
+import ViewToggle, { useViewMode } from "../ui/ViewToggle";
 import { errorMessage, useNotify } from "../ui/toast";
 
 interface LogRow extends ApiRequestLog {
@@ -21,6 +22,7 @@ function statusTone(code: number): "success" | "warning" | "danger" | "neutral" 
 
 export default function ApiLogsTab() {
   const notify = useNotify();
+  const [viewMode, setViewMode] = useViewMode("apilogs");
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
@@ -55,9 +57,12 @@ export default function ApiLogsTab() {
         title="Logs"
         description="Inspect every API request, HTTP status code, latency, and full JSON request/response payload."
         actions={
-          <Button variant="secondary" onClick={load} disabled={loading}>
-            <RefreshCw size={14} /> Refresh
-          </Button>
+          <>
+            <ViewToggle mode={viewMode} onChange={setViewMode} />
+            <Button variant="secondary" onClick={load} disabled={loading}>
+              <RefreshCw size={14} /> Refresh
+            </Button>
+          </>
         }
       />
 
@@ -99,16 +104,52 @@ export default function ApiLogsTab() {
         </select>
       </div>
 
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading API logs…" />
-        ) : logs.length === 0 ? (
+        </div>
+      ) : logs.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<ScrollText size={22} />}
             title="No API requests recorded yet"
             description="Every call made to /api/emails, /api/emails/batch, and /api/audiences will appear here with full request and response payloads."
           />
-        ) : (
+        </div>
+      ) : viewMode === "cards" ? (
+        <div className="rs-card-grid">
+          {logs.map((log) => (
+            <button
+              key={log.id}
+              type="button"
+              className="rs-item-card rs-item-card-click"
+              onClick={() => setSelected(log)}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <Badge tone="neutral">
+                    <span className="rs-mono">{log.method}</span>
+                  </Badge>
+                  <Badge tone={statusTone(log.status_code)}>{log.status_code}</Badge>
+                </div>
+                <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  {log.duration_ms !== null && log.duration_ms !== undefined ? `${log.duration_ms}ms` : "—"}
+                </span>
+              </div>
+              <div className="rs-mono" style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", wordBreak: "break-all" }}>
+                {log.endpoint}
+              </div>
+              <div className="rs-item-card-foot" style={{ paddingTop: 8 }}>
+                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                  {new Date(log.created_at).toLocaleString()}
+                </span>
+                <span style={{ fontSize: 12, color: "var(--accent)" }}>Inspect →</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
             <table className="rs-table" aria-label="API request logs">
               <thead>
@@ -145,8 +186,8 @@ export default function ApiLogsTab() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <Drawer
         open={!!selected}

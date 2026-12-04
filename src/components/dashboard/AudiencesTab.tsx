@@ -10,6 +10,7 @@ import StatusBadge from "../ui/StatusBadge";
 import CopyField from "../ui/CopyField";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
+import ViewToggle, { useViewMode } from "../ui/ViewToggle";
 import { errorMessage, useNotify } from "../ui/toast";
 
 const SAMPLE_CONTACTS_CSV = `email,first_name,last_name
@@ -44,6 +45,8 @@ function parseCsvContacts(raw: string): Array<{ email: string; first_name?: stri
 
 export default function AudiencesTab() {
   const notify = useNotify();
+  const [audiencesView, setAudiencesView] = useViewMode("audiences");
+  const [contactsView, setContactsView] = useViewMode("contacts");
   const [audiences, setAudiences] = useState<Audience[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedAudience, setSelectedAudience] = useState<Audience | null>(null);
@@ -243,6 +246,7 @@ export default function AudiencesTab() {
           description="Manage subscribers, import CSV lists, and sync contacts via the Audiences API."
           actions={
             <>
+              <ViewToggle mode={contactsView} onChange={setContactsView} />
               <Button variant="secondary" onClick={exportCsv} disabled={contacts.length === 0}>
                 <Download size={14} /> Export CSV
               </Button>
@@ -285,10 +289,12 @@ export default function AudiencesTab() {
           </select>
         </div>
 
-        <div className="rs-card" style={{ overflow: "hidden" }}>
-          {loadingContacts ? (
+        {loadingContacts ? (
+          <div className="rs-card">
             <Spinner label="Loading contacts…" />
-          ) : contacts.length === 0 ? (
+          </div>
+        ) : contacts.length === 0 ? (
+          <div className="rs-card">
             <EmptyState
               icon={<Users size={22} />}
               title="No contacts yet"
@@ -299,7 +305,46 @@ export default function AudiencesTab() {
                 </Button>
               }
             />
-          ) : (
+          </div>
+        ) : contactsView === "cards" ? (
+          <div className="rs-card-grid">
+            {contacts.map((c) => (
+              <div key={c.id} className="rs-item-card">
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14, color: "var(--text-primary)", wordBreak: "break-all" }}>
+                      {c.email}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                      {[c.first_name, c.last_name].filter(Boolean).join(" ") || "No name set"}
+                    </div>
+                  </div>
+                  <StatusBadge status={c.unsubscribed ? "unsubscribed" : "subscribed"} />
+                </div>
+                <div className="rs-item-card-foot">
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--text-muted)" }}>
+                    <Switch
+                      checked={!c.unsubscribed}
+                      ariaLabel={`Toggle subscription for ${c.email}`}
+                      onChange={() => handleToggleUnsub(c)}
+                    />
+                    <span>{c.unsubscribed ? "Unsubscribed" : "Subscribed"}</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    aria-label={`Delete ${c.email}`}
+                    onClick={() => handleDeleteContact(c)}
+                  >
+                    <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rs-card" style={{ overflow: "hidden" }}>
             <div className="rs-table-wrap">
               <table className="rs-table" aria-label="Contacts">
                 <thead>
@@ -344,8 +389,8 @@ export default function AudiencesTab() {
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Add Contact Modal */}
         <Modal
@@ -418,6 +463,7 @@ export default function AudiencesTab() {
         description="Group your contacts into lists for Broadcasts and manage subscriber preferences."
         actions={
           <>
+            <ViewToggle mode={audiencesView} onChange={setAudiencesView} />
             <Button variant="secondary" onClick={() => setBulkAudiencesOpen(true)}>
               <Upload size={14} /> Bulk import
             </Button>
@@ -428,10 +474,12 @@ export default function AudiencesTab() {
         }
       />
 
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading audiences…" />
-        ) : audiences.length === 0 ? (
+        </div>
+      ) : audiences.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<Users size={22} />}
             title="No audiences yet"
@@ -442,7 +490,47 @@ export default function AudiencesTab() {
               </Button>
             }
           />
-        ) : (
+        </div>
+      ) : audiencesView === "cards" ? (
+        <div className="rs-card-grid">
+          {audiences.map((a) => (
+            <div
+              key={a.id}
+              className="rs-item-card rs-item-card-click"
+              onClick={() => setSelectedAudience(a)}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ fontWeight: 600, fontSize: 15, color: "var(--text-primary)" }}>{a.name}</div>
+                <Users size={15} style={{ color: "var(--accent)", flexShrink: 0 }} />
+              </div>
+              <div style={{ display: "flex", gap: 18, fontSize: 13 }}>
+                <div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: "var(--text-primary)" }}>{a.contact_count ?? 0}</div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Contacts</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: "var(--text-secondary)" }}>{a.unsubscribed_count ?? 0}</div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Unsubscribed</div>
+                </div>
+              </div>
+              <div className="rs-item-card-foot" onClick={(e) => e.stopPropagation()}>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  Created {new Date(a.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                </span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <Button variant="secondary" size="sm" onClick={() => setSelectedAudience(a)}>
+                    Open
+                  </Button>
+                  <Button variant="ghost" size="sm" iconOnly aria-label={`Delete ${a.name}`} onClick={() => setAudienceToDelete(a)}>
+                    <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
             <table className="rs-table" aria-label="Audiences">
               <thead>
@@ -487,8 +575,8 @@ export default function AudiencesTab() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <Modal
         open={createAudienceOpen}

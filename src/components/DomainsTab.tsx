@@ -30,6 +30,7 @@ import StatusBadge from "./ui/StatusBadge";
 import CopyField from "./ui/CopyField";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import BulkImportModal, { type BulkImportSummary } from "./ui/BulkImportModal";
+import ViewToggle, { useViewMode } from "./ui/ViewToggle";
 import { errorMessage, useNotify } from "./ui/toast";
 
 const SAMPLE_DOMAINS_CSV = `domain,brand_name,product_description,primary_color,theme
@@ -217,6 +218,7 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
   const notify = useNotify();
 
   const [domains, setDomains] = useState<Domain[]>([]);
+  const [viewMode, setViewMode] = useViewMode("domains");
   const [loading, setLoading] = useState(true);
   const [newDomain, setNewDomain] = useState("");
   const [adding, setAdding] = useState(false);
@@ -651,31 +653,34 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
         title="Domains"
         description="Auto-detect your DNS host (Hostinger, Namecheap, GoDaddy, Vercel, Cloudflare), configure SPF/DKIM/DMARC, and auto-verify."
         actions={
-          pendingDomains.length > 0 ? (
-            <Tooltip content="Automatically checks pending domains every 15 seconds until DNS propagates">
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "6px 10px",
-                  borderRadius: 8,
-                  background: "var(--bg-surface)",
-                  border: "1px solid var(--border-subtle)",
-                  fontSize: 12.5,
-                }}
-              >
-                <Badge tone={autoPollEnabled ? "success" : "neutral"} dot>
-                  {autoPollEnabled ? "Auto-verifying (15s)" : "Auto-verify paused"}
-                </Badge>
-                <Switch
-                  checked={autoPollEnabled}
-                  ariaLabel="Toggle automatic domain verification polling"
-                  onChange={setAutoPollEnabled}
-                />
-              </div>
-            </Tooltip>
-          ) : null
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <ViewToggle mode={viewMode} onChange={setViewMode} />
+            {pendingDomains.length > 0 ? (
+              <Tooltip content="Automatically checks pending domains every 15 seconds until DNS propagates">
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border-subtle)",
+                    fontSize: 12.5,
+                  }}
+                >
+                  <Badge tone={autoPollEnabled ? "success" : "neutral"} dot>
+                    {autoPollEnabled ? "Auto-verifying (15s)" : "Auto-verify paused"}
+                  </Badge>
+                  <Switch
+                    checked={autoPollEnabled}
+                    ariaLabel="Toggle automatic domain verification polling"
+                    onChange={setAutoPollEnabled}
+                  />
+                </div>
+              </Tooltip>
+            ) : null}
+          </div>
         }
       />
 
@@ -705,16 +710,83 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
         </form>
       </PanelCard>
 
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading domains…" />
-        ) : domains.length === 0 ? (
+        </div>
+      ) : domains.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<Globe size={22} />}
             title="No domains yet"
             description="Add a domain above to auto-detect your DNS provider and generate SPF, DKIM, and DMARC records."
           />
-        ) : (
+        </div>
+      ) : viewMode === "cards" ? (
+        <div className="rs-card-grid">
+          {domains.map((domain) => {
+            const busy = busyId === domain.id;
+            const brandColor = domain.brand_profile?.primary_color || "#6366f1";
+            return (
+              <div key={domain.id} className="rs-item-card" style={{ borderTop: `3px solid ${brandColor}` }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 15, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {domain.domain}
+                    </div>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                      {domain.brand_profile?.brand_name || "Sending domain"} · Added {formatDate(domain.created_at)}
+                    </div>
+                  </div>
+                  <StatusBadge status={domain.status} />
+                </div>
+
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  <Badge tone="neutral">
+                    <span className="rs-mono">{domain.region || "us-east-1"}</span>
+                  </Badge>
+                  {domain.open_tracking ? <Badge tone="info">Opens</Badge> : null}
+                  {domain.click_tracking ? <Badge tone="info">Clicks</Badge> : null}
+                </div>
+
+                <div className="rs-item-card-foot">
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {domain.status !== "verified" ? (
+                      <Button variant="primary" size="sm" loading={busy} onClick={() => verify(domain)}>
+                        Verify
+                      </Button>
+                    ) : null}
+                    <Button variant="secondary" size="sm" onClick={() => setDnsDomain(domain)}>
+                      DNS
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => openBrandKit(domain)}>
+                      <Palette size={13} /> Brand
+                    </Button>
+                  </div>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <Tooltip content="Tracking & TLS settings">
+                      <Button variant="ghost" size="sm" iconOnly aria-label={`Settings for ${domain.domain}`} onClick={() => setSettingsDomain(domain)}>
+                        <Settings2 size={14} />
+                      </Button>
+                    </Tooltip>
+                    <Tooltip content="View SMTP relay credentials (port 587)">
+                      <Button variant="ghost" size="sm" iconOnly aria-label={`SMTP for ${domain.domain}`} disabled={busy} onClick={() => openSmtp(domain)}>
+                        <Mail size={14} />
+                      </Button>
+                    </Tooltip>
+                    <Tooltip content="Delete domain">
+                      <Button variant="ghost" size="sm" iconOnly aria-label={`Delete ${domain.domain}`} disabled={busy} onClick={() => setToDelete(domain)}>
+                        <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                      </Button>
+                    </Tooltip>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
             <table className="rs-table" aria-label="Domains">
               <thead>
@@ -836,8 +908,8 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* DNS Records & Auto-Configuration Modal */}
       <Modal

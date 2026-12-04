@@ -7,6 +7,7 @@ import { PageHeader } from "./ui/Layout";
 import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Tooltip } from "./ui/primitives";
 import CopyField from "./ui/CopyField";
 import ConfirmDialog from "./ui/ConfirmDialog";
+import ViewToggle, { useViewMode } from "./ui/ViewToggle";
 import { errorMessage, useNotify } from "./ui/toast";
 
 interface Domain {
@@ -33,6 +34,7 @@ function formatDate(value: string) {
 
 export default function ApiKeysTab() {
   const notify = useNotify();
+  const [viewMode, setViewMode] = useViewMode("apikeys");
 
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [domains, setDomains] = useState<Domain[]>([]);
@@ -119,9 +121,12 @@ export default function ApiKeysTab() {
         title="API Keys"
         description="Authenticate with the Resend-compatible REST API and official SDKs using Bearer tokens."
         actions={
-          <Button variant="primary" onClick={openCreate} disabled={loading}>
-            <Plus size={15} /> Create API Key
-          </Button>
+          <>
+            <ViewToggle mode={viewMode} onChange={setViewMode} />
+            <Button variant="primary" onClick={openCreate} disabled={loading}>
+              <Plus size={15} /> Create API Key
+            </Button>
+          </>
         }
       />
 
@@ -144,10 +149,12 @@ export default function ApiKeysTab() {
         </div>
       ) : null}
 
-      <div className="rs-card" style={{ overflow: "hidden" }}>
-        {loading ? (
+      {loading ? (
+        <div className="rs-card">
           <Spinner label="Loading API keys…" />
-        ) : apiKeys.length === 0 ? (
+        </div>
+      ) : apiKeys.length === 0 ? (
+        <div className="rs-card">
           <EmptyState
             icon={<KeyRound size={22} />}
             title="No API keys yet"
@@ -158,7 +165,52 @@ export default function ApiKeysTab() {
               </Button>
             }
           />
-        ) : (
+        </div>
+      ) : viewMode === "cards" ? (
+        <div className="rs-card-grid">
+          {apiKeys.map((key) => {
+            const isFull =
+              key.permission_level === "full_access" ||
+              key.permissions.includes("full_access") ||
+              !key.domain_id;
+            return (
+              <div key={key.id} className="rs-item-card">
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                    <KeyRound size={15} style={{ color: "var(--accent)", flexShrink: 0 }} />
+                    <span style={{ fontWeight: 600, fontSize: 14.5, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {key.key_name}
+                    </span>
+                  </div>
+                  <Badge tone={isFull ? "info" : "neutral"}>
+                    {isFull ? "Full access" : "Sending access"}
+                  </Badge>
+                </div>
+
+                <div className="rs-mono" style={{ fontSize: 12.5, color: "var(--text-secondary)", padding: "6px 10px", borderRadius: 8, background: "var(--bg-subtle)", border: "1px solid var(--border-subtle)" }}>
+                  {key.key_prefix}_••••••••
+                </div>
+
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 10, fontSize: 12.5, color: "var(--text-secondary)" }}>
+                  <span>Scope: <strong>{key.domains?.domain ?? "All domains"}</strong></span>
+                  <span>·</span>
+                  <span>Last used: {key.last_used_at ? formatDate(key.last_used_at) : "Never"}</span>
+                </div>
+
+                <div className="rs-item-card-foot">
+                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Created {formatDate(key.created_at)}</span>
+                  <Tooltip content="Revoke API key immediately">
+                    <Button variant="ghost" size="sm" aria-label={`Delete ${key.key_name}`} onClick={() => setToDelete(key)}>
+                      <Trash2 size={14} style={{ color: "var(--accent-rose)" }} /> Revoke
+                    </Button>
+                  </Tooltip>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rs-card" style={{ overflow: "hidden" }}>
           <div className="rs-table-wrap">
             <table className="rs-table" aria-label="API keys">
               <thead>
@@ -232,8 +284,8 @@ export default function ApiKeysTab() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <Modal
         open={createOpen}

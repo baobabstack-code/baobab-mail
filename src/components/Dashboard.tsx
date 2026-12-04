@@ -10,6 +10,7 @@ import {
   Globe,
   Inbox,
   KeyRound,
+  LayoutDashboard,
   LogOut,
   Mail,
   Menu,
@@ -18,7 +19,6 @@ import {
   Search,
   Settings,
   ShieldBan,
-  Sparkles,
   Users,
   Webhook,
 } from "lucide-react";
@@ -31,7 +31,7 @@ import { Badge, Button, Drawer, Tooltip } from "./ui/primitives";
 import DomainsTab, { type ProviderInfo } from "./DomainsTab";
 import ApiKeysTab from "./ApiKeysTab";
 import EmailLogsTab from "./EmailLogsTab";
-import QuickstartTab from "./dashboard/QuickstartTab";
+import OverviewTab from "./dashboard/OverviewTab";
 import InboxesTab from "./dashboard/InboxesTab";
 import BroadcastsTab from "./dashboard/BroadcastsTab";
 import TemplatesTab from "./dashboard/TemplatesTab";
@@ -40,12 +40,12 @@ import SuppressionsTab from "./dashboard/SuppressionsTab";
 import ApiLogsTab from "./dashboard/ApiLogsTab";
 import MetricsTab from "./dashboard/MetricsTab";
 import WebhooksTab from "./dashboard/WebhooksTab";
-import SettingsTab from "./dashboard/SettingsTab";
+import SettingsTab, { type SettingsSection } from "./dashboard/SettingsTab";
 import ProductTour, { PRODUCT_TOUR_STEPS } from "./dashboard/ProductTour";
 import CommandPalette from "./dashboard/CommandPalette";
 
 type NavKey =
-  | "quickstart"
+  | "overview"
   | "emails"
   | "inboxes"
   | "broadcasts"
@@ -69,10 +69,10 @@ const NAV_ITEMS: Array<{
   group?: string;
 }> = [
   {
-    key: "quickstart",
-    label: "Getting Started",
-    tip: "Setup checklist, SDK snippets, and how-to guide",
-    icon: <Sparkles size={16} />,
+    key: "overview",
+    label: "Dashboard",
+    tip: "Live KPIs, delivery trends, unread inbox mail, and domain health",
+    icon: <LayoutDashboard size={16} />,
     group: "Overview",
   },
   {
@@ -109,7 +109,7 @@ const NAV_ITEMS: Array<{
   {
     key: "domains",
     label: "Domains",
-    tip: "SPF/DKIM/DMARC DNS, tracking, TLS & SMTP",
+    tip: "SPF/DKIM/DMARC DNS, Brand Kits, tracking, TLS & SMTP",
     icon: <Globe size={16} />,
     group: "Platform",
   },
@@ -146,14 +146,15 @@ const NAV_ITEMS: Array<{
   {
     key: "settings",
     label: "Settings",
-    tip: "Profile, SDK endpoint, team & security",
+    tip: "Profile, Getting Started guide, billing, SDK endpoint, team & security",
     icon: <Settings size={16} />,
   },
 ];
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
-  const [active, setActive] = useState<NavKey>("emails");
+  const [active, setActive] = useState<NavKey>("overview");
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [provider, setProvider] = useState<ProviderInfo | null>(null);
   const [usage, setUsage] = useState<{
     planName: string;
@@ -201,7 +202,17 @@ export default function Dashboard() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const navigateTo = useCallback((tab: string) => {
+  const navigateTo = useCallback((tab: string, subSection?: string) => {
+    if (tab === "quickstart") {
+      setSettingsSection("quickstart");
+      setActive("settings");
+      return;
+    }
+    if (tab === "settings" && subSection) {
+      setSettingsSection(subSection as SettingsSection);
+      setActive("settings");
+      return;
+    }
     const valid = NAV_ITEMS.find((n) => n.key === tab);
     if (valid) setActive(valid.key);
   }, []);
@@ -209,14 +220,18 @@ export default function Dashboard() {
   const startTour = useCallback(() => {
     setTourStep(0);
     setTourOpen(true);
-    setActive(PRODUCT_TOUR_STEPS[0].tab as NavKey);
-  }, []);
+    const firstTab = PRODUCT_TOUR_STEPS[0].tab;
+    navigateTo(firstTab === "quickstart" ? "overview" : firstTab);
+  }, [navigateTo]);
 
-  const handleTourStep = useCallback((nextIndex: number) => {
-    setTourStep(nextIndex);
-    const step = PRODUCT_TOUR_STEPS[nextIndex];
-    if (step) setActive(step.tab as NavKey);
-  }, []);
+  const handleTourStep = useCallback(
+    (nextIndex: number) => {
+      setTourStep(nextIndex);
+      const step = PRODUCT_TOUR_STEPS[nextIndex];
+      if (step) navigateTo(step.tab === "quickstart" ? "overview" : step.tab);
+    },
+    [navigateTo]
+  );
 
   const closeTour = useCallback(() => {
     setTourOpen(false);
@@ -495,9 +510,7 @@ export default function Dashboard() {
         </header>
 
         <main className="rs-dash-content">
-          {active === "quickstart" && (
-            <QuickstartTab onNavigate={navigateTo} onStartTour={startTour} />
-          )}
+          {active === "overview" && <OverviewTab onNavigate={navigateTo} />}
           {active === "emails" && <EmailLogsTab />}
           {active === "inboxes" && <InboxesTab onNavigate={navigateTo} />}
           {active === "broadcasts" && <BroadcastsTab />}
@@ -509,7 +522,14 @@ export default function Dashboard() {
           {active === "metrics" && <MetricsTab />}
           {active === "webhooks" && <WebhooksTab />}
           {active === "apikeys" && <ApiKeysTab />}
-          {active === "settings" && <SettingsTab provider={provider} />}
+          {active === "settings" && (
+            <SettingsTab
+              provider={provider}
+              initialSection={settingsSection}
+              onNavigate={navigateTo}
+              onStartTour={startTour}
+            />
+          )}
         </main>
       </div>
 
