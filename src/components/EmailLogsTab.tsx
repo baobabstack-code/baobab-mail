@@ -5,9 +5,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
   Mail,
   Monitor,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   Smartphone,
@@ -15,7 +17,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "./ui/Layout";
-import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner } from "./ui/primitives";
+import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "./ui/primitives";
 import StatusBadge from "./ui/StatusBadge";
 import CopyField from "./ui/CopyField";
 import { errorMessage, useNotify } from "./ui/toast";
@@ -103,6 +105,7 @@ export default function EmailLogsTab() {
 
   // Send Email Modal state
   const [composeOpen, setComposeOpen] = useState(false);
+  const [composeMode, setComposeMode] = useState<"write" | "preview">("write");
   const [sending, setSending] = useState(false);
   const [compose, setCompose] = useState({
     from: "",
@@ -438,6 +441,30 @@ export default function EmailLogsTab() {
         footer={
           selected ? (
             <>
+              <Tooltip content="Open composer pre-filled with this email">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setCompose({
+                      from: selected.from_email,
+                      to: selected.to_emails.join(", "),
+                      cc: (selected.cc_emails || []).join(", "),
+                      bcc: (selected.bcc_emails || []).join(", "),
+                      reply_to: (selected.reply_to || []).join(", "),
+                      subject: selected.subject || "",
+                      html: selected.html_content || "",
+                      text: selected.text_content || "",
+                      scheduled_at: "",
+                      template_id: "",
+                    });
+                    setComposeMode("write");
+                    setSelected(null);
+                    setComposeOpen(true);
+                  }}
+                >
+                  <RotateCcw size={14} /> Resend
+                </Button>
+              </Tooltip>
               {selected.status === "scheduled" ? (
                 <Button variant="danger" onClick={() => handleCancelScheduled(selected)}>
                   <XCircle size={14} /> Cancel scheduled
@@ -499,7 +526,7 @@ export default function EmailLogsTab() {
 
             <CopyField label="Email ID" value={selected.id} />
             {selected.message_id || selected.ses_message_id ? (
-              <CopyField label="Provider Message ID" value={(selected.message_id || selected.ses_message_id) as string} />
+              <CopyField label="Message ID" value={(selected.message_id || selected.ses_message_id) as string} />
             ) : null}
 
             <div className="rs-tabs" role="tablist">
@@ -549,25 +576,29 @@ export default function EmailLogsTab() {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "flex", justifyContent: "flex-end" }}>
                   <div className="rs-segmented">
-                    <button
-                      type="button"
-                      className="rs-seg-btn"
-                      aria-pressed={previewWidth === "desktop"}
-                      onClick={() => setPreviewWidth("desktop")}
-                    >
-                      <Monitor size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="rs-seg-btn"
-                      aria-pressed={previewWidth === "mobile"}
-                      onClick={() => setPreviewWidth("mobile")}
-                    >
-                      <Smartphone size={13} />
-                    </button>
+                    <Tooltip content="Desktop viewport">
+                      <button
+                        type="button"
+                        className="rs-seg-btn"
+                        aria-pressed={previewWidth === "desktop"}
+                        onClick={() => setPreviewWidth("desktop")}
+                      >
+                        <Monitor size={13} />
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Mobile viewport">
+                      <button
+                        type="button"
+                        className="rs-seg-btn"
+                        aria-pressed={previewWidth === "mobile"}
+                        onClick={() => setPreviewWidth("mobile")}
+                      >
+                        <Smartphone size={13} />
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "center", background: "#050507", padding: 12, borderRadius: 10 }}>
+                <div style={{ display: "flex", justifyContent: "center", background: "var(--bg-code-inset)", padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
                   <iframe
                     title="Email HTML preview"
                     srcDoc={selected.html_content}
@@ -584,11 +615,11 @@ export default function EmailLogsTab() {
                 </div>
               </div>
             ) : view === "text" && selected.text_content ? (
-              <pre className="rs-code-pre" style={{ background: "#070709", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
+              <pre className="rs-code-pre" style={{ background: "var(--bg-code)", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
                 {selected.text_content}
               </pre>
             ) : view === "headers" ? (
-              <pre className="rs-code-pre" style={{ background: "#070709", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
+              <pre className="rs-code-pre" style={{ background: "var(--bg-code)", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
                 {JSON.stringify(
                   {
                     headers: selected.headers || {},
@@ -603,7 +634,7 @@ export default function EmailLogsTab() {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {(selected.webhook_events ?? []).length === 0 ? (
                   <p style={{ color: "var(--text-muted)", fontSize: 13.5 }}>
-                    No webhook delivery events recorded yet. Events arrive automatically from your sending provider.
+                    No delivery events recorded yet. Delivery, bounce, open, and click events will appear here automatically.
                   </p>
                 ) : (
                   selected.webhook_events!.map((ev) => (
@@ -723,14 +754,60 @@ export default function EmailLogsTab() {
             />
           </Field>
 
-          <Field label="HTML Content">
-            <textarea
-              className="rs-textarea rs-mono"
-              rows={7}
-              value={compose.html}
-              onChange={(e) => setCompose({ ...compose, html: e.target.value })}
-            />
-          </Field>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span className="rs-label">HTML Content</span>
+              <div className="rs-segmented">
+                <button
+                  type="button"
+                  className="rs-seg-btn"
+                  aria-pressed={composeMode === "write"}
+                  onClick={() => setComposeMode("write")}
+                >
+                  Write HTML
+                </button>
+                <button
+                  type="button"
+                  className="rs-seg-btn"
+                  aria-pressed={composeMode === "preview"}
+                  onClick={() => setComposeMode("preview")}
+                >
+                  <Eye size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                  Live Preview
+                </button>
+              </div>
+            </div>
+            {composeMode === "write" ? (
+              <textarea
+                className="rs-textarea rs-mono"
+                rows={7}
+                value={compose.html}
+                onChange={(e) => setCompose({ ...compose, html: e.target.value })}
+              />
+            ) : (
+              <div
+                style={{
+                  background: "var(--bg-code-inset)",
+                  border: "1px solid var(--border-subtle)",
+                  borderRadius: 10,
+                  padding: 12,
+                }}
+              >
+                <iframe
+                  title="Composer HTML preview"
+                  srcDoc={compose.html || "<p style='color:#71717a;font-family:sans-serif;'>Empty HTML body</p>"}
+                  sandbox=""
+                  style={{
+                    width: "100%",
+                    height: 220,
+                    background: "#ffffff",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 8,
+                  }}
+                />
+              </div>
+            )}
+          </div>
 
           <Field label="Plain Text Fallback (optional)">
             <textarea

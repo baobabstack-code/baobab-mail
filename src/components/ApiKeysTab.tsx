@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { KeyRound, Plus, Shield, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "./ui/Layout";
-import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner } from "./ui/primitives";
+import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Tooltip } from "./ui/primitives";
 import CopyField from "./ui/CopyField";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import { errorMessage, useNotify } from "./ui/toast";
@@ -192,9 +192,17 @@ export default function ApiKeysTab() {
                         </span>
                       </td>
                       <td>
-                        <Badge tone={isFull ? "info" : "neutral"}>
-                          {isFull ? "Full access" : "Sending access"}
-                        </Badge>
+                        <Tooltip
+                          content={
+                            isFull
+                              ? "Can manage domains, templates, webhooks, audiences, and send emails."
+                              : "Can only send emails from its pinned domain."
+                          }
+                        >
+                          <Badge tone={isFull ? "info" : "neutral"}>
+                            {isFull ? "Full access" : "Sending access"}
+                          </Badge>
+                        </Tooltip>
                       </td>
                       <td style={{ color: "var(--text-secondary)", fontSize: 13 }}>
                         {key.domains?.domain ?? "All domains"}
@@ -205,15 +213,17 @@ export default function ApiKeysTab() {
                       <td style={{ color: "var(--text-muted)", fontSize: 13 }}>{formatDate(key.created_at)}</td>
                       <td>
                         <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            iconOnly
-                            aria-label={`Delete ${key.key_name}`}
-                            onClick={() => setToDelete(key)}
-                          >
-                            <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
-                          </Button>
+                          <Tooltip content="Revoke API key immediately">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              aria-label={`Delete ${key.key_name}`}
+                              onClick={() => setToDelete(key)}
+                            >
+                              <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                            </Button>
+                          </Tooltip>
                         </div>
                       </td>
                     </tr>
@@ -269,8 +279,8 @@ export default function ApiKeysTab() {
                   borderRadius: 10,
                   textAlign: "left",
                   border: "1px solid",
-                  borderColor: permissionLevel === "full_access" ? "rgba(255,255,255,0.45)" : "var(--border-subtle)",
-                  background: permissionLevel === "full_access" ? "rgba(255,255,255,0.06)" : "var(--bg-input)",
+                  borderColor: permissionLevel === "full_access" ? "var(--border-strong)" : "var(--border-subtle)",
+                  background: permissionLevel === "full_access" ? "var(--bg-active)" : "var(--bg-input)",
                   cursor: "pointer",
                 }}
               >
@@ -290,8 +300,8 @@ export default function ApiKeysTab() {
                   borderRadius: 10,
                   textAlign: "left",
                   border: "1px solid",
-                  borderColor: permissionLevel === "sending_access" ? "rgba(255,255,255,0.45)" : "var(--border-subtle)",
-                  background: permissionLevel === "sending_access" ? "rgba(255,255,255,0.06)" : "var(--bg-input)",
+                  borderColor: permissionLevel === "sending_access" ? "var(--border-strong)" : "var(--border-subtle)",
+                  background: permissionLevel === "sending_access" ? "var(--bg-active)" : "var(--bg-input)",
                   cursor: "pointer",
                 }}
               >

@@ -310,8 +310,8 @@ export default function WebhooksTab() {
                         padding: "8px 10px",
                         borderRadius: 8,
                         border: "1px solid",
-                        borderColor: checked ? "rgba(255,255,255,0.35)" : "var(--border-subtle)",
-                        background: checked ? "rgba(255,255,255,0.06)" : "var(--bg-input)",
+                        borderColor: checked ? "var(--border-strong)" : "var(--border-subtle)",
+                        background: checked ? "var(--bg-active)" : "var(--bg-input)",
                         cursor: "pointer",
                         fontSize: 12.5,
                       }}

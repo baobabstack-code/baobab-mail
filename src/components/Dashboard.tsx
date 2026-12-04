@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BarChart3,
+  Compass,
   ExternalLink,
   FileCode2,
   Globe,
@@ -13,7 +14,10 @@ import {
   Menu,
   Radio,
   ScrollText,
+  Search,
   Settings,
+  ShieldBan,
+  Sparkles,
   Users,
   Webhook,
 } from "lucide-react";
@@ -21,41 +25,121 @@ import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import { site } from "@/config/site";
 import BrandLogo from "./ui/BrandLogo";
-import { Badge, Button, Drawer } from "./ui/primitives";
+import ThemeToggle from "./ui/ThemeToggle";
+import { Badge, Button, Drawer, Tooltip } from "./ui/primitives";
 import DomainsTab, { type ProviderInfo } from "./DomainsTab";
 import ApiKeysTab from "./ApiKeysTab";
 import EmailLogsTab from "./EmailLogsTab";
+import QuickstartTab from "./dashboard/QuickstartTab";
 import BroadcastsTab from "./dashboard/BroadcastsTab";
 import TemplatesTab from "./dashboard/TemplatesTab";
 import AudiencesTab from "./dashboard/AudiencesTab";
+import SuppressionsTab from "./dashboard/SuppressionsTab";
 import ApiLogsTab from "./dashboard/ApiLogsTab";
 import MetricsTab from "./dashboard/MetricsTab";
 import WebhooksTab from "./dashboard/WebhooksTab";
 import SettingsTab from "./dashboard/SettingsTab";
+import ProductTour, { PRODUCT_TOUR_STEPS } from "./dashboard/ProductTour";
+import CommandPalette from "./dashboard/CommandPalette";
 
 type NavKey =
+  | "quickstart"
   | "emails"
   | "broadcasts"
   | "templates"
   | "audiences"
   | "domains"
+  | "suppressions"
   | "logs"
   | "metrics"
   | "webhooks"
   | "apikeys"
   | "settings";
 
-const NAV_ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode; group?: string }> = [
-  { key: "emails", label: "Emails", icon: <Mail size={16} />, group: "Messaging" },
-  { key: "broadcasts", label: "Broadcasts", icon: <Radio size={16} /> },
-  { key: "templates", label: "Templates", icon: <FileCode2 size={16} /> },
-  { key: "audiences", label: "Audiences", icon: <Users size={16} /> },
-  { key: "domains", label: "Domains", icon: <Globe size={16} />, group: "Platform" },
-  { key: "logs", label: "Logs", icon: <ScrollText size={16} /> },
-  { key: "metrics", label: "Metrics", icon: <BarChart3 size={16} /> },
-  { key: "webhooks", label: "Webhooks", icon: <Webhook size={16} /> },
-  { key: "apikeys", label: "API Keys", icon: <KeyRound size={16} /> },
-  { key: "settings", label: "Settings", icon: <Settings size={16} /> },
+const TOUR_STORAGE_KEY = "baobab-product-tour-seen";
+
+const NAV_ITEMS: Array<{
+  key: NavKey;
+  label: string;
+  tip: string;
+  icon: React.ReactNode;
+  group?: string;
+}> = [
+  {
+    key: "quickstart",
+    label: "Getting Started",
+    tip: "Setup checklist, SDK snippets, and how-to guide",
+    icon: <Sparkles size={16} />,
+    group: "Overview",
+  },
+  {
+    key: "emails",
+    label: "Emails",
+    tip: "Send, schedule, and inspect transactional emails",
+    icon: <Mail size={16} />,
+    group: "Messaging",
+  },
+  {
+    key: "broadcasts",
+    label: "Broadcasts",
+    tip: "Send bulk campaigns to Audiences",
+    icon: <Radio size={16} />,
+  },
+  {
+    key: "templates",
+    label: "Templates",
+    tip: "Reusable HTML email templates with {{variables}}",
+    icon: <FileCode2 size={16} />,
+  },
+  {
+    key: "audiences",
+    label: "Audiences",
+    tip: "Subscriber lists & CSV import/export",
+    icon: <Users size={16} />,
+  },
+  {
+    key: "domains",
+    label: "Domains",
+    tip: "SPF/DKIM/DMARC DNS, tracking, TLS & SMTP",
+    icon: <Globe size={16} />,
+    group: "Platform",
+  },
+  {
+    key: "suppressions",
+    label: "Suppressions",
+    tip: "Auto-blocked hard bounces & complaints",
+    icon: <ShieldBan size={16} />,
+  },
+  {
+    key: "logs",
+    label: "Logs",
+    tip: "Full HTTP API request/response inspector",
+    icon: <ScrollText size={16} />,
+  },
+  {
+    key: "metrics",
+    label: "Metrics",
+    tip: "Deliverability, bounce rate & engagement charts",
+    icon: <BarChart3 size={16} />,
+  },
+  {
+    key: "webhooks",
+    label: "Webhooks",
+    tip: "Signed real-time event notifications",
+    icon: <Webhook size={16} />,
+  },
+  {
+    key: "apikeys",
+    label: "API Keys",
+    tip: "Manage Full access & Sending access tokens",
+    icon: <KeyRound size={16} />,
+  },
+  {
+    key: "settings",
+    label: "Settings",
+    tip: "Profile, SDK endpoint, team & security",
+    icon: <Settings size={16} />,
+  },
 ];
 
 export default function Dashboard() {
@@ -64,11 +148,54 @@ export default function Dashboard() {
   const [provider, setProvider] = useState<ProviderInfo | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  // Command palette & guided product tour
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+
   useEffect(() => {
     api
       .getProvider()
       .then((r) => setProvider(r.data))
       .catch(() => setProvider(null));
+  }, []);
+
+  // Global Cmd+K / Ctrl+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const navigateTo = useCallback((tab: string) => {
+    const valid = NAV_ITEMS.find((n) => n.key === tab);
+    if (valid) setActive(valid.key);
+  }, []);
+
+  const startTour = useCallback(() => {
+    setTourStep(0);
+    setTourOpen(true);
+    setActive(PRODUCT_TOUR_STEPS[0].tab as NavKey);
+  }, []);
+
+  const handleTourStep = useCallback((nextIndex: number) => {
+    setTourStep(nextIndex);
+    const step = PRODUCT_TOUR_STEPS[nextIndex];
+    if (step) setActive(step.tab as NavKey);
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    try {
+      window.localStorage.setItem(TOUR_STORAGE_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
 
   const currentNav = NAV_ITEMS.find((n) => n.key === active);
@@ -86,6 +213,7 @@ export default function Dashboard() {
             <button
               type="button"
               className="rs-nav-item"
+              title={item.tip}
               aria-current={active === item.key ? "page" : undefined}
               onClick={() => {
                 setActive(item.key);
@@ -107,7 +235,7 @@ export default function Dashboard() {
             justifyContent: "space-between",
             padding: "6px 8px",
             borderRadius: 8,
-            background: "rgba(255,255,255,0.03)",
+            background: "var(--bg-subtle)",
             border: "1px solid var(--border-subtle)",
             fontSize: 12,
           }}
@@ -117,6 +245,19 @@ export default function Dashboard() {
             Operational
           </Badge>
         </div>
+
+        <button
+          type="button"
+          className="rs-nav-item"
+          style={{ fontSize: 12.5 }}
+          onClick={() => {
+            startTour();
+            onSelect?.();
+          }}
+        >
+          <Compass size={14} />
+          <span>Product Tour</span>
+        </button>
 
         <Link
           href="/tools/email-dns-checker"
@@ -162,9 +303,11 @@ export default function Dashboard() {
               {user?.email}
             </div>
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Sign out" onClick={logout} title="Sign out">
-            <LogOut size={15} />
-          </Button>
+          <Tooltip content="Sign out">
+            <Button variant="ghost" size="sm" iconOnly aria-label="Sign out" onClick={logout}>
+              <LogOut size={15} />
+            </Button>
+          </Tooltip>
         </div>
       </div>
     </>
@@ -200,7 +343,24 @@ export default function Dashboard() {
               {currentNav?.label}
             </span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Tooltip content="Quick jump & actions (Ctrl+K / ⌘K)" position="bottom">
+              <Button variant="secondary" size="sm" onClick={() => setCmdOpen(true)}>
+                <Search size={13} />
+                <span>Quick jump</span>
+                <span className="rs-kbd">⌘K</span>
+              </Button>
+            </Tooltip>
+
+            <Tooltip content="Take a 60-second interactive walkthrough" position="bottom">
+              <Button variant="ghost" size="sm" onClick={startTour}>
+                <Compass size={14} /> Tour
+              </Button>
+            </Tooltip>
+
+            <ThemeToggle />
+
             <Link
               href="/pricing"
               className="rs-btn rs-btn-ghost rs-btn-sm"
@@ -208,6 +368,7 @@ export default function Dashboard() {
             >
               Pricing
             </Link>
+
             <Button variant="ghost" size="sm" onClick={logout}>
               <LogOut size={14} /> Sign out
             </Button>
@@ -215,11 +376,15 @@ export default function Dashboard() {
         </header>
 
         <main className="rs-dash-content">
+          {active === "quickstart" && (
+            <QuickstartTab onNavigate={navigateTo} onStartTour={startTour} />
+          )}
           {active === "emails" && <EmailLogsTab />}
           {active === "broadcasts" && <BroadcastsTab />}
           {active === "templates" && <TemplatesTab />}
           {active === "audiences" && <AudiencesTab />}
           {active === "domains" && <DomainsTab provider={provider} />}
+          {active === "suppressions" && <SuppressionsTab />}
           {active === "logs" && <ApiLogsTab />}
           {active === "metrics" && <MetricsTab />}
           {active === "webhooks" && <WebhooksTab />}
@@ -227,6 +392,22 @@ export default function Dashboard() {
           {active === "settings" && <SettingsTab provider={provider} />}
         </main>
       </div>
+
+      {/* Interactive Product Tour Dock */}
+      <ProductTour
+        open={tourOpen}
+        stepIndex={tourStep}
+        onStepChange={handleTourStep}
+        onClose={closeTour}
+      />
+
+      {/* Global Command Palette (Ctrl+K / Cmd+K) */}
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        onNavigate={navigateTo}
+        onStartTour={startTour}
+      />
     </div>
   );
 }

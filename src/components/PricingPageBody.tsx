@@ -203,8 +203,7 @@ export default function PricingPageBody() {
         style={{
           padding: "72px 0 40px",
           textAlign: "center",
-          background:
-            "radial-gradient(60% 50% at 50% 0%, rgba(255,255,255,0.08) 0%, transparent 70%), #000000",
+          background: "var(--bg-hero)",
         }}
       >
         <Container narrow>
@@ -256,10 +255,8 @@ export default function PricingPageBody() {
                 display: "flex",
                 flexDirection: "column",
                 gap: 18,
-                borderColor: plan.featured ? "rgba(255,255,255,0.34)" : "var(--border-subtle)",
-                background: plan.featured
-                  ? "linear-gradient(180deg, rgba(255,255,255,0.055) 0%, #0a0a0a 100%)"
-                  : "var(--bg-surface)",
+                borderColor: plan.featured ? "var(--border-strong)" : "var(--border-subtle)",
+                background: plan.featured ? "var(--bg-card-featured)" : "var(--bg-surface)",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -387,7 +384,7 @@ export default function PricingPageBody() {
             alignItems: "center",
             textAlign: "center",
             gap: 14,
-            background: "linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)",
+            background: "var(--bg-promo)",
           }}
         >
           <h2 className="rs-h3" style={{ fontSize: 24 }}>

@@ -7,10 +7,10 @@
   "homepage": "https://mail.baobabstack.co.zw",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/baobabstack-code/freeresend.git"
+    "url": "git+https://github.com/baobabstack-code/baobab-mail.git"
   },
   "bugs": {
-    "url": "https://github.com/baobabstack-code/freeresend/issues"
+    "url": "https://github.com/baobabstack-code/baobab-mail/issues"
   },
   "keywords": [
     "email",

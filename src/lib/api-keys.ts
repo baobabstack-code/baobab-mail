@@ -1,4 +1,4 @@
-import { nanoid } from "nanoid";
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { query } from "./database";
 import type { ApiKey } from "./database";
@@ -30,10 +30,10 @@ export async function generateApiKey(
   permissions: string[] = ["send"],
   permissionLevel: "full_access" | "sending_access" = domainId ? "sending_access" : "full_access"
 ): Promise<ApiKeyWithKey> {
-  // Generate a secure API key with prefix
-  const keyId = nanoid(8);
-  const keySecret = nanoid(32);
-  const apiKey = `frs_${keyId}_${keySecret}`; // frs = FreeResend
+  // Generate a secure API key with Baobab Mail prefix
+  const keyId = crypto.randomBytes(4).toString("hex");
+  const keySecret = crypto.randomBytes(24).toString("base64url");
+  const apiKey = `bm_${keyId}_${keySecret}`;
 
   // Hash the key for storage
   const keyHash = await bcrypt.hash(apiKey, 10);
@@ -52,7 +52,7 @@ export async function generateApiKey(
         domainId || null,
         keyName,
         keyHash,
-        `frs_${keyId}`,
+        `bm_${keyId}`,
         JSON.stringify(normalizedPermissions),
         permissionLevel,
       ]
@@ -88,7 +88,7 @@ export async function verifyApiKey(apiKey: string): Promise<ApiKey | null> {
   const keyId_part = apiKey.substring(firstUnderscore + 1, secondUnderscore);
   const secret_part = apiKey.substring(secondUnderscore + 1);
 
-  if (prefix_part !== "frs" || !keyId_part || !secret_part) {
+  if ((prefix_part !== "bm" && prefix_part !== "frs") || !keyId_part || !secret_part) {
     return null;
   }
 

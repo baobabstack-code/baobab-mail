@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, CheckCircle2, Mail, MousePointerClick, ShieldAlert } from "lucide-react";
+import { BarChart3, CheckCircle2, HelpCircle, Mail, MousePointerClick, ShieldAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader, PanelCard } from "../ui/Layout";
-import { Badge, EmptyState, Spinner } from "../ui/primitives";
+import { Badge, EmptyState, Spinner, Tooltip } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
 
 interface MetricsData {
@@ -145,7 +145,12 @@ export default function MetricsTab() {
 
             <div className="rs-stat-card">
               <div className="rs-stat-label">
-                <span>Deliverability</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  Deliverability
+                  <Tooltip content="Percentage of sent emails accepted without hard bounce or failure. Aim for 98%+.">
+                    <HelpCircle size={12} />
+                  </Tooltip>
+                </span>
                 <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} />
               </div>
               <div className="rs-stat-value" style={{ color: "var(--accent-emerald)" }}>
@@ -158,7 +163,12 @@ export default function MetricsTab() {
 
             <div className="rs-stat-card">
               <div className="rs-stat-label">
-                <span>Bounce Rate</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  Bounce Rate
+                  <Tooltip content="Keep bounce rate below 2% and complaints below 0.1%. Hard bounces are automatically suppressed.">
+                    <HelpCircle size={12} />
+                  </Tooltip>
+                </span>
                 <ShieldAlert size={14} style={{ color: s.bounceRate > 2 ? "var(--accent-rose)" : "var(--text-muted)" }} />
               </div>
               <div
@@ -174,7 +184,12 @@ export default function MetricsTab() {
 
             <div className="rs-stat-card">
               <div className="rs-stat-label">
-                <span>Engagement</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  Engagement
+                  <Tooltip content="Enable Open and Click tracking in Domains → Settings to populate engagement stats.">
+                    <HelpCircle size={12} />
+                  </Tooltip>
+                </span>
                 <MousePointerClick size={14} style={{ color: "var(--accent-sky)" }} />
               </div>
               <div className="rs-stat-value">{s.openRate}%</div>
@@ -219,7 +234,7 @@ export default function MetricsTab() {
                       x2="720"
                       y1={170 - frac * 150}
                       y2={170 - frac * 150}
-                      stroke="rgba(255,255,255,0.06)"
+                      stroke="var(--grid-line)"
                       strokeWidth="1"
                     />
                   ))}

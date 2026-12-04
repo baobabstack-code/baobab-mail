@@ -97,7 +97,7 @@ export async function resolveRequestAuth(req: NextRequest): Promise<ResolvedAuth
   const token = authHeader.substring(7).trim();
   if (!token) return null;
 
-  if (token.startsWith("frs_")) {
+  if (token.startsWith("bm_") || token.startsWith("frs_")) {
     const verifiedKey = await verifyApiKey(token);
     if (!verifiedKey) return null;
     return {

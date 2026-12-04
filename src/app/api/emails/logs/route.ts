@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyJWT } from "@/lib/auth";
-import { verifyApiKey } from "@/lib/api-keys";
+import { resolveRequestAuth, cors } from "@/lib/middleware";
 import { query } from "@/lib/database";
 
 // Helper function to safely parse email arrays (handles both string and array)
@@ -19,34 +18,23 @@ function safeParseEmailArray(emailData: unknown): string[] {
   return [];
 }
 
-
-function cors(response: NextResponse) {
-  response.headers.set("Access-Control-Allow-Origin", "*");
-  response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
-  return response;
+export async function OPTIONS() {
+  return cors(new NextResponse(null, { status: 200 }));
 }
 
 // Support both user authentication (dashboard) and API key authentication
 export async function GET(request: NextRequest) {
-  // Handle CORS preflight
-  if (request.method === "OPTIONS") {
-    return cors(new NextResponse(null, { status: 200 }));
-  }
-
   try {
-    const authHeader = request.headers.get("authorization");
-    
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return cors(NextResponse.json(
-        { error: "Missing authorization header" },
-        { status: 401 }
-      ));
+    const auth = await resolveRequestAuth(request);
+    if (!auth) {
+      return cors(
+        NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 })
+      );
     }
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get("page") || "1");
-    const limit = Math.min(parseInt(searchParams.get("limit") || "50"), 100);
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50), 100);
     const domainId = searchParams.get("domain_id");
     const status = searchParams.get("status");
     const searchQuery = searchParams.get("q")?.trim();
@@ -54,43 +42,11 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * limit;
     let domainIds: string[] = [];
 
-    if (authHeader.startsWith("Bearer frs_")) {
-      // API key authentication
-      const apiKey = await verifyApiKey(authHeader.substring(7));
-      if (!apiKey) {
-        return cors(NextResponse.json(
-          { error: "Invalid API key" },
-          { status: 401 }
-        ));
-      }
-      if (apiKey.domain_id) {
-        domainIds = [apiKey.domain_id];
-      } else {
-        const res = await query("SELECT id FROM domains WHERE user_id = $1", [apiKey.user_id]);
-        domainIds = res.rows.map((d) => d.id);
-      }
+    if (auth.apiKey?.domain_id) {
+      domainIds = [auth.apiKey.domain_id];
     } else {
-      // User JWT authentication
-      const user = verifyJWT(authHeader.substring(7));
-      if (!user) {
-        return cors(NextResponse.json(
-          { error: "Invalid or expired token" },
-          { status: 401 }
-        ));
-      }
-      
-      try {
-        const result = await query(
-          "SELECT id FROM domains WHERE user_id = $1",
-          [user.id]
-        );
-        domainIds = result.rows.map((d) => d.id);
-      } catch (domainsError: unknown) {
-        const errorObj = domainsError as { message?: string };
-        throw new Error(
-          `Failed to fetch user domains: ${errorObj.message}`
-        );
-      }
+      const result = await query("SELECT id FROM domains WHERE user_id = $1", [auth.userId]);
+      domainIds = result.rows.map((d) => d.id);
     }
 
     // If user has no domains, return empty result

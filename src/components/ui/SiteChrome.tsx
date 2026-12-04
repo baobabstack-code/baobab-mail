@@ -7,6 +7,7 @@ import BrandLogo from "./BrandLogo";
 import { AppLink, LinkButton } from "./links";
 import { Container } from "./Layout";
 import { Button, Drawer } from "./primitives";
+import ThemeToggle from "./ThemeToggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { site } from "@/config/site";
 
@@ -33,7 +34,8 @@ export function SiteHeader() {
               </Link>
             ))}
           </nav>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <ThemeToggle />
             <div className="rs-desktop-nav">
               {user ? (
                 <LinkButton href="/" variant="primary" size="sm">

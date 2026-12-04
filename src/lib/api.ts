@@ -349,6 +349,23 @@ class ApiClient {
     return this.request(`/team/${id}`, { method: "DELETE" });
   }
 
+  // Suppressions
+  async getSuppressions(params: { q?: string; reason?: string } = {}) {
+    const sp = new URLSearchParams();
+    if (params.q) sp.set("q", params.q);
+    if (params.reason) sp.set("reason", params.reason);
+    const qs = sp.toString();
+    return this.request(`/suppressions${qs ? `?${qs}` : ""}`);
+  }
+
+  async addSuppression(data: { email: string; reason?: string; note?: string }) {
+    return this.request("/suppressions", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async deleteSuppression(id: string) {
+    return this.request(`/suppressions/${id}`, { method: "DELETE" });
+  }
+
   // Provider
   async getProvider(): Promise<{
     data: { name: "ses" | "brevo"; label: string; smtpMode: "per-domain" | "shared" };

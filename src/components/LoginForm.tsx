@@ -7,6 +7,7 @@ import { site } from "@/config/site";
 import BrandLogo from "./ui/BrandLogo";
 import { AppLink } from "./ui/links";
 import { Alert, Button, Field } from "./ui/primitives";
+import ThemeToggle from "./ui/ThemeToggle";
 
 export default function LoginForm() {
   const { login, register } = useAuth();
@@ -45,14 +46,17 @@ export default function LoginForm() {
     <div
       style={{
         minHeight: "100vh",
+        position: "relative",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         padding: "32px 16px",
-        background:
-          "radial-gradient(50% 40% at 50% 0%, rgba(255,255,255,0.07) 0%, transparent 70%), #000000",
+        background: "var(--bg-hero)",
       }}
     >
+      <div style={{ position: "absolute", top: 18, right: 20 }}>
+        <ThemeToggle />
+      </div>
       <div
         className="rs-card"
         style={{

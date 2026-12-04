@@ -7,6 +7,7 @@ import { getDomainById } from "@/lib/domains";
 import { query } from "@/lib/database";
 import { logApiRequest } from "@/lib/api-logs";
 import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
+import { findSuppressedRecipients } from "@/lib/suppressions";
 import { sendEmailSchema } from "../route";
 
 const batchSchema = z.array(sendEmailSchema).min(1).max(100);
@@ -38,6 +39,9 @@ export async function POST(request: NextRequest) {
     }
     const pinnedDomain = auth.apiKey?.domain_id ? await getDomainById(auth.apiKey.domain_id) : null;
 
+    const allRecipients = items.flatMap((it) => [...it.to, ...(it.cc || []), ...(it.bcc || [])]);
+    const suppressedSet = new Set(await findSuppressedRecipients(auth.userId, allRecipients));
+
     const results: Array<{ id: string }> = [];
 
     for (const item of items) {
@@ -48,6 +52,18 @@ export async function POST(request: NextRequest) {
           NextResponse.json(
             { error: `Domain "${fromDomain}" is not verified or not authorized for this key` },
             { status: 400 }
+          )
+        );
+      }
+
+      const itemSuppressed = [...item.to, ...(item.cc || []), ...(item.bcc || [])].filter((r) =>
+        suppressedSet.has(parseAddress(r).email.toLowerCase())
+      );
+      if (itemSuppressed.length > 0) {
+        return cors(
+          NextResponse.json(
+            { error: `Suppressed recipient(s) in batch: ${itemSuppressed.join(", ")}` },
+            { status: 422 }
           )
         );
       }

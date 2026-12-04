@@ -1,4 +1,4 @@
--- Baobab Mail (built on FreeResend) Database Schema
+-- Baobab Mail Database Schema
 -- Full Resend-compatible platform schema
 
 -- Users table

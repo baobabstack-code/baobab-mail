@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
-import { Button, cn } from "./primitives";
+import { Button, Tooltip, cn } from "./primitives";
 
 export async function copyText(value: string): Promise<boolean> {
   try {
@@ -66,25 +66,29 @@ export default function CopyField({
           {isMasked ? "•".repeat(Math.min(value.length, 28)) : value}
         </code>
         {mask ? (
+          <Tooltip content={revealed ? "Hide value" : "Reveal value"}>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label={revealed ? "Hide value" : "Reveal value"}
+              onClick={() => setRevealed((r) => !r)}
+            >
+              {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+            </Button>
+          </Tooltip>
+        ) : null}
+        <Tooltip content={copied ? "Copied!" : "Copy to clipboard"}>
           <Button
             variant="ghost"
             size="sm"
             iconOnly
-            aria-label={revealed ? "Hide value" : "Reveal value"}
-            onClick={() => setRevealed((r) => !r)}
+            aria-label={copied ? "Copied" : `Copy${label ? ` ${label.toLowerCase()}` : ""}`}
+            onClick={onCopy}
           >
-            {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+            {copied ? <Check size={14} style={{ color: "var(--accent-emerald)" }} /> : <Copy size={14} />}
           </Button>
-        ) : null}
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={copied ? "Copied" : `Copy${label ? ` ${label.toLowerCase()}` : ""}`}
-          onClick={onCopy}
-        >
-          {copied ? <Check size={14} style={{ color: "var(--accent-emerald)" }} /> : <Copy size={14} />}
-        </Button>
+        </Tooltip>
       </div>
     </div>
   );

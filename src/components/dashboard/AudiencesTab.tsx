@@ -196,10 +196,17 @@ export default function AudiencesTab() {
     }
   };
 
+  const csvCell = (val: string) => {
+    const s = val.replace(/"/g, '""');
+    return /[",\n\r]/.test(s) ? `"${s}"` : s;
+  };
+
   const exportCsv = () => {
     const header = "email,first_name,last_name,unsubscribed\n";
     const body = contacts
-      .map((c) => `${c.email},${c.first_name || ""},${c.last_name || ""},${c.unsubscribed}`)
+      .map((c) =>
+        [c.email, c.first_name || "", c.last_name || "", String(c.unsubscribed)].map(csvCell).join(",")
+      )
       .join("\n");
     const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

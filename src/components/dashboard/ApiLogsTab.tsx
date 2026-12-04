@@ -178,7 +178,7 @@ export default function ApiLogsTab() {
               <pre
                 className="rs-code-pre"
                 style={{
-                  background: "#060608",
+                  background: "var(--bg-code)",
                   borderRadius: 10,
                   border: "1px solid var(--border-subtle)",
                   maxHeight: 260,
@@ -195,7 +195,7 @@ export default function ApiLogsTab() {
               <pre
                 className="rs-code-pre"
                 style={{
-                  background: "#060608",
+                  background: "var(--bg-code)",
                   borderRadius: 10,
                   border: "1px solid var(--border-subtle)",
                   maxHeight: 260,

@@ -259,6 +259,17 @@ export interface TeamMember {
   updated_at: string;
 }
 
+export type SuppressionReason = "hard_bounce" | "complaint" | "unsubscribe" | "manual";
+
+export interface Suppression {
+  id: string;
+  user_id: string;
+  email: string;
+  reason: SuppressionReason;
+  note?: string | null;
+  created_at: string;
+}
+
 export interface WaitlistSignup {
   id: string;
   email: string;

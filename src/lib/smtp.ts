@@ -145,7 +145,7 @@ export async function createSmtpCredentials(domain: string): Promise<SmtpCredent
   }
 
   const iamClient = getIamClient();
-  const userName = `freeresend-smtp-${domain.replace(/\./g, "-")}`;
+  const userName = `baobab-mail-smtp-${domain.replace(/\./g, "-")}`;
 
   try {
     await iamClient.send(
@@ -216,7 +216,7 @@ export async function deleteSmtpCredentials(domain: string): Promise<void> {
   }
 
   const iamClient = getIamClient();
-  const userName = `freeresend-smtp-${domain.replace(/\./g, "-")}`;
+  const userName = `baobab-mail-smtp-${domain.replace(/\./g, "-")}`;
 
   try {
     const accessKeysResponse = await iamClient.send(

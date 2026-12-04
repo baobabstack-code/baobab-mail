@@ -324,10 +324,10 @@ function HeroVisual() {
           gap: 10,
           padding: "10px 14px",
           borderRadius: 12,
-          background: "rgba(12, 12, 14, 0.92)",
-          border: "1px solid rgba(255, 255, 255, 0.14)",
+          background: "var(--bg-modal)",
+          border: "1px solid var(--border-default)",
           backdropFilter: "blur(12px)",
-          boxShadow: "0 16px 36px rgba(0, 0, 0, 0.75)",
+          boxShadow: "var(--shadow-card)",
           zIndex: 2,
         }}
       >
@@ -341,7 +341,7 @@ function HeroVisual() {
           }}
         />
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ fontSize: 12, fontWeight: 500, color: "#fafafa" }}>email.delivered</span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: "var(--text-primary)" }}>email.delivered</span>
           <span className="rs-mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
             250 OK · 142ms · TLS 1.3
           </span>
@@ -385,9 +385,9 @@ function SdkShowcase() {
                   padding: "6px 11px",
                   borderRadius: 7,
                   border: "1px solid",
-                  borderColor: active ? "rgba(255,255,255,0.18)" : "transparent",
-                  background: active ? "rgba(255,255,255,0.09)" : "transparent",
-                  color: active ? "#ffffff" : "var(--text-secondary)",
+                  borderColor: active ? "var(--border-default)" : "transparent",
+                  background: active ? "var(--bg-active)" : "transparent",
+                  color: active ? "var(--text-primary)" : "var(--text-secondary)",
                   fontSize: 12.5,
                   fontWeight: active ? 500 : 400,
                   cursor: "pointer",
@@ -463,7 +463,7 @@ function InteractiveTemplatePreview() {
             display: "grid",
             gridTemplateColumns: "1fr 1fr",
             gap: 10,
-            background: "rgba(255,255,255,0.015)",
+            background: "var(--bg-subtle)",
           }}
         >
           <label className="rs-field">
@@ -522,7 +522,7 @@ function InteractiveTemplatePreview() {
             display: "flex",
             justifyContent: "center",
             alignItems: "center",
-            background: "#050506",
+            background: "var(--bg-code-inset)",
           }}
         >
           <div
@@ -533,8 +533,9 @@ function InteractiveTemplatePreview() {
               color: "#111113",
               borderRadius: 12,
               padding: 24,
+              border: "1px solid var(--border-subtle)",
               transition: "width 200ms ease",
-              boxShadow: "0 18px 48px rgba(0,0,0,0.65)",
+              boxShadow: "0 18px 48px rgba(0,0,0,0.18)",
             }}
           >
             <div style={{ fontSize: 11, color: "#71717a", marginBottom: 12 }}>
@@ -684,11 +685,12 @@ export default function LandingPage() {
                     width: 34,
                     height: 34,
                     borderRadius: 9,
-                    background: "rgba(255,255,255,0.06)",
+                    background: "var(--bg-hover)",
                     border: "1px solid var(--border-subtle)",
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    color: "var(--text-primary)",
                   }}
                 >
                   <Send size={16} />
@@ -709,9 +711,9 @@ export default function LandingPage() {
                   type="button"
                   className="rs-btn rs-btn-sm"
                   style={{
-                    background: idx === scenarioIdx ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.03)",
-                    borderColor: idx === scenarioIdx ? "rgba(255,255,255,0.28)" : "var(--border-subtle)",
-                    color: idx === scenarioIdx ? "#ffffff" : "var(--text-secondary)",
+                    background: idx === scenarioIdx ? "var(--bg-active)" : "var(--bg-subtle)",
+                    borderColor: idx === scenarioIdx ? "var(--border-strong)" : "var(--border-subtle)",
+                    color: idx === scenarioIdx ? "var(--text-primary)" : "var(--text-secondary)",
                     fontFamily: "var(--font-mono)",
                     fontSize: 11.5,
                   }}
@@ -726,7 +728,7 @@ export default function LandingPage() {
               style={{
                 padding: 14,
                 borderRadius: 10,
-                background: "#050507",
+                background: "var(--bg-code-inset)",
                 border: "1px solid var(--border-subtle)",
                 fontSize: 12,
                 lineHeight: 1.65,
@@ -734,7 +736,7 @@ export default function LandingPage() {
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                <span style={{ color: "#fafafa" }}>{scenario.event}</span>
+                <span style={{ color: "var(--text-primary)" }}>{scenario.event}</span>
                 <span style={{ color: "var(--text-muted)" }}>{scenario.latency}</span>
               </div>
               <div>{scenario.detail}</div>
@@ -749,11 +751,12 @@ export default function LandingPage() {
                     width: 34,
                     height: 34,
                     borderRadius: 9,
-                    background: "rgba(255,255,255,0.06)",
+                    background: "var(--bg-hover)",
                     border: "1px solid var(--border-subtle)",
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    color: "var(--text-primary)",
                   }}
                 >
                   <Webhook size={16} />
@@ -780,12 +783,12 @@ export default function LandingPage() {
                     justifyContent: "space-between",
                     padding: "8px 12px",
                     borderRadius: 8,
-                    background: "#050507",
+                    background: "var(--bg-code-inset)",
                     border: "1px solid var(--border-subtle)",
                     fontSize: 12.5,
                   }}
                 >
-                  <span className="rs-mono" style={{ color: "#fafafa" }}>
+                  <span className="rs-mono" style={{ color: "var(--text-primary)" }}>
                     {row.ev}
                   </span>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -844,12 +847,12 @@ export default function LandingPage() {
                   width: 38,
                   height: 38,
                   borderRadius: 10,
-                  background: "rgba(255,255,255,0.05)",
+                  background: "var(--bg-hover)",
                   border: "1px solid var(--border-subtle)",
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "#ffffff",
+                  color: "var(--text-primary)",
                 }}
               >
                 {f.icon}
@@ -915,12 +918,13 @@ export default function LandingPage() {
                 width: 42,
                 height: 42,
                 borderRadius: 10,
-                background: "rgba(255,255,255,0.06)",
+                background: "var(--bg-hover)",
                 border: "1px solid var(--border-subtle)",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
                 flexShrink: 0,
+                color: "var(--text-primary)",
               }}
             >
               <SearchCheck size={20} />
@@ -946,8 +950,7 @@ export default function LandingPage() {
         style={{
           padding: "88px 0",
           borderTop: "1px solid var(--border-subtle)",
-          background:
-            "radial-gradient(55% 70% at 50% 100%, rgba(255,255,255,0.08) 0%, transparent 70%), #000000",
+          background: "var(--bg-hero)",
         }}
         aria-labelledby="cta-title"
       >
@@ -958,11 +961,12 @@ export default function LandingPage() {
                 width: 44,
                 height: 44,
                 borderRadius: 12,
-                background: "rgba(255,255,255,0.06)",
+                background: "var(--bg-hover)",
                 border: "1px solid var(--border-default)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
+                color: "var(--text-primary)",
               }}
             >
               <Mail size={20} />

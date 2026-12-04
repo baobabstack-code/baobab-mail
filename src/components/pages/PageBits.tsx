@@ -24,8 +24,7 @@ export function PageHero({
     <section
       style={{
         padding: "56px 0",
-        background:
-          "radial-gradient(60% 50% at 50% 0%, rgba(255,255,255,0.07) 0%, transparent 70%), #000000",
+        background: "var(--bg-hero)",
       }}
     >
       <Container>
@@ -76,7 +75,7 @@ export function IconTile({
       ? { bg: "var(--accent-emerald-bg)", fg: "var(--accent-emerald)", border: "var(--accent-emerald-border)" }
       : tone === "warning"
       ? { bg: "var(--accent-amber-bg)", fg: "var(--accent-amber)", border: "var(--accent-amber-border)" }
-      : { bg: "rgba(255,255,255,0.06)", fg: "#ffffff", border: "var(--border-subtle)" };
+      : { bg: "var(--bg-hover)", fg: "var(--text-primary)", border: "var(--border-subtle)" };
 
   return (
     <span
@@ -207,7 +206,7 @@ export function PromoBand({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 20,
-        background: "linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)",
+        background: "var(--bg-promo)",
         borderColor: "var(--border-default)",
       }}
     >

@@ -34,20 +34,23 @@ jest.mock("@/lib/api", () => ({
     getWebhooks: jest.fn().mockResolvedValue({ data: [] }),
     getApiKeys: jest.fn().mockResolvedValue({ data: { apiKeys: [] } }),
     getTeamMembers: jest.fn().mockResolvedValue({ data: { members: [] } }),
+    getSuppressions: jest.fn().mockResolvedValue({ data: [] }),
   },
 }));
 
-describe("Dashboard (Resend-style Console)", () => {
-  it("renders all 10 Resend platform navigation items and switches views", async () => {
+describe("Dashboard (Baobab Mail Console)", () => {
+  it("renders all platform navigation items, switches views, toggles theme, and launches product tour", async () => {
     const user = userEvent.setup();
     renderWithTheme(<Dashboard />);
 
     const expectedNav = [
+      "Getting Started",
       "Emails",
       "Broadcasts",
       "Templates",
       "Audiences",
       "Domains",
+      "Suppressions",
       "Logs",
       "Metrics",
       "Webhooks",
@@ -60,6 +63,12 @@ describe("Dashboard (Resend-style Console)", () => {
     }
 
     expect(await screen.findByRole("heading", { level: 1, name: "Emails" })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Getting Started" })[0]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Getting Started" })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Suppressions" })[0]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Suppressions" })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: "Broadcasts" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Broadcasts" })).toBeInTheDocument();
@@ -84,5 +93,18 @@ describe("Dashboard (Resend-style Console)", () => {
 
     await user.click(screen.getAllByRole("button", { name: "Settings" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+
+    // Toggle light theme
+    const themeBtn = screen.getByRole("button", { name: /switch to light theme/i });
+    await user.click(themeBtn);
+    expect(document.documentElement.dataset.theme).toBe("light");
+
+    // Launch product tour and step through
+    await user.click(screen.getByRole("button", { name: "Tour" }));
+    expect(screen.getByRole("dialog", { name: /product tour/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /next/i }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Domains" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /skip tour/i }));
+    expect(screen.queryByRole("dialog", { name: /product tour/i })).not.toBeInTheDocument();
   });
 });

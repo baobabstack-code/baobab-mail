@@ -2,13 +2,12 @@ import { query } from "@/lib/database";
 import type { StatsMetric, StatsMetricDefinition } from "@/types/stats";
 
 /**
- * FreeResend custom metrics.
+ * Baobab Mail custom metrics.
  *
- * A transactional email relay (Resend-compatible API backed by AWS SES):
+ * Transactional & marketing email SaaS platform:
  *   - email volume: emails_sent_total + emails_sent_30d (core product usage)
  *   - domain health: domains_total + domains_verified (onboarding funnel)
  *   - api integration: api_keys_total (how many integrations are wired up)
- *   - top of funnel: waitlist_total
  */
 export async function customMetrics(): Promise<StatsMetric[]> {
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);

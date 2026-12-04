@@ -64,7 +64,7 @@ function CheckCard({ check }: { check: EmailDnsCheck }) {
           style={{
             borderRadius: 8,
             border: "1px solid var(--border-subtle)",
-            background: "#060608",
+            background: "var(--bg-code)",
             overflow: "hidden",
           }}
         >
@@ -246,8 +246,8 @@ export default function EmailDnsChecker() {
                     }}
                   >
                     <div style={{ fontWeight: 600, color: "var(--text-secondary)" }}>{item}</div>
-                    <div style={{ height: 6, borderRadius: 4, background: "rgba(255,255,255,0.06)" }} />
-                    <div style={{ height: 6, width: "65%", borderRadius: 4, background: "rgba(255,255,255,0.04)" }} />
+                    <div style={{ height: 6, borderRadius: 4, background: "var(--bg-active)" }} />
+                    <div style={{ height: 6, width: "65%", borderRadius: 4, background: "var(--bg-hover)" }} />
                   </div>
                 ))}
               </div>

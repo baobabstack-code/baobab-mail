@@ -324,3 +324,25 @@ export function Drawer({
     </div>
   );
 }
+
+export function Tooltip({
+  content,
+  position = "top",
+  children,
+  className,
+}: {
+  content: React.ReactNode;
+  position?: "top" | "bottom" | "left" | "right";
+  children: React.ReactNode;
+  className?: string;
+}) {
+  if (!content) return <>{children}</>;
+  return (
+    <span className={cn("rs-tooltip-wrap", `rs-tooltip-${position}`, className)}>
+      {children}
+      <span className="rs-tooltip-bubble" role="tooltip">
+        {content}
+      </span>
+    </span>
+  );
+}

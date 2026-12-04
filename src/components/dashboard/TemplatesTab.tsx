@@ -367,7 +367,7 @@ export default function TemplatesTab() {
                 style={{
                   flex: 1,
                   minHeight: 400,
-                  background: "#050507",
+                  background: "var(--bg-code-inset)",
                   border: "1px solid var(--border-subtle)",
                   borderRadius: 10,
                   padding: 16,
@@ -397,7 +397,7 @@ export default function TemplatesTab() {
                     flex: 1,
                     minHeight: 340,
                     background: "#ffffff",
-                    border: "none",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 8,
                     transition: "width 180ms ease",
                   }}
@@ -422,7 +422,7 @@ export default function TemplatesTab() {
         {snippetTemplate ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <CopyField label="Template ID" value={snippetTemplate.id} />
-            <pre className="rs-code-pre" style={{ background: "#060608", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
+            <pre className="rs-code-pre" style={{ background: "var(--bg-code)", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
               {JSON.stringify(
                 {
                   from: "hello@yourdomain.com",

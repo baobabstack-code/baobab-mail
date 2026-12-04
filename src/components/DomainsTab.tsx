@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader, PanelCard } from "./ui/Layout";
-import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Switch } from "./ui/primitives";
+import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Switch, Tooltip } from "./ui/primitives";
 import StatusBadge from "./ui/StatusBadge";
 import CopyField from "./ui/CopyField";
 import ConfirmDialog from "./ui/ConfirmDialog";
@@ -301,44 +301,60 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
                       <td>
                         <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, flexWrap: "wrap" }}>
                           {domain.status !== "verified" ? (
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              loading={busy}
-                              onClick={() => verify(domain)}
-                            >
-                              Verify
-                            </Button>
+                            <Tooltip content="Check DNS records and verify this domain">
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                loading={busy}
+                                onClick={() => verify(domain)}
+                              >
+                                Verify
+                              </Button>
+                            </Tooltip>
                           ) : null}
-                          <Button variant="secondary" size="sm" onClick={() => setDnsDomain(domain)}>
-                            DNS
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Settings for ${domain.domain}`}
-                            onClick={() => setSettingsDomain(domain)}
+                          <Tooltip content="View SPF, DKIM, and DMARC DNS records">
+                            <Button variant="secondary" size="sm" onClick={() => setDnsDomain(domain)}>
+                              DNS
+                            </Button>
+                          </Tooltip>
+                          <Tooltip content="Tracking & TLS settings">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Settings for ${domain.domain}`}
+                              onClick={() => setSettingsDomain(domain)}
+                            >
+                              <Settings2 size={14} />
+                            </Button>
+                          </Tooltip>
+                          <Tooltip
+                            content={
+                              domain.status === "verified"
+                                ? "View SMTP relay credentials (port 587)"
+                                : "Verify domain first to unlock SMTP credentials"
+                            }
                           >
-                            <Settings2 size={14} />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`SMTP for ${domain.domain}`}
-                            disabled={busy}
-                            onClick={() => openSmtp(domain)}
-                          >
-                            <Mail size={14} />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Delete ${domain.domain}`}
-                            disabled={busy}
-                            onClick={() => setToDelete(domain)}
-                          >
-                            <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
-                          </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`SMTP for ${domain.domain}`}
+                              disabled={busy}
+                              onClick={() => openSmtp(domain)}
+                            >
+                              <Mail size={14} />
+                            </Button>
+                          </Tooltip>
+                          <Tooltip content="Delete domain and domain-scoped keys">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Delete ${domain.domain}`}
+                              disabled={busy}
+                              onClick={() => setToDelete(domain)}
+                            >
+                              <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                            </Button>
+                          </Tooltip>
                         </div>
                       </td>
                     </tr>

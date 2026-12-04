@@ -5,6 +5,7 @@ import { getEmailProvider } from "@/lib/email-provider";
 import { parseAddress } from "@/lib/email-provider/brevo";
 import { renderTemplateString } from "@/lib/template-engine";
 import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
+import { findSuppressedRecipients } from "@/lib/suppressions";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -58,10 +59,19 @@ export async function POST(
       "SELECT * FROM contacts WHERE audience_id = $1 AND unsubscribed = FALSE",
       [broadcast.audience_id]
     );
-    const recipients = contactsRes.rows;
+    const suppressed = new Set(
+      await findSuppressedRecipients(
+        auth.userId,
+        contactsRes.rows.map((c) => c.email)
+      )
+    );
+    const recipients = contactsRes.rows.filter((c) => !suppressed.has(String(c.email).toLowerCase()));
     if (recipients.length === 0) {
       return cors(
-        NextResponse.json({ error: "This audience has no subscribed contacts to send to." }, { status: 400 })
+        NextResponse.json(
+          { error: "This audience has no active unsuppressed contacts to send to." },
+          { status: 400 }
+        )
       );
     }
 

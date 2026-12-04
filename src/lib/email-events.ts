@@ -1,4 +1,6 @@
 import { query } from "./database";
+import { dispatchOutboundWebhooks } from "./outbound-webhooks";
+import { addSuppression } from "./suppressions";
 
 export type EmailEventStatus =
   | "delivered"
@@ -14,6 +16,12 @@ export interface EmailEvent {
   /** New email_logs.status, or null to only record the event. */
   status: EmailEventStatus | null;
   errorMessage?: string | null;
+  /** Optional recipients to add automatically to the workspace suppression list. */
+  suppress?: {
+    emails: string[];
+    reason: "hard_bounce" | "complaint";
+    note?: string;
+  };
   raw: unknown;
 }
 
@@ -22,8 +30,6 @@ export interface EmailEvent {
  * message_id, or ses_message_id for rows written before message_id was used)
  * and append a webhook_events row. Returns false when no email matched.
  */
-import { dispatchOutboundWebhooks } from "./outbound-webhooks";
-
 export async function applyEmailEvent(event: EmailEvent): Promise<boolean> {
   const rawJson = JSON.stringify(event.raw);
   try {
@@ -72,6 +78,25 @@ export async function applyEmailEvent(event: EmailEvent): Promise<boolean> {
     );
 
     if (row.user_id) {
+      // Auto-suppress hard bounces and spam complaints to protect sender reputation
+      if (event.suppress?.emails?.length) {
+        await Promise.allSettled(
+          event.suppress.emails.map((addr) =>
+            addSuppression(row.user_id, addr, event.suppress!.reason, event.suppress!.note)
+          )
+        );
+      } else if (event.status === "bounced" || event.status === "complained") {
+        const recipients: string[] = Array.isArray(row.to_emails)
+          ? row.to_emails
+          : typeof row.to_emails === "string"
+          ? JSON.parse(row.to_emails)
+          : [];
+        const reason = event.status === "complained" ? "complaint" : "hard_bounce";
+        await Promise.allSettled(
+          recipients.map((addr) => addSuppression(row.user_id, addr, reason, event.errorMessage ?? undefined))
+        );
+      }
+
       const normalizedEvent =
         event.status === "delivered"
           ? "email.delivered"

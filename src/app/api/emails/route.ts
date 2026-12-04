@@ -8,6 +8,7 @@ import { query } from "@/lib/database";
 import { logApiRequest } from "@/lib/api-logs";
 import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { renderTemplateString } from "@/lib/template-engine";
+import { findSuppressedRecipients } from "@/lib/suppressions";
 
 const attachmentSchema = z.object({
   filename: z.string(),
@@ -243,6 +244,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const allRecipients = [...to, ...(cc || []), ...(bcc || [])];
+    const suppressedRecipients = await findSuppressedRecipients(auth.userId, allRecipients);
+    if (suppressedRecipients.length > 0) {
+      return cors(
+        NextResponse.json(
+          {
+            error: `Recipient is on your suppression list: ${suppressedRecipients.join(", ")}. Remove it under Suppressions before sending.`,
+          },
+          { status: 422 }
+        )
+      );
+    }
+
     const { record: tagRecord, list: tagList } = normalizeTags(tags);
     const provider = getEmailProvider();
 
@@ -369,7 +383,7 @@ export async function POST(request: NextRequest) {
       console.error(`${provider.label} send failed:`, sendError);
       const failedLog = await logEmail("failed", null, reason);
       const errPayload = {
-        error: `Failed to send email via ${provider.label}`,
+        error: "Failed to send email",
         details: reason,
         id: failedLog?.id,
       };

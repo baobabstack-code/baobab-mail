@@ -19,12 +19,11 @@ export default function BrandLogo({
     <>
       <span
         aria-hidden="true"
+        className="rs-brand-mark"
         style={{
           width: iconSize,
           height: iconSize,
           borderRadius: size === "large" ? 10 : 7,
-          background: "linear-gradient(145deg, #ffffff 0%, #d4d4d8 100%)",
-          color: "#000000",
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
@@ -32,7 +31,6 @@ export default function BrandLogo({
           fontSize: size === "large" ? 17 : 13,
           letterSpacing: "-0.04em",
           flexShrink: 0,
-          boxShadow: "0 0 0 1px rgba(255,255,255,0.22)",
         }}
       >
         B
