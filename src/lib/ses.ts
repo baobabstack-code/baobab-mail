@@ -6,6 +6,9 @@ import {
   GetIdentityVerificationAttributesCommand,
   DeleteIdentityCommand,
   CreateConfigurationSetCommand,
+  CreateConfigurationSetEventDestinationCommand,
+  DescribeConfigurationSetCommand,
+  ListConfigurationSetsCommand,
   VerifyDomainDkimCommand,
   GetIdentityDkimAttributesCommand,
 } from "@aws-sdk/client-ses";
@@ -239,6 +242,73 @@ export async function deleteDomainIdentity(domain: string): Promise<void> {
   await sesClient.send(command);
 }
 
+let cachedEventsTopicArn: string | null = null;
+
+async function resolveEventsSnsTopicArn(): Promise<string | null> {
+  const fromEnv = (process.env.AWS_SES_EVENTS_SNS_TOPIC_ARN || "").trim();
+  if (fromEnv) return fromEnv;
+  if (cachedEventsTopicArn) return cachedEventsTopicArn;
+
+  try {
+    const list = await sesClient.send(new ListConfigurationSetsCommand({ MaxItems: 25 }));
+    for (const cs of list.ConfigurationSets || []) {
+      if (!cs.Name) continue;
+      const desc = await sesClient.send(
+        new DescribeConfigurationSetCommand({
+          ConfigurationSetName: cs.Name,
+          ConfigurationSetAttributeNames: ["eventDestinations"],
+        })
+      );
+      const snsDest = (desc.EventDestinations || []).find(
+        (d) => d.Enabled && d.SNSDestination?.TopicARN
+      );
+      if (snsDest?.SNSDestination?.TopicARN) {
+        cachedEventsTopicArn = snsDest.SNSDestination.TopicARN;
+        return cachedEventsTopicArn;
+      }
+    }
+  } catch {
+    // Best-effort auto-discovery only
+  }
+  return null;
+}
+
+async function ensureSnsEventDestination(configSetName: string): Promise<void> {
+  try {
+    const topicArn = await resolveEventsSnsTopicArn();
+    if (!topicArn) return;
+
+    await sesClient.send(
+      new CreateConfigurationSetEventDestinationCommand({
+        ConfigurationSetName: configSetName,
+        EventDestination: {
+          Name: "baobab-mail-events-destination",
+          Enabled: true,
+          MatchingEventTypes: [
+            "send",
+            "reject",
+            "bounce",
+            "complaint",
+            "delivery",
+            "open",
+            "click",
+          ],
+          SNSDestination: { TopicARN: topicArn },
+        },
+      })
+    );
+  } catch (err: unknown) {
+    const awsErr = err as { name?: string; message?: string };
+    if (
+      awsErr.name === "EventDestinationAlreadyExistsException" ||
+      awsErr.message?.includes("already exists")
+    ) {
+      return;
+    }
+    console.warn(`[SES] Could not auto-attach SNS destination to ${configSetName}:`, awsErr.message);
+  }
+}
+
 export async function createConfigurationSet(domain: string): Promise<string> {
   const configSetName = `baobab-mail-${domain.replace(/\./g, "-")}`;
 
@@ -250,6 +320,7 @@ export async function createConfigurationSet(domain: string): Promise<string> {
     });
 
     await sesClient.send(command);
+    await ensureSnsEventDestination(configSetName);
 
     return configSetName;
   } catch (error: unknown) {
@@ -265,6 +336,7 @@ export async function createConfigurationSet(domain: string): Promise<string> {
       console.log(
         `Configuration set ${configSetName} already exists, continuing...`
       );
+      await ensureSnsEventDestination(configSetName);
       return configSetName;
     }
     console.error("SES Configuration Set Error:", error);
