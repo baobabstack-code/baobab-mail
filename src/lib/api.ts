@@ -120,6 +120,26 @@ class ApiClient {
     return this.request(`/domains/${id}/retry-dns`, { method: "POST" });
   }
 
+  async getDomainDnsStatus(id: string) {
+    return this.request(`/domains/${id}/dns-status`);
+  }
+
+  async autoConfigureDomainDns(
+    id: string,
+    payload: {
+      provider: "cloudflare" | "vercel" | "godaddy" | "hostinger" | "porkbun";
+      apiToken?: string;
+      apiKey?: string;
+      apiSecret?: string;
+      teamId?: string;
+    }
+  ) {
+    return this.request(`/domains/${id}/auto-dns`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
   async createSmtpCredentials(domainId: string) {
     return this.request(`/domains/${domainId}/smtp`, { method: "POST" });
   }

@@ -11,6 +11,8 @@ jest.mock("@/lib/api", () => ({
     deleteDomain: jest.fn(),
     updateDomain: jest.fn(),
     refreshDomainDns: jest.fn(),
+    getDomainDnsStatus: jest.fn().mockResolvedValue({ data: null }),
+    autoConfigureDomainDns: jest.fn(),
     createSmtpCredentials: jest.fn(),
     deleteSmtpCredentials: jest.fn(),
   },
