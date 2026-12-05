@@ -202,7 +202,7 @@ export default function CustomerDomainDashboard() {
   return (
     <SiteShell>
       <section style={{ padding: "40px 0 72px" }}>
-        <Container>
+        <Container fluid>
           <div
             style={{
               display: "flex",

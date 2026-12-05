@@ -232,8 +232,8 @@ export default function DocsPageBody() {
   return (
     <SiteShell>
       <section style={{ padding: "56px 0 36px", background: "var(--bg-hero)", borderBottom: "1px solid var(--border-subtle)" }}>
-        <Container>
-          <div style={{ maxWidth: 780, display: "flex", flexDirection: "column", gap: 14 }}>
+        <Container fluid>
+          <div style={{ maxWidth: 820, display: "flex", flexDirection: "column", gap: 14 }}>
             <Eyebrow>
               <BookOpen size={13} /> API Documentation & OpenAPI 3.0.3
             </Eyebrow>
@@ -258,16 +258,16 @@ export default function DocsPageBody() {
                 OpenAPI 3.0.3 JSON
               </a>
             </div>
-            <div style={{ maxWidth: 460 }}>
+            <div style={{ maxWidth: 520 }}>
               <CopyField label="API Base URL (BAOBAB_MAIL_API_URL)" value={API_BASE} />
             </div>
           </div>
         </Container>
       </section>
 
-      <section style={{ padding: "44px 0 80px" }}>
-        <Container>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24, alignItems: "start" }}>
+      <section style={{ padding: "36px 0 72px" }}>
+        <Container fluid>
+          <div className="rs-split-aside">
             {/* Endpoint Index */}
             <div className="rs-card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 4 }}>
               <div className="rs-nav-group-label" style={{ paddingTop: 4 }}>

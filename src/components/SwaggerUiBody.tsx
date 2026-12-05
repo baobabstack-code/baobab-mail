@@ -141,7 +141,7 @@ export default function SwaggerUiBody() {
           borderBottom: "1px solid var(--border-subtle)",
         }}
       >
-        <Container>
+        <Container fluid>
           <div
             style={{
               display: "flex",
@@ -200,7 +200,7 @@ export default function SwaggerUiBody() {
       </section>
 
       <section style={{ padding: "28px 0 80px" }}>
-        <Container>
+        <Container fluid>
           {error ? (
             <div style={{ marginBottom: 16 }}>
               <Alert intent="error" title="Could not load Swagger UI">

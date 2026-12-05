@@ -314,7 +314,7 @@ export default function DomainStorefrontBody() {
   return (
     <SiteShell>
       <section style={{ padding: "56px 0 36px", background: "var(--bg-hero)", borderBottom: "1px solid var(--border-subtle)" }}>
-        <Container>
+        <Container fluid>
           <div style={{ maxWidth: 780, margin: "0 auto", textAlign: "center" }}>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
               <Badge tone="info">
@@ -413,7 +413,7 @@ export default function DomainStorefrontBody() {
       </section>
 
       <section style={{ padding: "36px 0 72px" }}>
-        <Container>
+        <Container fluid>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13, color: "var(--text-secondary)" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>

@@ -6,13 +6,19 @@ import { cn } from "./primitives";
 export function Container({
   children,
   narrow,
+  fluid,
   className,
 }: {
   children: React.ReactNode;
   narrow?: boolean;
+  fluid?: boolean;
   className?: string;
 }) {
-  return <div className={cn("rs-container", narrow && "rs-container-narrow", className)}>{children}</div>;
+  return (
+    <div className={cn("rs-container", narrow && "rs-container-narrow", fluid && "rs-container-fluid", className)}>
+      {children}
+    </div>
+  );
 }
 
 export function Section({

@@ -275,46 +275,76 @@ export default function SettingsTab({
       ) : null}
 
       {section === "general" ? (
-        <PanelCard style={{ maxWidth: 620 }}>
-          <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <h2 className="rs-h3">Account Profile</h2>
-            <Field label="Display name">
-              <input className="rs-input" value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Field label="Email address">
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <input className="rs-input" style={{ flex: 1, minWidth: 220 }} value={user?.email || ""} disabled />
-                {user?.email_verified ? (
-                  <Badge tone="success" dot>
-                    Verified
-                  </Badge>
-                ) : (
-                  <Tooltip content="Send a confirmation link to verify your account email">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      loading={sendingVerification}
-                      onClick={handleResendVerification}
-                    >
-                      <MailCheck size={14} /> Verify email
-                    </Button>
-                  </Tooltip>
-                )}
+        <div className="rs-settings-grid">
+          <PanelCard>
+            <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <h2 className="rs-h3">Account Profile</h2>
+              <Field label="Display name">
+                <input className="rs-input" value={name} onChange={(e) => setName(e.target.value)} />
+              </Field>
+              <Field label="Email address">
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <input className="rs-input" style={{ flex: 1, minWidth: 220 }} value={user?.email || ""} disabled />
+                  {user?.email_verified ? (
+                    <Badge tone="success" dot>
+                      Verified
+                    </Badge>
+                  ) : (
+                    <Tooltip content="Send a confirmation link to verify your account email">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        loading={sendingVerification}
+                        onClick={handleResendVerification}
+                      >
+                        <MailCheck size={14} /> Verify email
+                      </Button>
+                    </Tooltip>
+                  )}
+                </div>
+              </Field>
+              <CopyField label="Workspace User ID" value={user?.id || ""} />
+              <div>
+                <Button type="submit" variant="primary" loading={savingProfile}>
+                  Save changes
+                </Button>
               </div>
-            </Field>
-            <CopyField label="Workspace User ID" value={user?.id || ""} />
-            <div>
-              <Button type="submit" variant="primary" loading={savingProfile}>
-                Save changes
+            </form>
+          </PanelCard>
+
+          <PanelCard style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <h2 className="rs-h3">Workspace Overview</h2>
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+              Your Baobab Mail workspace manages sending domains, branded templates, inbound mailboxes, audiences, and
+              API keys under one account.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, paddingBottom: 8, borderBottom: "1px solid var(--border-subtle)" }}>
+                <span style={{ color: "var(--text-muted)" }}>Account status</span>
+                <Badge tone={user?.email_verified ? "success" : "warning"} dot>
+                  {user?.email_verified ? "Verified" : "Verification pending"}
+                </Badge>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, paddingBottom: 8, borderBottom: "1px solid var(--border-subtle)" }}>
+                <span style={{ color: "var(--text-muted)" }}>API endpoint</span>
+                <span className="rs-mono" style={{ fontSize: 12 }}>{apiBase}</span>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 4 }}>
+              <Button variant="secondary" size="sm" onClick={() => setSection("quickstart")}>
+                Getting Started Guide
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setSection("security")}>
+                Change Password
               </Button>
             </div>
-          </form>
-        </PanelCard>
+          </PanelCard>
+        </div>
       ) : null}
 
       {section === "billing" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 18, maxWidth: 880 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {loadingBilling ? (
             <Spinner label="Loading plan and usage…" />
           ) : billing ? (
@@ -423,7 +453,7 @@ export default function SettingsTab({
                   <div
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
                       gap: 14,
                     }}
                   >
@@ -531,34 +561,36 @@ export default function SettingsTab({
       ) : null}
 
       {section === "provider" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 720 }}>
-          <PanelCard>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <h2 className="rs-h3">SDK & Endpoint Configuration</h2>
-              <Badge tone="success" dot>
-                Operational
-              </Badge>
-            </div>
-            <p style={{ margin: "0 0 16px", color: "var(--text-secondary)", fontSize: 13.5 }}>
-              Point any HTTP client or backend service at your {site.name} REST API endpoint using a Bearer API key
-              from the API Keys tab.
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <CopyField label="API Base URL (BAOBAB_MAIL_API_URL)" value={apiBase} />
-            </div>
-          </PanelCard>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div className="rs-settings-grid">
+            <PanelCard>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                <h2 className="rs-h3">API &amp; Endpoint Configuration</h2>
+                <Badge tone="success" dot>
+                  Operational
+                </Badge>
+              </div>
+              <p style={{ margin: "0 0 16px", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                Point any HTTP client or backend service at your {site.name} REST API endpoint using a Bearer API key
+                from the API Keys tab.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <CopyField label="API Base URL (BAOBAB_MAIL_API_URL)" value={apiBase} />
+              </div>
+            </PanelCard>
 
-          <PanelCard>
-            <h2 className="rs-h3" style={{ marginBottom: 8 }}>
-              Real-time Delivery, Bounce, Open & Click Tracking (AWS SNS)
-            </h2>
-            <p style={{ margin: "0 0 14px", color: "var(--text-secondary)", fontSize: 13.5 }}>
-              To receive instant delivery statuses, automatic hard-bounce suppressions, and open/click metrics from
-              Amazon SES, subscribe an Amazon SNS topic (attached to your SES Configuration Set) to this HTTPS endpoint.
-              {site.name} automatically confirms SNS subscription requests.
-            </p>
-            <CopyField label="AWS SNS HTTPS Webhook Endpoint" value={sesWebhookUrl} />
-          </PanelCard>
+            <PanelCard>
+              <h2 className="rs-h3" style={{ marginBottom: 8 }}>
+                Real-time Delivery, Bounce, Open &amp; Click Tracking (AWS SNS)
+              </h2>
+              <p style={{ margin: "0 0 14px", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                To receive instant delivery statuses, automatic hard-bounce suppressions, and open/click metrics from
+                Amazon SES, subscribe an Amazon SNS topic (attached to your SES Configuration Set) to this HTTPS endpoint.
+                {site.name} automatically confirms SNS subscription requests.
+              </p>
+              <CopyField label="AWS SNS HTTPS Webhook Endpoint" value={sesWebhookUrl} />
+            </PanelCard>
+          </div>
 
           <Alert intent="info" title="SMTP Relay">
             Generate domain-scoped SMTP credentials directly from any verified domain on the Domains tab.
@@ -567,11 +599,12 @@ export default function SettingsTab({
       ) : null}
 
       {section === "team" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 760 }}>
+        <div className="rs-settings-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))" }}>
           <PanelCard>
+            <h2 className="rs-h3" style={{ marginBottom: 12 }}>Invite Teammate</h2>
             <form
               onSubmit={handleInvite}
-              style={{ display: "grid", gridTemplateColumns: "1fr 160px auto", gap: 10, alignItems: "end" }}
+              style={{ display: "grid", gridTemplateColumns: "1fr 140px auto", gap: 10, alignItems: "end" }}
             >
               <Field label="Invite by email" required>
                 <input
@@ -606,7 +639,7 @@ export default function SettingsTab({
             ) : members.length === 0 ? (
               <div style={{ padding: 32, textAlign: "center", color: "var(--text-muted)", fontSize: 13.5 }}>
                 <Users size={20} style={{ marginBottom: 8 }} />
-                <div>Only you ({user?.email}) are in this workspace. Invite teammates above.</div>
+                <div>Only you ({user?.email}) are in this workspace. Invite teammates on the left.</div>
               </div>
             ) : (
               <div className="rs-table-wrap">
@@ -651,40 +684,54 @@ export default function SettingsTab({
       ) : null}
 
       {section === "security" ? (
-        <PanelCard style={{ maxWidth: 520 }}>
-          <form onSubmit={handleChangePassword} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <h2 className="rs-h3">Change Password</h2>
-            <Field label="Current password" required>
-              <input
-                type="password"
-                className="rs-input"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="New password" required hint="Minimum 8 characters">
-              <input
-                type="password"
-                className="rs-input"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                minLength={8}
-                required
-              />
-            </Field>
-            <div>
-              <Button
-                type="submit"
-                variant="primary"
-                loading={savingPass}
-                disabled={!currentPassword || newPassword.length < 8}
-              >
-                Update password
-              </Button>
-            </div>
-          </form>
-        </PanelCard>
+        <div className="rs-settings-grid">
+          <PanelCard>
+            <form onSubmit={handleChangePassword} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <h2 className="rs-h3">Change Password</h2>
+              <Field label="Current password" required>
+                <input
+                  type="password"
+                  className="rs-input"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="New password" required hint="Minimum 8 characters">
+                <input
+                  type="password"
+                  className="rs-input"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  minLength={8}
+                  required
+                />
+              </Field>
+              <div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={savingPass}
+                  disabled={!currentPassword || newPassword.length < 8}
+                >
+                  Update password
+                </Button>
+              </div>
+            </form>
+          </PanelCard>
+
+          <PanelCard style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <h2 className="rs-h3">Security &amp; Authentication</h2>
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+              Keep your workspace protected with scoped sending API keys, verified domains, and signed webhooks.
+            </p>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--text-secondary)", display: "flex", flexDirection: "column", gap: 6 }}>
+              <li>Passwords hashed with bcrypt and signed JWT sessions</li>
+              <li>Domain-scoped <code>bm_...</code> API keys restrict services to single domains</li>
+              <li>Outbound webhooks signed with HMAC-SHA256 (<code>whsec_...</code>)</li>
+            </ul>
+          </PanelCard>
+        </div>
       ) : null}
     </>
   );

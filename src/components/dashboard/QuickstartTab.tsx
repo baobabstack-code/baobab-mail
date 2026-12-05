@@ -297,7 +297,7 @@ export function verifySignature(payload: string, headers: Headers, secret: strin
           <div className="rs-progress-fill" style={{ width: `${pct}%` }} />
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>
           {steps.map((step, idx) => (
             <div
               key={step.id}
@@ -366,7 +366,7 @@ export function verifySignature(payload: string, headers: Headers, secret: strin
           </div>
         </div>
 
-        <div style={{ marginBottom: 16, maxWidth: 540 }}>
+        <div style={{ marginBottom: 16, maxWidth: 680 }}>
           <CopyField label="API Base URL (BAOBAB_MAIL_API_URL)" value={apiBase} />
         </div>
 
@@ -432,7 +432,7 @@ export function verifySignature(payload: string, headers: Headers, secret: strin
           <BookOpen size={16} style={{ color: "var(--text-secondary)" }} />
           <h2 className="rs-h3">Platform Handbook — How Each Section Works</h2>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
           {[
             {
               icon: <Globe size={16} />,

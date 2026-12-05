@@ -133,7 +133,7 @@ export default function EmailDnsChecker() {
 
   return (
     <section style={{ padding: "48px 0 72px" }}>
-      <Container>
+      <Container fluid>
         <div
           style={{
             display: "grid",
@@ -216,7 +216,7 @@ export default function EmailDnsChecker() {
 
             {result ? (
               <>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
                   {result.checks.map((check) => (
                     <CheckCard key={check.id} check={check} />
                   ))}

@@ -251,7 +251,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
           ) : null}
 
           {/* Primary KPI Cards Grid */}
-          <div className="rs-card-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+          <div className="rs-card-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>
             <button
               type="button"
               className="rs-item-card rs-item-card-click"
@@ -414,7 +414,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
               <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)", marginBottom: 12 }}>
                 Quick Actions
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(185px, 1fr))", gap: 10 }}>
                 <button type="button" className="rs-item-card rs-item-card-click" style={{ padding: 13 }} onClick={() => onNavigate("inboxes")}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                     <Inbox size={16} style={{ color: "#38bdf8" }} />
@@ -450,7 +450,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
           </div>
 
           {/* Live Feeds: Recent Inbox Messages + Recent Outbound Emails */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: 16 }}>
             <PanelCard>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
                 <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 7 }}>
