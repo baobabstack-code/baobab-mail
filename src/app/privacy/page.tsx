@@ -2,16 +2,38 @@ import type { Metadata } from "next";
 import { site } from "@/config/site";
 import { SiteShell } from "@/components/ui/SiteChrome";
 import { Container, Eyebrow, PanelCard } from "@/components/ui/Layout";
+import JsonLd from "@/components/seo/JsonLd";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
+
+const title = "Privacy Policy";
+const description = `How ${site.company} collects, uses, and protects your data on ${site.name}.`;
 
 export const metadata: Metadata = {
-  title: `Privacy Policy · ${site.name}`,
-  description: `How ${site.company} collects, uses, and protects your data on ${site.name}.`,
-  alternates: { canonical: `${site.url}/privacy` },
+  title,
+  description,
+  alternates: { canonical: "/privacy" },
+  openGraph: {
+    title: `${title} | ${site.name}`,
+    description,
+    url: `${site.url}/privacy`,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${title} | ${site.name}`,
+    description,
+  },
 };
 
 export default function PrivacyPage() {
   return (
     <SiteShell>
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Privacy Policy", path: "/privacy" },
+        ])}
+      />
       <section style={{ padding: "56px 0 32px", background: "var(--bg-hero)", borderBottom: "1px solid var(--border-subtle)" }}>
         <Container narrow>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

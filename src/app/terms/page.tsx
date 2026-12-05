@@ -3,16 +3,38 @@ import { site } from "@/config/site";
 import { SiteShell } from "@/components/ui/SiteChrome";
 import { Container, Eyebrow, PanelCard } from "@/components/ui/Layout";
 import { Alert } from "@/components/ui/primitives";
+import JsonLd from "@/components/seo/JsonLd";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
+
+const title = "Terms of Service & Anti-Spam Policy";
+const description = `Terms of Service, Acceptable Use, and Anti-Spam Policy for ${site.name} by ${site.company}.`;
 
 export const metadata: Metadata = {
-  title: `Terms of Service & Anti-Spam Policy · ${site.name}`,
-  description: `Terms of Service, Acceptable Use, and Anti-Spam Policy for ${site.name} by ${site.company}.`,
-  alternates: { canonical: `${site.url}/terms` },
+  title,
+  description,
+  alternates: { canonical: "/terms" },
+  openGraph: {
+    title: `${title} | ${site.name}`,
+    description,
+    url: `${site.url}/terms`,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${title} | ${site.name}`,
+    description,
+  },
 };
 
 export default function TermsPage() {
   return (
     <SiteShell>
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Terms & Anti-Spam Policy", path: "/terms" },
+        ])}
+      />
       <section style={{ padding: "56px 0 32px", background: "var(--bg-hero)", borderBottom: "1px solid var(--border-subtle)" }}>
         <Container narrow>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

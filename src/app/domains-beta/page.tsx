@@ -1,12 +1,40 @@
 import type { Metadata } from "next";
-import { site } from "@/config/site";
+import { absoluteUrl, site } from "@/config/site";
 import DomainStorefrontBody from "@/components/reseller/DomainStorefrontBody";
+import JsonLd from "@/components/seo/JsonLd";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
+
+const title = "Domain Name Search & Registration";
+const description = `Search live ICANN domain availability across .com, .io, .ai, .dev, .app, and more. Register domains with WHOIS privacy and instant email DNS setup on ${site.name}.`;
 
 export const metadata: Metadata = {
-  title: `Domain Registration (Beta) · ${site.name}`,
-  description: `Search available domains, register with WHOIS privacy, and manage nameservers directly on ${site.name} (Beta).`,
+  title,
+  description,
+  alternates: { canonical: absoluteUrl("/domains-beta") },
+  openGraph: {
+    title: `${title} | ${site.name}`,
+    description,
+    url: absoluteUrl("/domains-beta"),
+    siteName: site.name,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${title} | ${site.name}`,
+    description,
+  },
 };
 
 export default function DomainsBetaPage() {
-  return <DomainStorefrontBody />;
+  return (
+    <>
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Domain Search", path: "/domains-beta" },
+        ])}
+      />
+      <DomainStorefrontBody />
+    </>
+  );
 }

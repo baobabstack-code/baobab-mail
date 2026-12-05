@@ -1,13 +1,39 @@
 import type { Metadata } from "next";
 import { site } from "@/config/site";
 import StatusPageBody from "@/components/StatusPageBody";
+import JsonLd from "@/components/seo/JsonLd";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
+
+const title = "System Status";
+const description = `Live operational status for ${site.name} API, transactional email delivery, inbound mailboxes, and domain services.`;
 
 export const metadata: Metadata = {
-  title: `System Status · ${site.name}`,
-  description: `Live operational status for ${site.name} API, transactional email delivery, inbound mailboxes, and domain services.`,
-  alternates: { canonical: `${site.url}/status` },
+  title,
+  description,
+  alternates: { canonical: "/status" },
+  openGraph: {
+    title: `${title} | ${site.name}`,
+    description,
+    url: `${site.url}/status`,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${title} | ${site.name}`,
+    description,
+  },
 };
 
 export default function StatusPage() {
-  return <StatusPageBody />;
+  return (
+    <>
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "System Status", path: "/status" },
+        ])}
+      />
+      <StatusPageBody />
+    </>
+  );
 }

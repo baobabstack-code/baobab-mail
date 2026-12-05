@@ -3,32 +3,68 @@ import Script from "next/script";
 import "./globals.css";
 import Providers from "./providers";
 import { site } from "@/config/site";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
+import JsonLd from "@/components/seo/JsonLd";
+
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
+  applicationName: site.name,
   title: {
-    default: `${site.name} — Email for developers`,
+    default: `${site.name} — Transactional Email API & Cloud Email for Developers`,
     template: `%s | ${site.name}`,
   },
   description: site.description,
-  keywords:
-    "transactional email api, email for developers, baobab mail api, broadcasts, email templates, email webhooks, baobab stack",
+  keywords: [
+    "transactional email api",
+    "email api for developers",
+    "smtp relay",
+    "domain inbound email",
+    "email templates",
+    "email broadcasts",
+    "spf dkim dmarc checker",
+    "signed email webhooks",
+    "baobab mail",
+    "baobab stack",
+  ],
   authors: [{ name: site.company, url: site.companyUrl }],
   creator: site.company,
   publisher: site.company,
+  alternates: {
+    canonical: site.url,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   openGraph: {
-    title: `${site.name} — Email for developers`,
+    title: `${site.name} — Transactional Email API & Cloud Email`,
     description: site.description,
     url: site.url,
     siteName: site.name,
+    locale: "en_US",
     type: "website",
-    images: [{ url: "/brand/baobab-mark-1024.jpg", width: 1024, height: 1024 }],
   },
   twitter: {
-    card: "summary",
-    title: `${site.name} — Email for developers`,
+    card: "summary_large_image",
+    title: `${site.name} — Email for Developers`,
     description: site.description,
   },
+  ...(googleVerification
+    ? {
+        verification: {
+          google: googleVerification,
+        },
+      }
+    : {}),
 };
 
 export const viewport: Viewport = {
@@ -39,10 +75,19 @@ export const viewport: Viewport = {
   colorScheme: "dark light",
 };
 
-const umamiSrc = process.env.NEXT_PUBLIC_UMAMI_SRC;
-const umamiWebsiteId = process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID;
-
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('baobab-theme');if(t!=='light'&&t!=='dark'){t='dark';}document.documentElement.dataset.theme=t;document.documentElement.classList.remove('dark','light');document.documentElement.classList.add(t);document.documentElement.style.colorScheme=t;}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `
+(function(){
+  try {
+    var stored = localStorage.getItem('baobab-theme');
+    var theme = (stored === 'light' || stored === 'dark')
+      ? stored
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -50,15 +95,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark" className="dark" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        {umamiSrc && umamiWebsiteId ? (
-          <Script defer src={umamiSrc} data-website-id={umamiWebsiteId} />
-        ) : null}
+        <JsonLd data={[buildOrganizationJsonLd(), buildWebSiteJsonLd()]} />
       </head>
       <body>
         <Providers>{children}</Providers>
+        <Script
+          defer
+          src="https://analytics.baobabstack.co.zw/script.js"
+          data-website-id="f37e266d-8d6c-4a34-9d8a-7468f2518b55"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );

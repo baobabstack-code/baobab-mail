@@ -34,6 +34,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const checkAuth = async () => {
     try {
+      if (typeof window !== "undefined" && !window.localStorage.getItem("auth_token")) {
+        setLoading(false);
+        return;
+      }
       const response = await api.getUser();
       setUser(response.data.user);
     } catch {

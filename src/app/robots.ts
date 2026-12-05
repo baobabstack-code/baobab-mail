@@ -17,7 +17,7 @@ export default function robots(): MetadataRoute.Robots {
           "/terms",
           "/status",
         ],
-        disallow: ["/api/", "/admin", "/reset-password", "/verify-email", "/unsubscribe/"],
+        disallow: ["/api/", "/admin", "/dashboard", "/reset-password", "/verify-email", "/unsubscribe/"],
       },
     ],
     sitemap: `${site.url}/sitemap.xml`,

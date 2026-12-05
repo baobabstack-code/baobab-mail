@@ -663,6 +663,11 @@ export default function LandingPage() {
         </div>
         <div style={{ maxWidth: 880, margin: "0 auto" }}>
           <SdkShowcase />
+          <p style={{ textAlign: "center", marginTop: 18, fontSize: 13.5, color: "var(--text-muted)" }}>
+            Need full endpoint schemas?{" "}
+            <AppLink href="/docs">Read the REST &amp; SMTP API documentation</AppLink> or{" "}
+            <AppLink href="/docs/swagger">try endpoints in Swagger UI</AppLink>.
+          </p>
         </div>
       </Section>
 
@@ -939,11 +944,12 @@ export default function LandingPage() {
             </div>
             <div>
               <Eyebrow>Free Tool</Eyebrow>
-              <h3 className="rs-h3" style={{ marginTop: 4 }}>
+              <h2 className="rs-h3" style={{ marginTop: 4 }}>
                 Email DNS Readiness Checker
-              </h3>
+              </h2>
               <p style={{ margin: "6px 0 0", color: "var(--text-secondary)", fontSize: 13.5 }}>
-                Verify SPF, DKIM, DMARC, and MX records for any sending domain before your first production send.
+                Verify SPF, DKIM, DMARC, and MX records for any sending domain before your first production send — or{" "}
+                <AppLink href="/domains-beta">search and register a new domain</AppLink>.
               </p>
             </div>
           </div>
