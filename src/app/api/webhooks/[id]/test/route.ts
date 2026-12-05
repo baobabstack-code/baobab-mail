@@ -29,7 +29,7 @@ export async function POST(
     const delivery = await deliverWebhook(webhook, eventType, {
       email_id: "00000000-0000-4000-8000-000000000000",
       from: "noreply@yourdomain.com",
-      to: ["delivered@mail.baobabstack.co.zw"],
+      to: ["delivered@baobabmail.dev"],
       subject: "Test webhook event from Baobab Mail",
       test: true,
     });

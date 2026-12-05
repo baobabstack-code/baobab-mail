@@ -70,7 +70,7 @@ export default function OpenGraphImage() {
               fontWeight: 600,
             }}
           >
-            mail.baobabstack.co.zw
+            baobabmail.dev
           </div>
         </div>
 

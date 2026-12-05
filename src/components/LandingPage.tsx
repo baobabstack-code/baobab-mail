@@ -44,7 +44,7 @@ const res = await fetch(\`\${process.env.BAOBAB_MAIL_API_URL}/emails\`, {
   },
   body: JSON.stringify({
     from: "Acme <onboarding@yourdomain.com>",
-    to: ["delivered@mail.baobabstack.co.zw"],
+    to: ["delivered@baobabmail.dev"],
     subject: "Welcome to Baobab Mail",
     html: "<strong>It works!</strong>",
   }),
@@ -191,7 +191,7 @@ type SdkKey = keyof typeof SDK_SAMPLES;
 
 const TEST_SCENARIOS = [
   {
-    address: "delivered@mail.baobabstack.co.zw",
+    address: "delivered@baobabmail.dev",
     event: "email.delivered",
     status: "delivered",
     tone: "success" as const,
@@ -199,7 +199,7 @@ const TEST_SCENARIOS = [
     detail: "250 2.0.0 OK — Message accepted and delivered to recipient mailbox.",
   },
   {
-    address: "bounced@mail.baobabstack.co.zw",
+    address: "bounced@baobabmail.dev",
     event: "email.bounced",
     status: "bounced",
     tone: "danger" as const,
@@ -207,7 +207,7 @@ const TEST_SCENARIOS = [
     detail: "550 5.1.1 Hard bounce — Recipient mailbox does not exist.",
   },
   {
-    address: "complained@mail.baobabstack.co.zw",
+    address: "complained@baobabmail.dev",
     event: "email.complained",
     status: "complained",
     tone: "warning" as const,
@@ -460,7 +460,7 @@ function InteractiveTemplatePreview() {
   Create your first API key or launch a broadcast
   straight from the dashboard.
 </p>
-<a href="https://mail.baobabstack.co.zw">
+<a href="https://baobabmail.dev">
   Open Dashboard →
 </a>`}</code>
         </pre>

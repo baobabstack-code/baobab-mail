@@ -2,14 +2,14 @@
 
 **Full-stack developer email platform, domain-linked inbound webmail, and domain reseller storefront by [Baobab Stack](https://www.baobabstack.co.zw).**
 
-- **Production App:** https://mail.baobabstack.co.zw
-- **Pricing (Free 3,000 emails/mo):** https://mail.baobabstack.co.zw/pricing
-- **API Documentation:** https://mail.baobabstack.co.zw/docs
-- **Interactive Swagger UI (OpenAPI 3.0.3):** https://mail.baobabstack.co.zw/docs/swagger (also at `/swagger`)
-- **OpenAPI JSON Schema:** https://mail.baobabstack.co.zw/api/openapi.json
-- **Free Email DNS Readiness Checker (SPF/DKIM/DMARC/MX):** https://mail.baobabstack.co.zw/tools/email-dns-checker
-- **Domain Search & Registration (Beta):** https://mail.baobabstack.co.zw/domains-beta
-- **Live System Status:** https://mail.baobabstack.co.zw/status
+- **Production App:** https://baobabmail.dev
+- **Pricing (Free 3,000 emails/mo):** https://baobabmail.dev/pricing
+- **API Documentation:** https://baobabmail.dev/docs
+- **Interactive Swagger UI (OpenAPI 3.0.3):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
+- **OpenAPI JSON Schema:** https://baobabmail.dev/api/openapi.json
+- **Free Email DNS Readiness Checker (SPF/DKIM/DMARC/MX):** https://baobabmail.dev/tools/email-dns-checker
+- **Domain Search & Registration (Beta):** https://baobabmail.dev/domains-beta
+- **Live System Status:** https://baobabmail.dev/status
 
 ---
 
@@ -29,7 +29,7 @@
 ## Platform Capabilities
 
 ### 1. Developer Transactional Email API & SMTP
-- Modern HTTPS REST API (`BAOBAB_MAIL_API_URL=https://mail.baobabstack.co.zw/api`) with full OpenAPI 3.0.3 & Swagger UI coverage.
+- Modern HTTPS REST API (`BAOBAB_MAIL_API_URL=https://baobabmail.dev/api`) with full OpenAPI 3.0.3 & Swagger UI coverage.
 - Single sends (`POST /api/emails`), batch sends up to 100 (`POST /api/emails/batch`), attachments, tags, custom headers, and `Idempotency-Key` deduplication.
 - Delayed scheduling (`scheduled_at`) with reschedule (`PATCH /api/emails/:id`), cancel (`POST /api/emails/:id/cancel`), and automated Vercel Cron dispatch (`/api/cron/process-scheduled`).
 - Per-domain SMTP relay credentials (port `587` STARTTLS).
@@ -144,7 +144,7 @@ Open http://localhost:3000/docs/swagger locally to explore and test all 74 API e
 ## Send Your First Email (30 Seconds)
 
 ```bash
-curl -X POST "https://mail.baobabstack.co.zw/api/emails" \
+curl -X POST "https://baobabmail.dev/api/emails" \
   -H "Authorization: Bearer bm_your_api_key" \
   -H "Content-Type: application/json" \
   -d '{
@@ -158,7 +158,7 @@ curl -X POST "https://mail.baobabstack.co.zw/api/emails" \
 Or send from **Node.js / TypeScript** with native `fetch`:
 
 ```ts
-const res = await fetch("https://mail.baobabstack.co.zw/api/emails", {
+const res = await fetch("https://baobabmail.dev/api/emails", {
   method: "POST",
   headers: {
     Authorization: `Bearer ${process.env.BAOBAB_MAIL_API_KEY}`,

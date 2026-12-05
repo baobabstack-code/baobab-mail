@@ -2,9 +2,9 @@
 
 Baobab Mail includes a built-in white-label domain registrar storefront powered by **DomainNameAPI (DNA) REST API v1** (`src/lib/registrar/`).
 
-- **Public Storefront:** https://mail.baobabstack.co.zw/domains-beta
-- **Customer Domain Manager:** https://mail.baobabstack.co.zw/dashboard
-- **Admin TLD Pricing Console:** https://mail.baobabstack.co.zw/admin
+- **Public Storefront:** https://baobabmail.dev/domains-beta
+- **Customer Domain Manager:** https://baobabmail.dev/dashboard
+- **Admin TLD Pricing Console:** https://baobabmail.dev/admin
 
 ---
 

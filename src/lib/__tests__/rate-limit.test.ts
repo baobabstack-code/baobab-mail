@@ -33,12 +33,12 @@ describe("rate-limit utility", () => {
   });
 
   it("extracts client IP from x-forwarded-for and x-real-ip headers", () => {
-    const req1 = new Request("https://mail.baobabstack.co.zw/api/auth/login", {
+    const req1 = new Request("https://baobabmail.dev/api/auth/login", {
       headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
     });
     expect(getClientIp(req1)).toBe("203.0.113.10");
 
-    const req2 = new Request("https://mail.baobabstack.co.zw/api/auth/login", {
+    const req2 = new Request("https://baobabmail.dev/api/auth/login", {
       headers: { "x-real-ip": "198.51.100.7" },
     });
     expect(getClientIp(req2)).toBe("198.51.100.7");

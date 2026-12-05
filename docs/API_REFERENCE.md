@@ -2,9 +2,9 @@
 
 Baobab Mail exposes a complete REST API documented with **OpenAPI 3.0.3** and an interactive **Swagger UI**.
 
-- **Interactive Swagger UI:** https://mail.baobabstack.co.zw/docs/swagger (or `/swagger`)
-- **OpenAPI 3.0.3 JSON Spec:** https://mail.baobabstack.co.zw/api/openapi.json
-- **Quick Reference & Playground:** https://mail.baobabstack.co.zw/docs
+- **Interactive Swagger UI:** https://baobabmail.dev/docs/swagger (or `/swagger`)
+- **OpenAPI 3.0.3 JSON Spec:** https://baobabmail.dev/api/openapi.json
+- **Quick Reference & Playground:** https://baobabmail.dev/docs
 
 ---
 
@@ -13,7 +13,7 @@ Baobab Mail exposes a complete REST API documented with **OpenAPI 3.0.3** and an
 Import the live schema URL directly into your API client:
 
 ```text
-https://mail.baobabstack.co.zw/api/openapi.json
+https://baobabmail.dev/api/openapi.json
 ```
 
 All 74 endpoints, request/response models, query parameters, and Bearer auth schemes are pre-configured automatically.
@@ -64,7 +64,7 @@ const data = await res.json();
 ### Node.js (Idempotency & Scheduled Delivery)
 
 ```ts
-const res = await fetch("https://mail.baobabstack.co.zw/api/emails", {
+const res = await fetch("https://baobabmail.dev/api/emails", {
   method: "POST",
   headers: {
     Authorization: `Bearer ${process.env.BAOBAB_MAIL_API_KEY}`,
@@ -88,7 +88,7 @@ const payload = await res.json();
 import os, requests
 
 resp = requests.post(
-    "https://mail.baobabstack.co.zw/api/emails",
+    "https://baobabmail.dev/api/emails",
     headers={
         "Authorization": f"Bearer {os.environ['BAOBAB_MAIL_API_KEY']}",
         "Content-Type": "application/json",
@@ -108,7 +108,7 @@ print(resp.json())
 ### Batch Send (Up to 100 Emails)
 
 ```bash
-curl -X POST "https://mail.baobabstack.co.zw/api/emails/batch" \
+curl -X POST "https://baobabmail.dev/api/emails/batch" \
   -H "Authorization: Bearer $BAOBAB_MAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '[

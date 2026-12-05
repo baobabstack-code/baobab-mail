@@ -1,6 +1,6 @@
 # Deployment & Operations Runbook
 
-Production architecture for **Baobab Mail** (`https://mail.baobabstack.co.zw`) runs on **Vercel** + **Neon PostgreSQL** + **Amazon SES / SNS (`us-east-1`)** + **DomainNameAPI**.
+Production architecture for **Baobab Mail** (`https://baobabmail.dev`) runs on **Vercel** + **Neon PostgreSQL** + **Amazon SES / SNS (`us-east-1`)** + **DomainNameAPI**.
 
 ---
 
@@ -12,7 +12,7 @@ Production architecture for **Baobab Mail** (`https://mail.baobabstack.co.zw`) r
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql://...?sslmode=require` | Neon / PostgreSQL connection string |
 | `NEXTAUTH_SECRET` | 32+ byte random hex | JWT session signing & CSRF token encryption |
-| `NEXTAUTH_URL` | `https://mail.baobabstack.co.zw` | Canonical public URL for links, OAuth, Stripe redirects, and unsubscribe URLs |
+| `NEXTAUTH_URL` | `https://baobabmail.dev` | Canonical public URL for links, OAuth, Stripe redirects, and unsubscribe URLs |
 | `EMAIL_PROVIDER` | `ses` (or `brevo`) | Active outbound mail transport |
 | `AWS_REGION` | `us-east-1` | AWS SES / SNS region |
 | `AWS_ACCESS_KEY_ID` | `AKIA...` | IAM user with SES + SNS permissions |
@@ -60,12 +60,12 @@ All migrations use `IF NOT EXISTS` / idempotent DDL and are safe to re-run.
 1. **SES Production Access:** Request production access in `us-east-1` (removes sandbox recipient restriction; default quota 50,000/24h, 14 emails/sec).
 2. **Outbound Event Tracking Topic (`baobab-ses-events`):**
    - Create an SNS topic in `us-east-1` and subscribe HTTPS endpoint:
-     `https://mail.baobabstack.co.zw/api/webhooks/ses`
+     `https://baobabmail.dev/api/webhooks/ses`
    - Baobab Mail automatically confirms the SNS subscription.
    - Set `AWS_SES_EVENTS_SNS_TOPIC_ARN` in Vercel so every newly added client domain auto-attaches this topic.
 3. **Inbound Receiving Topic (`baobab-mail-inbound`):**
    - Create an SNS topic in `us-east-1` and subscribe HTTPS endpoint:
-     `https://mail.baobabstack.co.zw/api/webhooks/inbound`
+     `https://baobabmail.dev/api/webhooks/inbound`
    - Create an active SES Receipt Rule Set (`baobab-mail-rules`) with rule `route-to-baobab-inboxes`:
      - `Recipients`: `[]` (matches all verified domains on the account)
      - Action: **SNS** → `baobab-mail-inbound` (Encoding: `UTF-8`)
@@ -95,10 +95,10 @@ Vercel natively executes daily cron jobs configured in `vercel.json` (compatible
 
 Create two Stripe webhook endpoints in the Stripe Dashboard:
 
-1. **SaaS Subscriptions:** `https://mail.baobabstack.co.zw/api/webhooks/stripe`
+1. **SaaS Subscriptions:** `https://baobabmail.dev/api/webhooks/stripe`
    - Events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
    - Save signing secret as `STRIPE_WEBHOOK_SECRET`.
-2. **Domain Reseller Payments:** `https://mail.baobabstack.co.zw/api/webhooks/payment`
+2. **Domain Reseller Payments:** `https://baobabmail.dev/api/webhooks/payment`
    - Events: `checkout.session.completed`, `payment_intent.succeeded`
    - Save signing secret as `PAYMENT_WEBHOOK_SECRET`.
 
@@ -108,16 +108,16 @@ Create two Stripe webhook endpoints in the Stripe Dashboard:
 
 ```bash
 # 1. Database & server health
-curl -s https://mail.baobabstack.co.zw/api/health
+curl -s https://baobabmail.dev/api/health
 
 # 2. OpenAPI 3.0.3 schema
-curl -s https://mail.baobabstack.co.zw/api/openapi.json | jq '.openapi, (.paths | keys | length)'
+curl -s https://baobabmail.dev/api/openapi.json | jq '.openapi, (.paths | keys | length)'
 
 # 3. Live DomainNameAPI search
-curl -s "https://mail.baobabstack.co.zw/api/domains/search?q=google.com" | jq '.data.provider, .data.mode'
+curl -s "https://baobabmail.dev/api/domains/search?q=google.com" | jq '.data.provider, .data.mode'
 ```
 
 Also verify in browser:
-- Swagger UI loads cleanly at https://mail.baobabstack.co.zw/docs/swagger
-- API guides load at https://mail.baobabstack.co.zw/docs
-- Domain storefront loads at https://mail.baobabstack.co.zw/domains-beta
+- Swagger UI loads cleanly at https://baobabmail.dev/docs/swagger
+- API guides load at https://baobabmail.dev/docs
+- Domain storefront loads at https://baobabmail.dev/domains-beta

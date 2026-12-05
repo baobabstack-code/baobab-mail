@@ -22,7 +22,7 @@ function collectApiRoutePaths(dir: string, root: string): string[] {
 
 describe("OpenAPI 3.0.3 specification", () => {
   it("produces a valid OpenAPI 3.0.3 document with security schemes and schemas", () => {
-    const spec = getOpenApiSpec("https://mail.baobabstack.co.zw") as {
+    const spec = getOpenApiSpec("https://baobabmail.dev") as {
       openapi: string;
       info: { title: string; version: string };
       servers: Array<{ url: string }>;
@@ -32,7 +32,7 @@ describe("OpenAPI 3.0.3 specification", () => {
 
     expect(spec.openapi).toBe("3.0.3");
     expect(spec.info.title).toContain("Baobab Mail");
-    expect(spec.servers[0].url).toBe("https://mail.baobabstack.co.zw");
+    expect(spec.servers[0].url).toBe("https://baobabmail.dev");
     expect(spec.components.securitySchemes.BearerAuth).toBeDefined();
     expect(spec.components.schemas.SendEmailRequest).toBeDefined();
     expect(spec.components.schemas.Inbox).toBeDefined();

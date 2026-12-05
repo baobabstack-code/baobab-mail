@@ -20,7 +20,7 @@ const DEFAULT_HTML = `<!doctype html>
       Here are our latest product updates. Share announcements, changelogs, or newsletters directly with your audience.
     </p>
     <p style="margin-top:24px;">
-      <a href="https://mail.baobabstack.co.zw" style="display:inline-block; background:#09090b; color:#ffffff; text-decoration:none; padding:10px 18px; border-radius:8px; font-weight:500;">
+      <a href="https://baobabmail.dev" style="display:inline-block; background:#09090b; color:#ffffff; text-decoration:none; padding:10px 18px; border-radius:8px; font-weight:500;">
         Read the changelog →
       </a>
     </p>

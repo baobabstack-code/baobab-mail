@@ -4,7 +4,7 @@
   "description": "Baobab Mail by Baobab Stack: modern developer email, inbound webmail, and domain SaaS platform",
   "author": "Baobab Stack (https://www.baobabstack.co.zw)",
   "license": "MIT",
-  "homepage": "https://mail.baobabstack.co.zw",
+  "homepage": "https://baobabmail.dev",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/baobabstack-code/baobab-mail.git"

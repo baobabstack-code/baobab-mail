@@ -258,7 +258,7 @@ export async function extractBrandFromWebsite(
       method: "GET",
       redirect: "follow",
       headers: {
-        "User-Agent": "BaobabMailBrandScanner/1.0 (+https://mail.baobabstack.co.zw)",
+        "User-Agent": "BaobabMailBrandScanner/1.0 (+https://baobabmail.dev)",
         Accept: "text/html,application/xhtml+xml",
       },
       signal: AbortSignal.timeout(8000),

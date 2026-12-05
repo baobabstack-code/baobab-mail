@@ -73,7 +73,7 @@ export default function TemplatesTab({
   const [testValues, setTestValues] = useState<Record<string, string>>({
     product_name: "Baobab Mail",
     first_name: "Tariro",
-    action_url: "https://mail.baobabstack.co.zw",
+    action_url: "https://baobabmail.dev",
   });
   const [form, setForm] = useState({
     name: "",
