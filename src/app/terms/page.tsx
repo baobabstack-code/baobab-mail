@@ -4,7 +4,7 @@ import { SiteShell } from "@/components/ui/SiteChrome";
 import { Container, Eyebrow, PanelCard } from "@/components/ui/Layout";
 import { Alert } from "@/components/ui/primitives";
 import JsonLd from "@/components/seo/JsonLd";
-import { buildBreadcrumbJsonLd } from "@/lib/seo";
+import { DEFAULT_OG_IMAGES, buildBreadcrumbJsonLd } from "@/lib/seo";
 
 const title = "Terms of Service & Anti-Spam Policy";
 const description = `Terms of Service, Acceptable Use, and Anti-Spam Policy for ${site.name} by ${site.company}.`;
@@ -18,11 +18,13 @@ export const metadata: Metadata = {
     description,
     url: `${site.url}/terms`,
     type: "website",
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
     title: `${title} | ${site.name}`,
     description,
+    images: DEFAULT_OG_IMAGES.map((img) => img.url),
   },
 };
 

@@ -3,7 +3,7 @@ import { site } from "@/config/site";
 import { SiteShell } from "@/components/ui/SiteChrome";
 import { Container, Eyebrow, PanelCard } from "@/components/ui/Layout";
 import JsonLd from "@/components/seo/JsonLd";
-import { buildBreadcrumbJsonLd } from "@/lib/seo";
+import { DEFAULT_OG_IMAGES, buildBreadcrumbJsonLd } from "@/lib/seo";
 
 const title = "Privacy Policy";
 const description = `How ${site.company} collects, uses, and protects your data on ${site.name}.`;
@@ -17,11 +17,13 @@ export const metadata: Metadata = {
     description,
     url: `${site.url}/privacy`,
     type: "website",
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
     title: `${title} | ${site.name}`,
     description,
+    images: DEFAULT_OG_IMAGES.map((img) => img.url),
   },
 };
 

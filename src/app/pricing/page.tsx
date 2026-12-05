@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import PricingPageBody from "@/components/PricingPageBody";
 import { SiteShell } from "@/components/ui/SiteChrome";
 import JsonLd from "@/components/seo/JsonLd";
-import { buildBreadcrumbJsonLd, buildFaqJsonLd } from "@/lib/seo";
+import { DEFAULT_OG_IMAGES, buildBreadcrumbJsonLd, buildFaqJsonLd } from "@/lib/seo";
 import { absoluteUrl, site } from "@/config/site";
 
 const title = "Pricing — Free 3,000 Transactional Emails/Month";
@@ -41,11 +41,13 @@ export const metadata: Metadata = {
     url: absoluteUrl("/pricing"),
     siteName: site.name,
     type: "website",
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
     title: `${title} | ${site.name}`,
     description,
+    images: DEFAULT_OG_IMAGES.map((img) => img.url),
   },
 };
 

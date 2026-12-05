@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import EmailDnsChecker from "@/components/EmailDnsChecker";
 import { SiteShell } from "@/components/ui/SiteChrome";
 import JsonLd from "@/components/seo/JsonLd";
-import { buildBreadcrumbJsonLd, buildDnsCheckerAppJsonLd } from "@/lib/seo";
+import { DEFAULT_OG_IMAGES, buildBreadcrumbJsonLd, buildDnsCheckerAppJsonLd } from "@/lib/seo";
 import { absoluteUrl, site } from "@/config/site";
 
 const url = absoluteUrl("/tools/email-dns-checker");
@@ -19,11 +19,13 @@ export const metadata: Metadata = {
     url,
     siteName: site.name,
     type: "website",
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
     title: `${title} | ${site.name}`,
     description,
+    images: DEFAULT_OG_IMAGES.map((img) => img.url),
   },
 };
 
