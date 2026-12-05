@@ -17,7 +17,7 @@ describe("LandingPage", () => {
     for (const section of ["header", "main", "footer"]) {
       const el = container.querySelector(section);
       expect(el).not.toBeNull();
-      expect(el!.textContent).not.toMatch(/freeresend|resend|self-host|self host/i);
+      expect(el!.textContent).not.toMatch(/freeresend|freesend|resend|self-host|self host/i);
     }
     container.querySelectorAll("a").forEach((a) => {
       expect(a.getAttribute("href") ?? "").not.toMatch(/eibrahim|x\.com|elitecoders|elitesaas|launch-kit|deployment-review/);

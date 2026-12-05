@@ -58,7 +58,7 @@ All 74 route handlers follow consistent conventions:
 | Migration / File | Tables & Purpose |
 | --- | --- |
 | `database.sql` | Core tables: `users`, `domains`, `api_keys`, `emails`, `email_events`, `email_logs`, `smtp_credentials` |
-| `migrations/2026-12-03-resend-full-platform.sql` | `templates`, `audiences`, `contacts`, `broadcasts`, `webhooks`, `webhook_deliveries`, `api_logs`, `team_members`, `scheduled_at` / `idempotency_key` columns |
+| `migrations/2026-12-03-platform-core.sql` | `templates`, `audiences`, `contacts`, `broadcasts`, `webhooks`, `webhook_deliveries`, `api_logs`, `team_members`, `scheduled_at` / `idempotency_key` columns |
 | `migrations/2026-12-04-suppressions.sql` | `suppressions` (hard bounces, complaints, unsubscribes, manual blocks) |
 | `migrations/2026-12-04-saas-billing-auth.sql` | `users` plan/Stripe columns (`plan`, `stripe_customer_id`, `stripe_subscription_id`), email verification & password reset tokens |
 | `migrations/2026-12-04-domain-reseller-beta.sql` | `registrant_contacts`, `tld_pricing`, `orders`, `order_items`, `registered_domains`, `users.is_admin` |

@@ -1,4 +1,4 @@
--- Migration: Full Resend-compatible platform schema (Audiences, Contacts, Templates, Broadcasts, Outbound Webhooks, API Logs, Team, Scheduled & Tracked Emails)
+-- Migration: Baobab Mail core platform schema (Audiences, Contacts, Templates, Broadcasts, Outbound Webhooks, API Logs, Team, Scheduled & Tracked Emails)
 
 -- 1. Upgrade domains table
 ALTER TABLE domains

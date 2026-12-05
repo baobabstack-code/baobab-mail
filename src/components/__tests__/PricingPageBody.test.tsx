@@ -22,6 +22,6 @@ describe("PricingPageBody (SaaS)", () => {
 
   it("contains no self-hosting, waitlist, or Resend copy", () => {
     const { container } = renderWithTheme(<PricingPageBody />);
-    expect(container.textContent).not.toMatch(/self-host|self host|waitlist|freeresend|resend/i);
+    expect(container.textContent).not.toMatch(/self-host|self host|waitlist|freeresend|freesend|resend/i);
   });
 });

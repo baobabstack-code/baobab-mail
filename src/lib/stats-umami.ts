@@ -6,7 +6,7 @@ import type { StatsMetric, StatsMetricDefinition } from "@/types/stats";
  *
  * Config sources (Baobab Mail reads Umami config from env):
  *   UMAMI_WEBSITE_ID                 - per-app website UUID (see layout.tsx data-website-id)
- *   UMAMI_API_URL                    - API base, e.g. https://analytics.hub.elitecoders.ai
+ *   UMAMI_API_URL                    - API base, e.g. https://analytics.baobabstack.co.zw
  *   UMAMI_USERNAME / UMAMI_PASSWORD  - read-only stats-user creds (shared across apps)
  *
  * Flow:
