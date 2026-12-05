@@ -36,6 +36,8 @@
     "@aws-sdk/client-iam": "^3.899.0",
     "@aws-sdk/client-ses": "^3.682.0",
     "@types/pg": "^8.15.5",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "axios": "^1.7.9",
     "bcryptjs": "^2.4.3",
     "jose": "^5.9.6",
