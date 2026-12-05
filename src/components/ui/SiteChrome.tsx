@@ -151,6 +151,15 @@ export function SiteFooter() {
             >
               baobabstack.co.zw
             </a>
+            <AppLink href="/status" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              System status
+            </AppLink>
+            <AppLink href="/privacy" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Privacy policy
+            </AppLink>
+            <AppLink href="/terms" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Terms &amp; Anti-Spam
+            </AppLink>
             <a
               href={site.contactUrl}
               target="_blank"

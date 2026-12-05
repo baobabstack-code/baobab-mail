@@ -231,6 +231,19 @@ export default function LoginForm() {
               ? "Create account"
               : "Sign in"}
           </Button>
+          {mode === "signup" ? (
+            <p style={{ margin: "2px 0 0", fontSize: 11.5, color: "var(--text-muted)", textAlign: "center", lineHeight: 1.5 }}>
+              By creating an account, you agree to our{" "}
+              <a href="/terms" style={{ color: "var(--accent)" }}>
+                Terms &amp; Anti-Spam Policy
+              </a>{" "}
+              and{" "}
+              <a href="/privacy" style={{ color: "var(--accent)" }}>
+                Privacy Policy
+              </a>
+              .
+            </p>
+          ) : null}
         </form>
 
         {mode === "forgot" ? (

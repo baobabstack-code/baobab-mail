@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateUser, generateJWT } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email format"),
@@ -19,6 +20,9 @@ export async function POST(request: NextRequest) {
   if (request.method === "OPTIONS") {
     return cors(new NextResponse(null, { status: 200 }));
   }
+
+  const limited = enforceRateLimit(request, { bucket: "auth:login", limit: 15, windowMs: 15 * 60_000 });
+  if (limited) return cors(limited);
 
   try {
     // Parse and validate request

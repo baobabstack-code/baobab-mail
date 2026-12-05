@@ -1765,8 +1765,12 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
       "/api/setup": {
         post: {
           tags: ["Tools & System"],
-          summary: "One-time database schema bootstrap (self-hosted instances)",
-          responses: { "200": okResponse("Setup status", { type: "object" }) },
+          summary: "Initialize default admin account (requires CRON_SECRET or admin auth)",
+          security: cronAuth,
+          responses: {
+            "200": okResponse("Setup status", { type: "object" }),
+            "403": errRef("Forbidden"),
+          },
         },
       },
       "/api/cron/process-scheduled": {

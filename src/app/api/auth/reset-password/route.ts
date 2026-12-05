@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { query } from "@/lib/database";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   token: z.string().min(10, "Invalid reset token"),
@@ -9,6 +10,9 @@ const schema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const limited = enforceRateLimit(request, { bucket: "auth:reset", limit: 10, windowMs: 15 * 60_000 });
+  if (limited) return limited;
+
   try {
     const { token, password } = schema.parse(await request.json());
 

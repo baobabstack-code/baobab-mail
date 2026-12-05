@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { z } from "zod";
 import { query } from "@/lib/database";
 import { sendPasswordResetEmail } from "@/lib/transactional-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { site } from "@/config/site";
 
 const schema = z.object({
@@ -10,6 +11,9 @@ const schema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const limited = enforceRateLimit(request, { bucket: "auth:forgot", limit: 5, windowMs: 15 * 60_000 });
+  if (limited) return limited;
+
   try {
     const { email } = schema.parse(await request.json());
     const normalized = email.trim().toLowerCase();

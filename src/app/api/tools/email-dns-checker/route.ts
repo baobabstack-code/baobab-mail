@@ -5,6 +5,7 @@ import {
   normalizeDkimSelector,
   normalizeDomain,
 } from "@/lib/email-dns-readiness";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -51,6 +52,9 @@ async function resolveCname(name: string, errors: string[]): Promise<string[]> {
 }
 
 export async function POST(request: NextRequest) {
+  const limited = enforceRateLimit(request, { bucket: "public:dns-checker", limit: 20, windowMs: 60_000 });
+  if (limited) return limited;
+
   let body: RequestBody;
   try {
     body = (await request.json()) as RequestBody;

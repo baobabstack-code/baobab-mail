@@ -5,6 +5,7 @@ import { createUser, generateJWT } from "@/lib/auth";
 import { query } from "@/lib/database";
 import { isSuperAdminEmail } from "@/lib/superadmin";
 import { sendEmailVerificationEmail } from "@/lib/transactional-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { site } from "@/config/site";
 
 const registerSchema = z.object({
@@ -14,6 +15,9 @@ const registerSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const limited = enforceRateLimit(request, { bucket: "auth:register", limit: 8, windowMs: 15 * 60_000 });
+  if (limited) return limited;
+
   try {
     const body = registerSchema.parse(await request.json());
     const email = body.email.trim().toLowerCase();

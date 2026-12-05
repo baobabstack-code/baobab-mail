@@ -11,12 +11,20 @@ async function resolveSystemFromAddress(): Promise<string | null> {
   if (process.env.AUTH_FROM_EMAIL) {
     return process.env.AUTH_FROM_EMAIL;
   }
+  if (process.env.FROM_EMAIL) {
+    return process.env.FROM_EMAIL.includes("<")
+      ? process.env.FROM_EMAIL
+      : `${site.name} <${process.env.FROM_EMAIL}>`;
+  }
   try {
     const res = await query(
-      "SELECT domain FROM domains WHERE status = 'verified' ORDER BY created_at ASC LIMIT 1"
+      `SELECT domain FROM domains
+        WHERE status = 'verified'
+        ORDER BY (LOWER(domain) = 'baobabstack.co.zw') DESC, created_at ASC
+        LIMIT 1`
     );
     if (res.rows[0]?.domain) {
-      return `${site.name} <no-reply@${res.rows[0].domain}>`;
+      return `${site.name} <noreply@${res.rows[0].domain}>`;
     }
   } catch {
     // Ignore DB lookup errors

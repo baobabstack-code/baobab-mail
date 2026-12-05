@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { resolveRequestAuth } from "@/lib/middleware";
 import { query } from "@/lib/database";
 import { sendEmailVerificationEmail } from "@/lib/transactional-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { site } from "@/config/site";
 
 export async function POST(request: NextRequest) {
@@ -10,6 +11,13 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 });
   }
+
+  const limited = enforceRateLimit(
+    request,
+    { bucket: "auth:resend-verify", limit: 5, windowMs: 15 * 60_000 },
+    auth.userId
+  );
+  if (limited) return limited;
 
   try {
     const userRes = await query("SELECT id, email, email_verified FROM users WHERE id = $1 LIMIT 1", [

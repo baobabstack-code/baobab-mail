@@ -178,6 +178,17 @@ export async function assertCanSendEmails(userId: string, count = 1): Promise<vo
   if (process.env.ENFORCE_PLAN_QUOTAS === "false") return;
   if (await isSuperAdminUser(userId)) return;
 
+  if (process.env.REQUIRE_EMAIL_VERIFICATION !== "false") {
+    const vRes = await query("SELECT email_verified FROM users WHERE id = $1 LIMIT 1", [userId]).catch(() => ({
+      rows: [{ email_verified: true }],
+    }));
+    if (vRes.rows[0] && vRes.rows[0].email_verified === false) {
+      throw new QuotaExceededError(
+        "Please verify your account email address before sending emails. You can request a new verification link in Settings → General."
+      );
+    }
+  }
+
   const usage = await getWorkspaceUsage(userId);
   if (usage.isSuperAdmin) return;
   const { plan } = usage;

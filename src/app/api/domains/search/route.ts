@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { cors } from "@/lib/middleware";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { getRegistrarProvider, normalizeTld } from "@/lib/registrar";
 
 export async function OPTIONS() {
@@ -34,6 +35,9 @@ function sanitizeLabel(raw: string): { sld: string; requestedTld: string | null 
  * via the configured RegistrarProvider (Mock sandbox or DomainNameAPI REST API).
  */
 export async function GET(request: NextRequest) {
+  const limited = enforceRateLimit(request, { bucket: "public:domain-search", limit: 30, windowMs: 60_000 });
+  if (limited) return cors(limited);
+
   try {
     const q = request.nextUrl.searchParams.get("q") || "";
     const { sld, requestedTld } = sanitizeLabel(q);
