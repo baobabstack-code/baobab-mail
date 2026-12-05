@@ -5,13 +5,13 @@ import JsonLd from "@/components/seo/JsonLd";
 import { DEFAULT_OG_IMAGES, buildBreadcrumbJsonLd, buildFaqJsonLd } from "@/lib/seo";
 import { absoluteUrl, site } from "@/config/site";
 
-const title = "Pricing — Free 3,000 Transactional Emails/Month";
-const description = `Simple, transparent SaaS pricing for ${site.name}. Start free with 3,000 transactional emails/month, verified domains, REST API, SMTP relay, templates, and signed webhooks.`;
+const title = "Pricing — Free 1,000 Transactional Emails/Month";
+const description = `Simple, transparent SaaS pricing for ${site.name}. Start free with 1,000 transactional emails/month, verified domains, REST API, SMTP relay, inbound webmail, templates, and signed webhooks.`;
 
 const PRICING_FAQS = [
   {
     q: "How does the Free plan work?",
-    a: `Every new ${site.name} workspace includes 3,000 transactional emails per month (up to 100/day) and 1,000 Audience contacts with full access to the API, templates, webhooks, and metrics — no credit card required.`,
+    a: `Every new ${site.name} workspace includes 1,000 transactional emails per month (up to 50/day), 1 verified domain, and 250 Audience contacts with full access to the API, inbound webmail, templates, webhooks, and metrics — no credit card required.`,
   },
   {
     q: "How fast can I integrate Baobab Mail into my app?",

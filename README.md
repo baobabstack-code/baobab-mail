@@ -3,7 +3,7 @@
 **Full-stack developer email platform, domain-linked inbound webmail, and domain reseller storefront by [Baobab Stack](https://www.baobabstack.co.zw).**
 
 - **Production App:** https://baobabmail.dev
-- **Pricing (Free 3,000 emails/mo):** https://baobabmail.dev/pricing
+- **Pricing (Free 1,000 emails/mo):** https://baobabmail.dev/pricing
 - **API Documentation:** https://baobabmail.dev/docs
 - **Interactive Swagger UI (OpenAPI 3.0.3):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
 - **OpenAPI JSON Schema:** https://baobabmail.dev/api/openapi.json

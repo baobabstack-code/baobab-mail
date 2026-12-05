@@ -12,7 +12,7 @@ const TRANSACTIONAL_PLANS = [
     name: "Free",
     price: "$0",
     period: "/ mo",
-    subtitle: "3,000 emails / mo · 100 / day",
+    subtitle: "1,000 emails / mo · 50 / day",
     featured: false,
     ctaLabel: "Get started free",
     ctaHref: "/login?mode=signup",
@@ -85,7 +85,7 @@ const MARKETING_PLANS = [
     name: "Free",
     price: "$0",
     period: "/ mo",
-    subtitle: "Up to 1,000 contacts · Unlimited broadcasts",
+    subtitle: "Up to 250 contacts · 1,000 sends / mo",
     featured: false,
     ctaLabel: "Get started free",
     ctaHref: "/login?mode=signup",
@@ -154,10 +154,12 @@ const MARKETING_PLANS = [
 ];
 
 const COMPARISON_ROWS = [
-  { feature: "Monthly emails", free: "3,000", pro: "50,000", scale: "100,000", enterprise: "Custom" },
-  { feature: "Daily sending limit", free: "100 / day", pro: "Unlimited", scale: "Unlimited", enterprise: "Unlimited" },
+  { feature: "Monthly emails", free: "1,000", pro: "50,000", scale: "100,000", enterprise: "Custom" },
+  { feature: "Daily sending limit", free: "50 / day", pro: "Unlimited", scale: "Unlimited", enterprise: "Unlimited" },
+  { feature: "Audience contacts", free: "250", pro: "5,000", scale: "25,000", enterprise: "Unlimited" },
   { feature: "Verified domains", free: "1", pro: "10", scale: "1,000", enterprise: "Unlimited" },
   { feature: "Developer REST API & SMTP", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
+  { feature: "Domain inbound webmail", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
   { feature: "Broadcasts & Audiences", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
   { feature: "Templates & variables", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
   { feature: "Signed outbound webhooks", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
@@ -165,10 +167,69 @@ const COMPARISON_ROWS = [
   { feature: "Dedicated IP", free: "—", pro: "Optional add-on", scale: "Optional add-on", enterprise: "Included" },
 ];
 
+const COMPETITOR_COMPARISON_ROWS = [
+  {
+    feature: "Permanent free plan",
+    baobab: "1,000 / mo (50 / day)",
+    postmark: "100 / mo",
+    mailgun: "100 / day",
+    sendgrid: "Retired (60-day trial)",
+    loops: "4,000 / mo (branded)",
+  },
+  {
+    feature: "50,000 emails / month",
+    baobab: "$20 / mo",
+    postmark: "$55 / mo",
+    mailgun: "$35 / mo",
+    sendgrid: "$19.95 / mo",
+    loops: "From $49 / mo",
+  },
+  {
+    feature: "Transactional API & SMTP",
+    baobab: "REST + SMTP 587",
+    postmark: "REST + SMTP",
+    mailgun: "REST + SMTP",
+    sendgrid: "REST + SMTP",
+    loops: "REST API",
+  },
+  {
+    feature: "Domain-linked inbound webmail UI",
+    baobab: "Built-in inbox & replies",
+    postmark: "Webhook only",
+    mailgun: "Routing only",
+    sendgrid: "Parse webhook only",
+    loops: "Not included",
+  },
+  {
+    feature: "Broadcasts & branded templates",
+    baobab: "Included in same workspace",
+    postmark: "Basic broadcast stream",
+    mailgun: "Separate product",
+    sendgrid: "Billed separately",
+    loops: "Included",
+  },
+  {
+    feature: "Built-in domain registration & DNS check",
+    baobab: "Included",
+    postmark: "Not included",
+    mailgun: "Not included",
+    sendgrid: "Not included",
+    loops: "Not included",
+  },
+  {
+    feature: "No forced footer branding on Free",
+    baobab: "Clean emails",
+    postmark: "Clean emails",
+    mailgun: "Clean emails",
+    sendgrid: "Trial only",
+    loops: "Loops footer on Free",
+  },
+];
+
 const FAQ = [
   {
     q: "How does the Free plan work?",
-    a: `Every new ${site.name} workspace includes 3,000 transactional emails per month (up to 100/day) and 1,000 Audience contacts with full access to the API, templates, webhooks, and metrics — no credit card required.`,
+    a: `Every new ${site.name} workspace includes 1,000 transactional emails per month (up to 50/day), 1 verified domain, and 250 Audience contacts with full access to the API, inbound webmail, templates, webhooks, and metrics — no credit card required.`,
   },
   {
     q: "How fast can I integrate Baobab Mail into my app?",
@@ -346,8 +407,49 @@ export default function PricingPageBody() {
         </div>
       </Section>
 
+      {/* Competitor Comparison (excluding AWS) */}
+      <Section id="compare">
+        <PageHeader
+          as="h2"
+          title={`How ${site.name} compares`}
+          description="Side-by-side comparison against major managed email platforms — transactional API, inbound webmail, templates, broadcasts, and domains in one place."
+        />
+        <div className="rs-card" style={{ overflow: "hidden" }}>
+          <div className="rs-table-wrap">
+            <table className="rs-table" aria-label={`${site.name} vs major email platforms`}>
+              <thead>
+                <tr>
+                  <th>Capability</th>
+                  <th style={{ color: "var(--text-primary)" }}>{site.name}</th>
+                  <th>Postmark</th>
+                  <th>Mailgun</th>
+                  <th>SendGrid</th>
+                  <th>Loops</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPETITOR_COMPARISON_ROWS.map((row) => (
+                  <tr key={row.feature}>
+                    <td style={{ fontWeight: 500, color: "var(--text-primary)" }}>{row.feature}</td>
+                    <td style={{ color: "var(--accent-emerald)", fontWeight: 600 }}>{row.baobab}</td>
+                    <td style={{ color: "var(--text-secondary)" }}>{row.postmark}</td>
+                    <td style={{ color: "var(--text-secondary)" }}>{row.mailgun}</td>
+                    <td style={{ color: "var(--text-secondary)" }}>{row.sendgrid}</td>
+                    <td style={{ color: "var(--text-secondary)" }}>{row.loops}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p style={{ margin: "12px 0 0", fontSize: 12, color: "var(--text-muted)", textAlign: "center" }}>
+          Based on publicly published pricing and plan documentation as of December 2026. Provider pricing and quotas
+          are subject to change.
+        </p>
+      </Section>
+
       {/* FAQ */}
-      <Section narrow>
+      <Section alt narrow>
         <PageHeader as="h2" title="Frequently asked questions" />
         <div>
           {FAQ.map((item) => (

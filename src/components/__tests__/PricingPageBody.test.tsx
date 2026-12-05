@@ -20,6 +20,17 @@ describe("PricingPageBody (SaaS)", () => {
     expect(screen.getByText(/up to 5,000 contacts/i)).toBeInTheDocument();
   });
 
+  it("renders competitor comparison table excluding AWS", () => {
+    renderWithTheme(<PricingPageBody />);
+    const table = screen.getByRole("table", { name: /baobab mail vs major email platforms/i });
+    expect(table).toBeInTheDocument();
+    expect(table.textContent).toContain("Postmark");
+    expect(table.textContent).toContain("Mailgun");
+    expect(table.textContent).toContain("SendGrid");
+    expect(table.textContent).toContain("Loops");
+    expect(table.textContent).not.toMatch(/\bAWS\b|Amazon SES/i);
+  });
+
   it("contains no self-hosting, waitlist, or Resend copy", () => {
     const { container } = renderWithTheme(<PricingPageBody />);
     expect(container.textContent).not.toMatch(/self-host|self host|waitlist|freeresend|freesend|resend/i);

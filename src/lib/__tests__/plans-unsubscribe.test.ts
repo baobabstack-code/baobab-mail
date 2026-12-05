@@ -61,8 +61,9 @@ describe("SaaS plans & quota definitions", () => {
   });
 
   it("defines expected limits across tiers", () => {
-    expect(PLANS.free.monthlyEmailLimit).toBe(3000);
-    expect(PLANS.free.dailyEmailLimit).toBe(100);
+    expect(PLANS.free.monthlyEmailLimit).toBe(1000);
+    expect(PLANS.free.dailyEmailLimit).toBe(50);
+    expect(PLANS.free.contactLimit).toBe(250);
     expect(PLANS.pro.monthlyEmailLimit).toBe(50000);
     expect(PLANS.pro.dailyEmailLimit).toBeNull();
     expect(PLANS.scale.monthlyEmailLimit).toBe(100000);

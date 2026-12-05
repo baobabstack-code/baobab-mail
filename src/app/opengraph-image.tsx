@@ -6,7 +6,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 const PILLS = [
-  "Free 3,000 emails/mo",
+  "Free 1,000 emails/mo",
   "OpenAPI 3.0.3 & Swagger",
   "Inbound Domain Inboxes",
   "Branded Templates",

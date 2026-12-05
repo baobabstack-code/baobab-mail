@@ -18,10 +18,10 @@ export const PLANS: Record<PlanTier, PlanSpec> = {
     id: "free",
     name: "Free",
     priceMonthly: 0,
-    monthlyEmailLimit: 3000,
-    dailyEmailLimit: 100,
+    monthlyEmailLimit: 1000,
+    dailyEmailLimit: 50,
     domainLimit: 1,
-    contactLimit: 1000,
+    contactLimit: 250,
     logRetentionDays: 1,
   },
   pro: {

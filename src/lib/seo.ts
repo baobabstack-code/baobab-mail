@@ -71,7 +71,7 @@ export function buildSoftwareApplicationJsonLd() {
         name: "Free",
         price: "0",
         priceCurrency: "USD",
-        description: "3,000 transactional emails/month, 1 verified domain, REST API, SMTP relay, templates, and signed webhooks.",
+        description: "1,000 transactional emails/month (50/day), 1 verified domain, 250 contacts, REST API, SMTP relay, inbound webmail, templates, and signed webhooks.",
       },
       {
         "@type": "Offer",
