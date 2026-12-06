@@ -7,6 +7,7 @@
 - **API Documentation:** https://baobabmail.dev/docs
 - **Interactive Swagger UI (OpenAPI 3.0.3):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
 - **OpenAPI JSON Schema:** https://baobabmail.dev/api/openapi.json
+- **MCP Server (Claude / Cursor / Antigravity):** https://baobabmail.dev/api/mcp ([Setup Guide](https://baobabmail.dev/docs#mcp))
 - **Free Email DNS Readiness Checker (SPF/DKIM/DMARC/MX):** https://baobabmail.dev/tools/email-dns-checker
 - **Domain Search & Registration (Beta):** https://baobabmail.dev/domains-beta
 - **Live System Status:** https://baobabmail.dev/status

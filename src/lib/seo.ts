@@ -90,6 +90,7 @@ export function buildSoftwareApplicationJsonLd() {
     ],
     featureList: [
       "Developer REST Email API (OpenAPI 3.0.3 & Swagger UI)",
+      "Model Context Protocol (MCP) Server for Claude, Cursor & AI Agents",
       "SMTP Port 587 STARTTLS Relay",
       "Automated SPF, 2048-bit DKIM, DMARC, and MX DNS Verification",
       "Domain-Linked Inbound Webmail & Catch-All Mailboxes",

@@ -257,6 +257,13 @@ export default function DocsPageBody() {
               >
                 OpenAPI 3.0.3 JSON
               </a>
+              <a
+                href="#mcp"
+                className="rs-btn rs-btn-secondary"
+                style={{ textDecoration: "none" }}
+              >
+                MCP Server (AI Agents)
+              </a>
             </div>
             <div style={{ maxWidth: 520 }}>
               <CopyField label="API Base URL (BAOBAB_MAIL_API_URL)" value={API_BASE} />
@@ -378,6 +385,121 @@ export default function DocsPageBody() {
                   <pre className="rs-code-pre">
                     <code>{liveCurl}</code>
                   </pre>
+                </div>
+              </div>
+
+              {/* MCP Server Setup Guide */}
+              <div id="mcp" className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Terminal size={16} style={{ color: "var(--accent-sky)" }} />
+                    <h2 className="rs-h3">MCP Server for AI Agents</h2>
+                  </div>
+                  <Badge tone="info">Streamable HTTP · MCP 2025-03-26</Badge>
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                  Connect <strong>Cursor</strong>, <strong>Claude Code</strong>, <strong>Windsurf</strong>, or{" "}
+                  <strong>Antigravity</strong> directly to{" "}
+                  <code className="rs-mono">{`${site.url}/api/mcp`}</code>. Agents can audit email DNS
+                  (SPF/DKIM/DMARC/MX) and search domains with zero setup, or pass a{" "}
+                  <code className="rs-mono">bm_...</code> Bearer API key to send emails, verify domains, manage
+                  templates, read inbound mailboxes, and inspect deliverability metrics.
+                </p>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
+                  <div className="rs-code-window">
+                    <div className="rs-code-head">
+                      <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                        Cursor / Windsurf / Antigravity (mcp.json)
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          onCopy(
+                            "mcp-json",
+                            JSON.stringify(
+                              {
+                                mcpServers: {
+                                  "baobab-mail": {
+                                    url: `${site.url}/api/mcp`,
+                                    headers: {
+                                      Authorization: "Bearer bm_YOUR_API_KEY",
+                                    },
+                                  },
+                                },
+                              },
+                              null,
+                              2
+                            )
+                          )
+                        }
+                      >
+                        {copiedId === "mcp-json" ? <Check size={13} /> : <Copy size={13} />} Copy JSON
+                      </Button>
+                    </div>
+                    <pre className="rs-code-pre">
+                      <code>{JSON.stringify(
+                        {
+                          mcpServers: {
+                            "baobab-mail": {
+                              url: `${site.url}/api/mcp`,
+                              headers: {
+                                Authorization: "Bearer bm_YOUR_API_KEY",
+                              },
+                            },
+                          },
+                        },
+                        null,
+                        2
+                      )}</code>
+                    </pre>
+                  </div>
+
+                  <div className="rs-code-window">
+                    <div className="rs-code-head">
+                      <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                        Claude Code CLI
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          onCopy(
+                            "mcp-claude",
+                            `claude mcp add --transport http baobab-mail ${site.url}/api/mcp \\\n  --header "Authorization: Bearer bm_YOUR_API_KEY"`
+                          )
+                        }
+                      >
+                        {copiedId === "mcp-claude" ? <Check size={13} /> : <Copy size={13} />} Copy CLI
+                      </Button>
+                    </div>
+                    <pre className="rs-code-pre">
+                      <code>{`claude mcp add --transport http baobab-mail ${site.url}/api/mcp \\
+  --header "Authorization: Bearer bm_YOUR_API_KEY"`}</code>
+                    </pre>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {[
+                    "check_email_dns (public)",
+                    "search_domains (public)",
+                    "send_email",
+                    "list_emails",
+                    "list_domains",
+                    "add_domain",
+                    "verify_domain",
+                    "list_templates",
+                    "create_template",
+                    "list_inboxes",
+                    "list_inbox_messages",
+                    "get_metrics",
+                  ].map((tool) => (
+                    <Badge key={tool} tone={tool.includes("(public)") ? "success" : "neutral"}>
+                      <span className="rs-mono">{tool}</span>
+                    </Badge>
+                  ))}
                 </div>
               </div>
             </div>

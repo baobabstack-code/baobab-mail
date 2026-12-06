@@ -1812,6 +1812,42 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           },
         },
       },
+      "/api/mcp": {
+        get: {
+          tags: ["Tools & System"],
+          summary: "MCP Server discovery metadata (Streamable HTTP)",
+          responses: {
+            "200": okResponse("MCP server capabilities, endpoint, auth, and tool list", {
+              type: "object",
+            }),
+          },
+        },
+        post: {
+          tags: ["Tools & System"],
+          summary: "Model Context Protocol (MCP) Streamable HTTP JSON-RPC 2.0 endpoint",
+          security: bearerAuth,
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              required: ["jsonrpc", "method"],
+              properties: {
+                jsonrpc: { type: "string", enum: ["2.0"] },
+                id: { oneOf: [{ type: "string" }, { type: "number" }] },
+                method: {
+                  type: "string",
+                  example: "tools/list",
+                },
+                params: { type: "object" },
+              },
+            }),
+          },
+          responses: {
+            "200": okResponse("JSON-RPC 2.0 MCP response", { type: "object" }),
+            "202": { description: "JSON-RPC notification accepted" },
+          },
+        },
+      },
     },
   };
 }
