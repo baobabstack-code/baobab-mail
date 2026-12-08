@@ -114,7 +114,7 @@ describe('Notifications', () => {
       await sendWaitlistNotification(mockNotificationData);
 
       const emailCall = mockSendEmail.mock.calls[0][0];
-      expect(emailCall.from).toBe('Baobab Mail Notifications <noreply@baobabstack.co.zw>');
+      expect(emailCall.from).toBe('Baobab Mail Notifications <noreply@baobabmail.dev>');
     });
 
     it('uses configured FROM_EMAIL when available', async () => {

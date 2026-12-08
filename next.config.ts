@@ -15,6 +15,16 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!api/webhooks(?:/|$)).*)",
+        has: [{ type: "host", value: "mail.baobabstack.co.zw" }],
+        destination: "https://baobabmail.dev/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

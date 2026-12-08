@@ -10,7 +10,7 @@ export const site = {
   contactUrl: "https://www.baobabstack.co.zw/contact",
   contactEmail: "baobabstack@gmail.com",
   logo: "/brand/baobab-mark.png",
-  defaultFromEmail: "noreply@baobabstack.co.zw",
+  defaultFromEmail: "noreply@baobabmail.dev",
 } as const;
 
 export function absoluteUrl(path = "/"): string {

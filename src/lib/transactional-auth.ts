@@ -20,7 +20,7 @@ async function resolveSystemFromAddress(): Promise<string | null> {
     const res = await query(
       `SELECT domain FROM domains
         WHERE status = 'verified'
-        ORDER BY (LOWER(domain) = 'baobabstack.co.zw') DESC, created_at ASC
+        ORDER BY (LOWER(domain) = 'baobabmail.dev') DESC, (LOWER(domain) = 'baobabstack.co.zw') DESC, created_at ASC
         LIMIT 1`
     );
     if (res.rows[0]?.domain) {
