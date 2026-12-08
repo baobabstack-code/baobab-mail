@@ -22,6 +22,7 @@ import {
   Send,
   Settings2,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Star,
   Trash2,
@@ -34,6 +35,7 @@ import { PageHeader, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import CopyField from "../ui/CopyField";
 import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
+import ConnectEmailAppModal from "./ConnectEmailAppModal";
 import {
   TemplatePickerSelect,
   TemplateVariableInputs,
@@ -211,6 +213,8 @@ export default function InboxesTab({
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editingInbox, setEditingInbox] = useState<InboxItem | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [connectInboxId, setConnectInboxId] = useState<string | null>(null);
   const [savingInbox, setSavingInbox] = useState(false);
   const [simulatingId, setSimulatingId] = useState<string | null>(null);
 
@@ -707,6 +711,16 @@ export default function InboxesTab({
           <>
             <Button variant="secondary" onClick={() => setManageOpen(true)} disabled={domains.length === 0}>
               <SlidersHorizontal size={14} /> Manage ({inboxes.length})
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setConnectInboxId(activeInbox?.id || inboxes[0]?.id || null);
+                setConnectOpen(true);
+              }}
+              disabled={inboxes.length === 0}
+            >
+              <Smartphone size={14} /> Connect App
             </Button>
             <Button variant="ghost" onClick={() => setSetupOpen(true)}>
               <Webhook size={14} /> Setup
@@ -1381,6 +1395,19 @@ export default function InboxesTab({
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 4 }}>
+                      <Tooltip content="Connect to Gmail, Apple Mail, Outlook, or Thunderbird">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setManageOpen(false);
+                            setConnectInboxId(inb.id);
+                            setConnectOpen(true);
+                          }}
+                        >
+                          <Smartphone size={12} /> Connect
+                        </Button>
+                      </Tooltip>
                       <Tooltip content="Send simulated test email">
                         <Button
                           size="sm"
@@ -1760,6 +1787,15 @@ export default function InboxesTab({
               })
             ),
           };
+        }}
+      />
+      <ConnectEmailAppModal
+        open={connectOpen}
+        onClose={() => setConnectOpen(false)}
+        inboxes={inboxes}
+        initialInboxId={connectInboxId}
+        onInboxUpdated={() => {
+          loadBase();
         }}
       />
     </>
