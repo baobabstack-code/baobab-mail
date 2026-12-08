@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "baobabmail"
+version = "1.0.0"
+description = "Official zero-dependency Python SDK for Baobab Mail (https://baobabmail.dev)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Baobab Stack", email = "noreply@baobabmail.dev" }]
+keywords = ["baobabmail", "email", "transactional-email", "email-api", "sdk"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://baobabmail.dev"
+Documentation = "https://baobabmail.dev/docs#sdks"
+Repository = "https://github.com/baobabstack-code/baobab-mail"

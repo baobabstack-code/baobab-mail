@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { ensureDefaultInboxesForUser } from "@/lib/inboxes";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { assertCanCreateInbox, QuotaExceededError } from "@/lib/plans";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -114,6 +115,8 @@ export async function POST(request: NextRequest) {
       return cors(NextResponse.json({ error: `Inbox ${address} already exists.` }, { status: 409 }));
     }
 
+    await assertCanCreateInbox(auth.userId);
+
     const ins = await query(
       `INSERT INTO inboxes
          (user_id, domain_id, local_part, address, display_name, is_catch_all, forward_to, auto_reply_enabled, auto_reply_subject, auto_reply_body, is_active)
@@ -151,6 +154,9 @@ export async function POST(request: NextRequest) {
       )
     );
   } catch (error) {
+    if (error instanceof QuotaExceededError) {
+      return cors(NextResponse.json({ error: error.message }, { status: 429 }));
+    }
     console.error("POST /api/inboxes error:", error);
     return cors(NextResponse.json({ error: "Failed to create inbox" }, { status: 500 }));
   }

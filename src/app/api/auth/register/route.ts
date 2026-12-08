@@ -6,6 +6,7 @@ import { query } from "@/lib/database";
 import { isSuperAdminEmail } from "@/lib/superadmin";
 import { sendEmailVerificationEmail } from "@/lib/transactional-auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { isDisposableEmail } from "@/lib/reputation-guard";
 import { site } from "@/config/site";
 
 const registerSchema = z.object({
@@ -21,6 +22,13 @@ export async function POST(request: NextRequest) {
   try {
     const body = registerSchema.parse(await request.json());
     const email = body.email.trim().toLowerCase();
+
+    if (isDisposableEmail(email)) {
+      return NextResponse.json(
+        { error: "Disposable or temporary email addresses are not permitted. Please sign up with a permanent email." },
+        { status: 400 }
+      );
+    }
 
     const existing = await query("SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1", [email]);
     if (existing.rows.length > 0) {

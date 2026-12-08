@@ -11,7 +11,7 @@ import { Alert, Button, Field } from "./ui/primitives";
 import ThemeToggle from "./ui/ThemeToggle";
 
 export default function LoginForm() {
-  const { login, register } = useAuth();
+  const { login, register, refreshUser } = useAuth();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -19,13 +19,41 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [oauthProviders, setOauthProviders] = useState<{ github: boolean; google: boolean }>({
+    github: false,
+    google: false,
+  });
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const sp = new URLSearchParams(window.location.search);
-      if (sp.get("mode") === "signup") setMode("signup");
-      if (sp.get("mode") === "forgot") setMode("forgot");
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("mode") === "signup") setMode("signup");
+    if (sp.get("mode") === "forgot") setMode("forgot");
+    const oauthErr = sp.get("oauth_error");
+    if (oauthErr) setError(oauthErr);
+
+    const oauthToken = sp.get("oauth_token");
+    if (oauthToken) {
+      api.setToken(oauthToken);
+      window.history.replaceState({}, "", "/login");
+      refreshUser().catch(() => {
+        api.clearToken();
+        setError("Could not complete social sign-in. Please try again.");
+      });
     }
+
+    fetch("/api/auth/providers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.data) {
+          setOauthProviders({
+            github: Boolean(json.data.github),
+            google: Boolean(json.data.google),
+          });
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -127,6 +155,45 @@ export default function LoginForm() {
 
         {error ? <Alert intent="error">{error}</Alert> : null}
         {notice ? <Alert intent="success">{notice}</Alert> : null}
+
+        {mode !== "forgot" && (oauthProviders.github || oauthProviders.google) ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {oauthProviders.github ? (
+              <button
+                type="button"
+                className="rs-btn rs-btn-secondary"
+                style={{ width: "100%", justifyContent: "center" }}
+                onClick={() => window.location.assign("/api/auth/oauth/github")}
+              >
+                Continue with GitHub
+              </button>
+            ) : null}
+            {oauthProviders.google ? (
+              <button
+                type="button"
+                className="rs-btn rs-btn-secondary"
+                style={{ width: "100%", justifyContent: "center" }}
+                onClick={() => window.location.assign("/api/auth/oauth/google")}
+              >
+                Continue with Google
+              </button>
+            ) : null}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                fontSize: 12,
+                color: "var(--text-tertiary)",
+                margin: "4px 0",
+              }}
+            >
+              <span style={{ flex: 1, height: 1, background: "var(--border-subtle)" }} />
+              <span>or continue with email</span>
+              <span style={{ flex: 1, height: 1, background: "var(--border-subtle)" }} />
+            </div>
+          </div>
+        ) : null}
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {mode === "signup" ? (

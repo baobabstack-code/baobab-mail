@@ -1602,6 +1602,41 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           },
         },
       },
+      "/api/auth/providers": {
+        get: {
+          tags: ["Authentication"],
+          summary: "List enabled social OAuth providers (GitHub, Google)",
+          responses: {
+            "200": okResponse("Enabled OAuth provider flags", { type: "object" }),
+          },
+        },
+      },
+      "/api/auth/oauth/{provider}": {
+        get: {
+          tags: ["Authentication"],
+          summary: "Initiate GitHub or Google OAuth 2.0 sign-in redirect",
+          parameters: [
+            { name: "provider", in: "path", required: true, schema: { type: "string", enum: ["github", "google"] } },
+          ],
+          responses: {
+            "302": { description: "Redirects to the OAuth provider consent screen" },
+          },
+        },
+      },
+      "/api/auth/oauth/{provider}/callback": {
+        get: {
+          tags: ["Authentication"],
+          summary: "Handle GitHub or Google OAuth 2.0 callback and issue session token",
+          parameters: [
+            { name: "provider", in: "path", required: true, schema: { type: "string", enum: ["github", "google"] } },
+            { name: "code", in: "query", required: true, schema: { type: "string" } },
+            { name: "state", in: "query", required: true, schema: { type: "string" } },
+          ],
+          responses: {
+            "302": { description: "Redirects to /login with signed session token or error" },
+          },
+        },
+      },
       "/api/auth/me": {
         get: {
           tags: ["Authentication"],

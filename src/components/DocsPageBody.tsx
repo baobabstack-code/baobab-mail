@@ -9,6 +9,7 @@ import { Badge, Button, Field } from "./ui/primitives";
 import CopyField, { copyText } from "./ui/CopyField";
 import { useNotify } from "./ui/toast";
 import { site } from "@/config/site";
+import ApiPlayground from "./docs/ApiPlayground";
 
 const API_BASE = `${site.url}/api`;
 
@@ -501,6 +502,67 @@ export default function DocsPageBody() {
                     </Badge>
                   ))}
                 </div>
+              </div>
+
+              {/* Official SDKs */}
+              <div id="sdks" className="rs-card rs-card-pad" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                  <div>
+                    <h2 className="rs-h3" style={{ margin: 0 }}>Official SDKs (Node.js / TypeScript & Python)</h2>
+                    <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--text-secondary)" }}>
+                      Zero-dependency clients with typed helpers for emails, domains, templates, inboxes, metrics, and HMAC-SHA256 webhook verification.
+                    </p>
+                  </div>
+                  <Badge tone="info">Zero dependencies</Badge>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
+                  <div className="rs-code-window">
+                    <div className="rs-code-head">
+                      <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                        TypeScript / Node.js (packages/baobabmail)
+                      </span>
+                    </div>
+                    <pre className="rs-code-pre">
+                      <code>{`import { BaobabMail } from "baobabmail";
+
+const mail = new BaobabMail(process.env.BAOBAB_MAIL_API_KEY!);
+
+await mail.emails.send({
+  from: "Acme <hello@yourdomain.com>",
+  to: "customer@example.com",
+  subject: "Welcome to Acme!",
+  html: "<h1>Welcome aboard</h1>",
+});`}</code>
+                    </pre>
+                  </div>
+
+                  <div className="rs-code-window">
+                    <div className="rs-code-head">
+                      <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                        Python 3.9+ (packages/baobabmail-python)
+                      </span>
+                    </div>
+                    <pre className="rs-code-pre">
+                      <code>{`import os
+from baobabmail import BaobabMail
+
+mail = BaobabMail(os.environ["BAOBAB_MAIL_API_KEY"])
+
+mail.emails.send(
+    from_email="Acme <hello@yourdomain.com>",
+    to="customer@example.com",
+    subject="Welcome to Acme!",
+    html="<h1>Welcome aboard</h1>",
+)`}</code>
+                    </pre>
+                  </div>
+                </div>
+              </div>
+
+              {/* Interactive Live API Playground */}
+              <div id="playground">
+                <ApiPlayground />
               </div>
             </div>
           </div>

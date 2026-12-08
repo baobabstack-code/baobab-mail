@@ -1,5 +1,6 @@
 import { query, type PlanTier } from "./database";
 import { isSuperAdminEmail, isSuperAdminUser } from "./superadmin";
+import { checkWorkspaceReputation } from "./reputation-guard";
 
 export interface PlanSpec {
   id: PlanTier;
@@ -8,6 +9,7 @@ export interface PlanSpec {
   monthlyEmailLimit: number | null; // null = unlimited
   dailyEmailLimit: number | null;
   domainLimit: number | null;
+  inboxLimit: number | null;
   contactLimit: number | null;
   logRetentionDays: number;
   stripePriceEnv?: string;
@@ -21,6 +23,7 @@ export const PLANS: Record<PlanTier, PlanSpec> = {
     monthlyEmailLimit: 3500,
     dailyEmailLimit: 150,
     domainLimit: 5,
+    inboxLimit: 5,
     contactLimit: 1000,
     logRetentionDays: 30,
   },
@@ -31,6 +34,7 @@ export const PLANS: Record<PlanTier, PlanSpec> = {
     monthlyEmailLimit: 75000,
     dailyEmailLimit: null,
     domainLimit: 25,
+    inboxLimit: 25,
     contactLimit: 25000,
     logRetentionDays: 60,
     stripePriceEnv: "STRIPE_PRICE_PRO",
@@ -42,6 +46,7 @@ export const PLANS: Record<PlanTier, PlanSpec> = {
     monthlyEmailLimit: 250000,
     dailyEmailLimit: null,
     domainLimit: null,
+    inboxLimit: null,
     contactLimit: 100000,
     logRetentionDays: 180,
     stripePriceEnv: "STRIPE_PRICE_SCALE",
@@ -53,6 +58,7 @@ export const PLANS: Record<PlanTier, PlanSpec> = {
     monthlyEmailLimit: null,
     dailyEmailLimit: null,
     domainLimit: null,
+    inboxLimit: null,
     contactLimit: null,
     logRetentionDays: 365,
   },
@@ -65,6 +71,7 @@ export const SUPER_ADMIN_PLAN: PlanSpec = {
   monthlyEmailLimit: null,
   dailyEmailLimit: null,
   domainLimit: null,
+  inboxLimit: null,
   contactLimit: null,
   logRetentionDays: 3650,
 };
@@ -189,6 +196,11 @@ export async function assertCanSendEmails(userId: string, count = 1): Promise<vo
     }
   }
 
+  const reputation = await checkWorkspaceReputation(userId);
+  if (!reputation.healthy && reputation.reason) {
+    throw new QuotaExceededError(reputation.reason);
+  }
+
   const usage = await getWorkspaceUsage(userId);
   if (usage.isSuperAdmin) return;
   const { plan } = usage;
@@ -223,6 +235,27 @@ export async function assertCanAddDomain(userId: string, domainName: string): Pr
   if (plan.domainLimit !== null && usage.domainsCount >= plan.domainLimit) {
     throw new QuotaExceededError(
       `Domain limit reached (${usage.domainsCount}/${plan.domainLimit} on ${plan.name} plan). Upgrade in Settings → Billing to add more domains.`
+    );
+  }
+}
+
+/** Check if the workspace can create another domain inbox under its current plan. */
+export async function assertCanCreateInbox(userId: string): Promise<void> {
+  if (process.env.ENFORCE_PLAN_QUOTAS === "false") return;
+  if (await isSuperAdminUser(userId)) return;
+
+  const usage = await getWorkspaceUsage(userId);
+  if (usage.isSuperAdmin) return;
+  const { plan } = usage;
+  if (plan.inboxLimit === null) return;
+
+  const countRes = await query("SELECT COUNT(*)::int AS count FROM inboxes WHERE user_id = $1", [
+    userId,
+  ]).catch(() => ({ rows: [{ count: 0 }] }));
+  const inboxesCount = Number(countRes.rows[0]?.count ?? 0);
+  if (inboxesCount >= plan.inboxLimit) {
+    throw new QuotaExceededError(
+      `Inbox limit reached (${inboxesCount}/${plan.inboxLimit} on ${plan.name} plan). Upgrade in Settings → Billing to add more inboxes.`
     );
   }
 }

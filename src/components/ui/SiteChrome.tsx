@@ -151,6 +151,12 @@ export function SiteFooter() {
             >
               baobabstack.co.zw
             </a>
+            <AppLink href="/security" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Security &amp; Deliverability
+            </AppLink>
+            <AppLink href="/changelog" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
+              Changelog
+            </AppLink>
             <AppLink href="/status" style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}>
               System status
             </AppLink>

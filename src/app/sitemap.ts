@@ -12,6 +12,8 @@ const pages: Array<{
   { path: "/domains-beta", changeFrequency: "weekly", priority: 0.85 },
   { path: "/pricing", changeFrequency: "monthly", priority: 0.9 },
   { path: "/tools/email-dns-checker", changeFrequency: "monthly", priority: 0.75 },
+  { path: "/security", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/changelog", changeFrequency: "weekly", priority: 0.7 },
   { path: "/status", changeFrequency: "daily", priority: 0.6 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.4 },
   { path: "/terms", changeFrequency: "yearly", priority: 0.4 },

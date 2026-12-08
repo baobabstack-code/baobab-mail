@@ -1,0 +1,40 @@
+{
+  "name": "baobabmail",
+  "version": "1.0.0",
+  "description": "Official zero-dependency Node.js / TypeScript SDK for Baobab Mail (https://baobabmail.dev)",
+  "license": "MIT",
+  "homepage": "https://baobabmail.dev/docs#sdks",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/baobabstack-code/baobab-mail.git",
+    "directory": "packages/baobabmail"
+  },
+  "keywords": [
+    "baobab-mail",
+    "email",
+    "transactional-email",
+    "email-api",
+    "webhooks",
+    "inbound-email",
+    "sdk"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}
