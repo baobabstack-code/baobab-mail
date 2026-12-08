@@ -3,7 +3,7 @@
 **Full-stack developer email platform, domain-linked inbound webmail, and domain reseller storefront by [Baobab Stack](https://www.baobabstack.co.zw).**
 
 - **Production App:** https://baobabmail.dev
-- **Pricing (Free 5,000 emails/mo · Pro $15/mo · Scale $49/mo):** https://baobabmail.dev/pricing
+- **Pricing (Free 3,500 emails/mo · Pro $15/mo · Scale $49/mo):** https://baobabmail.dev/pricing
 - **API Documentation:** https://baobabmail.dev/docs
 - **Interactive Swagger UI (OpenAPI 3.0.3):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
 - **OpenAPI JSON Schema:** https://baobabmail.dev/api/openapi.json
@@ -32,7 +32,7 @@
 
 | Plan | Price | Monthly Emails | Domains | Inboxes | Contacts | Log Retention |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Free** | $0 / mo | 5,000 (200/day) | 5 | 5 | 2,500 | 30 days |
+| **Free** | $0 / mo | 3,500 (150/day) | 3 | 3 | 1,000 | 30 days |
 | **Pro** | $15 / mo | 75,000 | 25 | 25 | 25,000 | 60 days |
 | **Scale** | $49 / mo | 250,000 | Unlimited | Unlimited | 100,000 | 180 days |
 | **Enterprise** | Custom | Custom | Unlimited | Unlimited | Unlimited | 365 days |

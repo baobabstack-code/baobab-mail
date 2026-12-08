@@ -5,13 +5,13 @@ import JsonLd from "@/components/seo/JsonLd";
 import { DEFAULT_OG_IMAGES, buildBreadcrumbJsonLd, buildFaqJsonLd } from "@/lib/seo";
 import { absoluteUrl, site } from "@/config/site";
 
-const title = "Pricing — Free 5,000 Transactional Emails/Month";
-const description = `Simple, transparent SaaS pricing for ${site.name}. Start free with 5,000 transactional emails/month, 5 verified domains, 5 inboxes, REST API, MCP server, SMTP relay, templates, and signed webhooks.`;
+const title = "Pricing — Free 3,500 Transactional Emails/Month";
+const description = `Simple, transparent SaaS pricing for ${site.name}. Start free with 3,500 transactional emails/month, 3 verified domains, 3 inboxes, REST API, MCP server, SMTP relay, templates, and signed webhooks.`;
 
 const PRICING_FAQS = [
   {
     q: "How does the Free plan work?",
-    a: `Every new ${site.name} workspace includes 5,000 transactional emails per month (up to 200/day), 5 verified domains, 5 domain inboxes, 2,500 Audience contacts, and 30-day log retention with full access to the API, MCP server, inbound webmail, templates, webhooks, and metrics — no credit card required.`,
+    a: `Every new ${site.name} workspace includes 3,500 transactional emails per month (up to 150/day), 3 verified domains, 3 domain inboxes, 1,000 Audience contacts, and 30-day log retention with full access to the API, MCP server, inbound webmail, templates, webhooks, and metrics — no credit card required.`,
   },
   {
     q: "How fast can I integrate Baobab Mail into my app?",

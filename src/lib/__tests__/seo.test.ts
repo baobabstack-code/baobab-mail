@@ -40,10 +40,10 @@ describe("SEO & Schema.org JSON-LD builders", () => {
     expect(crumbs.itemListElement[1].position).toBe(2);
     expect(crumbs.itemListElement[1].item).toBe(`${site.url}/pricing`);
 
-    const faq = buildFaqJsonLd([{ q: "Is there a free tier?", a: "Yes, 5,000 emails/month." }]);
+    const faq = buildFaqJsonLd([{ q: "Is there a free tier?", a: "Yes, 3,500 emails/month." }]);
     expect(faq["@type"]).toBe("FAQPage");
     expect(faq.mainEntity[0]["@type"]).toBe("Question");
-    expect(faq.mainEntity[0].acceptedAnswer.text).toContain("5,000");
+    expect(faq.mainEntity[0].acceptedAnswer.text).toContain("3,500");
   });
 
   it("builds free WebApplication schema for the DNS Checker tool", () => {

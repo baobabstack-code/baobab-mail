@@ -32,7 +32,7 @@ This document tracks the transparent infrastructure cost of running **[Baobab Ma
 
 | Plan | Monthly Price | Monthly Email Quota | Domains | Inboxes | Contacts | Max SES Cost (100% Quota) | Typical SES Cost (35% Avg) | Floor Margin (100%) | Typical Margin (35%) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Free** | $0 | 5,000 (200/day) | 5 | 5 | 2,500 | $0.52 | $0.18 | — | — |
+| **Free** | $0 | 3,500 (150/day) | 3 | 3 | 1,000 | $0.36 | $0.13 | — | — |
 | **Pro** | $15 | 75,000 | 25 | 25 | 25,000 | $7.73 | $2.70 | **48.5%** | **82.0%** |
 | **Scale** | $49 | 250,000 | Unlimited | Unlimited | 100,000 | $25.75 | $9.01 | **47.4%** | **81.6%** |
 | **Enterprise** | Custom | Custom | Unlimited | Unlimited | Unlimited | Usage | Usage | Custom | Custom |

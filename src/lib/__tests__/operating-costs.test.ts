@@ -17,7 +17,7 @@ describe("Operating Costs & Plan Unit Economics", () => {
   });
 
   it("keeps Pro ($15/75k) and Scale ($49/250k) profitable even at 100% max quota utilization", () => {
-    expect(PLANS.free.monthlyEmailLimit).toBe(5000);
+    expect(PLANS.free.monthlyEmailLimit).toBe(3500);
     expect(PLANS.pro.priceMonthly).toBe(15);
     expect(PLANS.pro.monthlyEmailLimit).toBe(75000);
     expect(PLANS.scale.priceMonthly).toBe(49);
