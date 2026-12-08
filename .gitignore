@@ -47,3 +47,6 @@ docs/marketing/*
 k8s/secret.yaml
 *.secret.yaml
 .env*.local
+
+__pycache__/
+*.pyc
