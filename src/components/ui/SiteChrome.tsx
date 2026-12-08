@@ -175,10 +175,16 @@ export function SiteFooter() {
               Contact
             </a>
             <a
-              href={`mailto:${site.contactEmail}`}
+              href={`mailto:${site.salesEmail}`}
               style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
             >
-              {site.contactEmail}
+              {site.salesEmail}
+            </a>
+            <a
+              href={`mailto:${site.supportEmail}`}
+              style={{ fontSize: 13, color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              {site.supportEmail}
             </a>
           </div>
         </div>

@@ -67,7 +67,7 @@ const TRANSACTIONAL_PLANS = [
     subtitle: "High-volume & custom SLAs",
     featured: false,
     ctaLabel: "Contact sales",
-    ctaHref: site.contactUrl,
+    ctaHref: `mailto:${site.salesEmail}`,
     external: true,
     features: [
       "Dedicated IP addresses & warmup",
@@ -140,7 +140,7 @@ const MARKETING_PLANS = [
     subtitle: "250,000+ contacts · Dedicated IPs",
     featured: false,
     ctaLabel: "Contact sales",
-    ctaHref: site.contactUrl,
+    ctaHref: `mailto:${site.salesEmail}`,
     external: true,
     features: [
       "Dedicated marketing IP pool",

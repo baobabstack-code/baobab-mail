@@ -8,7 +8,9 @@ export const site = {
   url: (process.env.NEXT_PUBLIC_SITE_URL || "https://baobabmail.dev").replace(/\/$/, ""),
   companyUrl: "https://www.baobabstack.co.zw",
   contactUrl: "https://www.baobabstack.co.zw/contact",
-  contactEmail: "baobabstack@gmail.com",
+  contactEmail: "support@baobabmail.dev",
+  supportEmail: "support@baobabmail.dev",
+  salesEmail: "sales@baobabmail.dev",
   logo: "/brand/baobab-mark.png",
   defaultFromEmail: "noreply@baobabmail.dev",
 } as const;

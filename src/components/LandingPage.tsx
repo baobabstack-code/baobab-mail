@@ -997,9 +997,34 @@ export default function LandingPage() {
               <LinkButton href="/login?mode=signup" variant="primary" size="lg" icon={<KeyRound size={15} />}>
                 Create free account
               </LinkButton>
-              <LinkButton href={site.contactUrl} target="_blank" variant="secondary" size="lg" icon={<Building2 size={15} />}>
-                Talk to {site.company}
+              <LinkButton href={`mailto:${site.salesEmail}`} variant="secondary" size="lg" icon={<Building2 size={15} />}>
+                Contact Sales
               </LinkButton>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "center",
+                gap: 16,
+                marginTop: 6,
+                fontSize: 13,
+                color: "var(--text-secondary)",
+              }}
+            >
+              <span>
+                Sales:{" "}
+                <a href={`mailto:${site.salesEmail}`} style={{ color: "var(--text-primary)", textDecoration: "none" }}>
+                  {site.salesEmail}
+                </a>
+              </span>
+              <span>·</span>
+              <span>
+                Support:{" "}
+                <a href={`mailto:${site.supportEmail}`} style={{ color: "var(--text-primary)", textDecoration: "none" }}>
+                  {site.supportEmail}
+                </a>
+              </span>
             </div>
           </div>
         </Container>
