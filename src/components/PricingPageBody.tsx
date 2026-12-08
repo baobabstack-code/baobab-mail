@@ -17,8 +17,8 @@ const TRANSACTIONAL_PLANS = [
     ctaLabel: "Get started free",
     ctaHref: "/login?mode=signup",
     features: [
-      "3 verified sending domains",
-      "3 domain inboxes included",
+      "5 verified sending domains",
+      "5 domain inboxes included",
       "REST API, MCP server & SMTP relay",
       "Templates & live HTML preview",
       "Signed outbound webhooks",
@@ -157,8 +157,8 @@ const COMPARISON_ROWS = [
   { feature: "Monthly emails", free: "3,500", pro: "75,000", scale: "250,000", enterprise: "Custom" },
   { feature: "Daily sending limit", free: "150 / day", pro: "Unlimited", scale: "Unlimited", enterprise: "Unlimited" },
   { feature: "Audience contacts", free: "1,000", pro: "25,000", scale: "100,000", enterprise: "Unlimited" },
-  { feature: "Verified domains", free: "3", pro: "25", scale: "Unlimited", enterprise: "Unlimited" },
-  { feature: "Domain inboxes included", free: "3", pro: "25", scale: "Unlimited", enterprise: "Unlimited" },
+  { feature: "Verified domains", free: "5", pro: "25", scale: "Unlimited", enterprise: "Unlimited" },
+  { feature: "Domain inboxes included", free: "5", pro: "25", scale: "Unlimited", enterprise: "Unlimited" },
   { feature: "Developer REST API, MCP & SMTP", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
   { feature: "Domain inbound webmail", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
   { feature: "Broadcasts & Audiences", free: "Included", pro: "Included", scale: "Included", enterprise: "Included" },
@@ -195,7 +195,7 @@ const COMPETITOR_COMPARISON_ROWS = [
   },
   {
     feature: "Domain-linked inbound webmail UI",
-    baobab: "3–Unlimited inboxes included",
+    baobab: "5–Unlimited inboxes included",
     postmark: "Webhook only",
     mailgun: "Routing only",
     sendgrid: "Parse webhook only",
@@ -230,7 +230,7 @@ const COMPETITOR_COMPARISON_ROWS = [
 const FAQ = [
   {
     q: "How does the Free plan work?",
-    a: `Every new ${site.name} workspace includes 3,500 transactional emails per month (up to 150/day), 3 verified domains, 3 domain inboxes, 1,000 Audience contacts, and 30-day log retention with full access to the REST API, MCP server, inbound webmail, templates, webhooks, and metrics — no credit card required.`,
+    a: `Every new ${site.name} workspace includes 3,500 transactional emails per month (up to 150/day), 5 verified domains, 5 domain inboxes, 1,000 Audience contacts, and 30-day log retention with full access to the REST API, MCP server, inbound webmail, templates, webhooks, and metrics — no credit card required.`,
   },
   {
     q: "How fast can I integrate Baobab Mail into my app?",

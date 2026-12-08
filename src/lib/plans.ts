@@ -20,7 +20,7 @@ export const PLANS: Record<PlanTier, PlanSpec> = {
     priceMonthly: 0,
     monthlyEmailLimit: 3500,
     dailyEmailLimit: 150,
-    domainLimit: 3,
+    domainLimit: 5,
     contactLimit: 1000,
     logRetentionDays: 30,
   },

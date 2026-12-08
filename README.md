@@ -32,7 +32,7 @@
 
 | Plan | Price | Monthly Emails | Domains | Inboxes | Contacts | Log Retention |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Free** | $0 / mo | 3,500 (150/day) | 3 | 3 | 1,000 | 30 days |
+| **Free** | $0 / mo | 3,500 (150/day) | 5 | 5 | 1,000 | 30 days |
 | **Pro** | $15 / mo | 75,000 | 25 | 25 | 25,000 | 60 days |
 | **Scale** | $49 / mo | 250,000 | Unlimited | Unlimited | 100,000 | 180 days |
 | **Enterprise** | Custom | Custom | Unlimited | Unlimited | Unlimited | 365 days |
