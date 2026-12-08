@@ -1087,6 +1087,17 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           responses: { "200": okResponse("Renewal check / order response", { type: "object" }) },
         },
       },
+      "/api/admin/costs": {
+        get: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: live platform operating costs, AWS SES unit rates, and plan margin analytics",
+          security: bearerAuth,
+          responses: {
+            "200": okResponse("Operating costs snapshot and plan unit economics", { type: "object" }),
+            "403": errRef("Super Admin access required"),
+          },
+        },
+      },
       "/api/admin/tlds": {
         get: {
           tags: ["Domain Reseller (Beta)"],

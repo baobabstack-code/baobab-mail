@@ -3,7 +3,7 @@
 **Full-stack developer email platform, domain-linked inbound webmail, and domain reseller storefront by [Baobab Stack](https://www.baobabstack.co.zw).**
 
 - **Production App:** https://baobabmail.dev
-- **Pricing (Free 1,000 emails/mo):** https://baobabmail.dev/pricing
+- **Pricing (Free 5,000 emails/mo · Pro $15/mo · Scale $49/mo):** https://baobabmail.dev/pricing
 - **API Documentation:** https://baobabmail.dev/docs
 - **Interactive Swagger UI (OpenAPI 3.0.3):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
 - **OpenAPI JSON Schema:** https://baobabmail.dev/api/openapi.json
@@ -18,12 +18,26 @@
 
 | Document | Contents |
 | --- | --- |
+| [docs/OPERATING_COSTS.md](./docs/OPERATING_COSTS.md) | Transparent infrastructure costs, AWS SES/SNS unit rates, per-plan gross margins, and scaling projections |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System architecture, Mermaid flow diagrams, Next.js 15 layout, PostgreSQL schema, AWS SES/SNS pipelines, and security model |
 | [docs/API_REFERENCE.md](./docs/API_REFERENCE.md) | REST API setup, Node.js / Python / cURL / SMTP examples, Swagger UI & OpenAPI 3.0.3 usage, idempotency, and HMAC webhook verification |
 | [docs/INBOXES_AND_DOMAINS.md](./docs/INBOXES_AND_DOMAINS.md) | Zero-AWS-effort domain onboarding, SPF/DKIM/DMARC/MX verification, Catch-All & dedicated inboxes, SES inbound rules, forwarding, and inline replies |
 | [docs/DOMAIN_RESELLER.md](./docs/DOMAIN_RESELLER.md) | DomainNameAPI (DNA) REST API v1 integration, OTE vs. Live safety guards, wholesale TLD catalogue sync, orders, and idempotent provisioning |
 | [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Production deployment runbook for Vercel, Neon PostgreSQL, AWS SES/SNS, Vercel Cron jobs, Stripe billing, and environment variables |
 | [CLAUDE.md](./CLAUDE.md) | Engineering conventions and codebase map for contributors and AI agents |
+
+---
+
+## Plans & Infrastructure Economics
+
+| Plan | Price | Monthly Emails | Domains | Inboxes | Contacts | Log Retention |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Free** | $0 / mo | 5,000 (200/day) | 5 | 5 | 2,500 | 30 days |
+| **Pro** | $15 / mo | 75,000 | 25 | 25 | 25,000 | 60 days |
+| **Scale** | $49 / mo | 250,000 | Unlimited | Unlimited | 100,000 | 180 days |
+| **Enterprise** | Custom | Custom | Unlimited | Unlimited | Unlimited | 365 days |
+
+**Lean operating baseline:** ~$1.25/mo fixed (Vercel Hobby + Serverless Postgres Free + `baobabmail.dev` domain) + ~$0.103 / 1,000 outbound emails via AWS SES (`us-east-1`). See [docs/OPERATING_COSTS.md](./docs/OPERATING_COSTS.md) and `/admin` (Super Admin) for live spend and margin tracking.
 
 ---
 

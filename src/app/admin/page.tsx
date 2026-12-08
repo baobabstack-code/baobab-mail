@@ -3,8 +3,8 @@ import { site } from "@/config/site";
 import AdminPricingPanel from "@/components/reseller/AdminPricingPanel";
 
 export const metadata: Metadata = {
-  title: "Reseller Pricing Admin",
-  description: `Configure wholesale costs, retail markups, and active TLDs on ${site.name}.`,
+  title: "Platform Admin & Operating Costs",
+  description: `Super Admin operating costs, AWS SES unit economics, plan margins, and reseller TLD pricing on ${site.name}.`,
   robots: { index: false, follow: false },
 };
 

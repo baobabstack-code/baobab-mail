@@ -631,7 +631,7 @@ export default function LandingPage() {
                 }}
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Free 1,000 emails/month
+                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Free 5,000 emails/month
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> REST API & SMTP Relay
@@ -989,7 +989,7 @@ export default function LandingPage() {
               Email reimagined. Available today.
             </h2>
             <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 15.5, maxWidth: 520 }}>
-              Start free with 1,000 emails per month, compare plans against other platforms on our{" "}
+              Start free with 5,000 emails per month, compare plans against other platforms on our{" "}
               <AppLink href="/pricing#compare">pricing page</AppLink>, or talk to the {site.company} team about custom
               enterprise volume.
             </p>

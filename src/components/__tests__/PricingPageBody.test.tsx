@@ -13,11 +13,11 @@ describe("PricingPageBody (SaaS)", () => {
     expect(screen.getByRole("heading", { name: "Pro" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Scale" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Enterprise" })).toBeInTheDocument();
-    expect(screen.getByText("$20")).toBeInTheDocument();
+    expect(screen.getByText("$15")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /marketing & broadcasts/i }));
-    expect(screen.getByText("$40")).toBeInTheDocument();
-    expect(screen.getByText(/up to 5,000 contacts/i)).toBeInTheDocument();
+    expect(screen.getByText("$29")).toBeInTheDocument();
+    expect(screen.getByText(/up to 25,000 contacts/i)).toBeInTheDocument();
   });
 
   it("renders competitor comparison table excluding AWS", () => {

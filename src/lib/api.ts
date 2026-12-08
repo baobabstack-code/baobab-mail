@@ -484,6 +484,10 @@ class ApiClient {
     });
   }
 
+  async getAdminCosts() {
+    return this.request("/admin/costs");
+  }
+
   async getAdminTlds() {
     return this.request("/admin/tlds");
   }

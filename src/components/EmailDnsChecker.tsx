@@ -272,7 +272,7 @@ export default function EmailDnsChecker() {
               }
             >
               Add your domain in the dashboard to automatically generate SPF, DKIM, and DMARC records and start sending
-              up to 1,000 emails/month free.
+              up to 5,000 emails/month free.
             </PromoBand>
           </div>
         </div>

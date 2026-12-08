@@ -10,6 +10,8 @@ import { Container, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Field, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
 
+import type { OperatingCostsSnapshot } from "@/lib/operating-costs";
+
 interface TldRow {
   id: string;
   tld: string;
@@ -39,12 +41,18 @@ interface AdminOrderRow {
   }>;
 }
 
+function fmtUsd(value: number | null, digits = 2): string {
+  if (value === null) return "Custom";
+  return `$${value.toFixed(digits)}`;
+}
+
 export default function AdminPricingPanel() {
   const { user, loading: authLoading } = useAuth();
   const notify = useNotify();
 
   const [tlds, setTlds] = useState<TldRow[]>([]);
   const [orders, setOrders] = useState<AdminOrderRow[]>([]);
+  const [costs, setCosts] = useState<OperatingCostsSnapshot | null>(null);
   const [meta, setMeta] = useState<{ provider: string; mode: string; canSyncCatalogue: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
@@ -64,9 +72,13 @@ export default function AdminPricingPanel() {
     setLoading(true);
     setForbidden(false);
     try {
-      const res = await api.getAdminTlds();
+      const [res, costsRes] = await Promise.all([
+        api.getAdminTlds(),
+        api.getAdminCosts().catch(() => null),
+      ]);
       setTlds(res.data?.tlds || []);
       setOrders(res.data?.recentOrders || []);
+      setCosts(costsRes?.data || null);
       setMeta({
         provider: res.data?.provider || "mock",
         mode: res.data?.mode || "mock",
@@ -177,10 +189,10 @@ export default function AdminPricingPanel() {
                 ) : null}
               </div>
               <h1 className="rs-h1" style={{ fontSize: 28, marginBottom: 6 }}>
-                Reseller Pricing & Orders Admin
+                Platform Admin & Operating Costs
               </h1>
               <p style={{ margin: 0, fontSize: 14, color: "var(--text-secondary)" }}>
-                Configure wholesale costs, retail markups, active TLDs, and monitor order provisioning & refund flags.
+                Monitor live infrastructure costs, AWS SES unit economics, plan margins, reseller TLD markups, and order provisioning.
               </p>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -215,9 +227,189 @@ export default function AdminPricingPanel() {
               <code>ADMIN_EMAIL</code> in Vercel environment variables.
             </Alert>
           ) : loading ? (
-            <Spinner label="Loading TLD pricing…" />
+            <Spinner label="Loading admin dashboard…" />
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+              {costs ? (
+                <PanelCard>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
+                    <div>
+                      <h2 className="rs-h3" style={{ marginBottom: 4 }}>
+                        Live Platform Operating Costs & Unit Economics
+                      </h2>
+                      <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
+                        Super Admin visibility into monthly hosting burn, AWS SES / SNS variable usage, and per-plan gross margins.
+                      </p>
+                    </div>
+                    <Badge tone="info">Super Admin Only</Badge>
+                  </div>
+
+                  {/* Live KPI Row */}
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                      gap: 12,
+                      marginBottom: 20,
+                    }}
+                  >
+                    <div className="rs-card" style={{ padding: 14 }}>
+                      <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 4 }}>
+                        Est. Monthly Infra Spend
+                      </div>
+                      <div className="rs-mono" style={{ fontSize: 22, fontWeight: 700 }}>
+                        {fmtUsd(costs.liveMonth.totalInfraCostUsd, 2)}
+                      </div>
+                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>
+                        Fixed {fmtUsd(costs.fixedMonthlyTotalUsd, 2)} + SES/SNS {fmtUsd(costs.liveMonth.variableCostUsd, 4)}
+                      </div>
+                    </div>
+
+                    <div className="rs-card" style={{ padding: 14 }}>
+                      <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 4 }}>
+                        Estimated MRR
+                      </div>
+                      <div className="rs-mono" style={{ fontSize: 22, fontWeight: 700 }}>
+                        {fmtUsd(costs.workspaces.estimatedMrrUsd, 2)}
+                      </div>
+                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>
+                        {costs.workspaces.total} workspaces ({costs.workspaces.byPlan.free} Free · {costs.workspaces.byPlan.pro} Pro · {costs.workspaces.byPlan.scale} Scale)
+                      </div>
+                    </div>
+
+                    <div className="rs-card" style={{ padding: 14 }}>
+                      <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 4 }}>
+                        Net Monthly Margin
+                      </div>
+                      <div
+                        className="rs-mono"
+                        style={{
+                          fontSize: 22,
+                          fontWeight: 700,
+                          color: costs.workspaces.netMonthlyUsd >= 0 ? "var(--status-success, #10b981)" : "var(--status-warning, #f59e0b)",
+                        }}
+                      >
+                        {costs.workspaces.netMonthlyUsd >= 0 ? "+" : "-"}
+                        {fmtUsd(Math.abs(costs.workspaces.netMonthlyUsd), 2)}
+                      </div>
+                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>
+                        MRR minus live infra spend
+                      </div>
+                    </div>
+
+                    <div className="rs-card" style={{ padding: 14 }}>
+                      <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 4 }}>
+                        Live Volume (This Month)
+                      </div>
+                      <div className="rs-mono" style={{ fontSize: 22, fontWeight: 700 }}>
+                        {(costs.liveMonth.outboundEmails + costs.liveMonth.inboundEmails).toLocaleString()}
+                      </div>
+                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>
+                        {costs.liveMonth.outboundEmails.toLocaleString()} sent · {costs.liveMonth.inboundEmails.toLocaleString()} inbound
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Fixed Stack Table */}
+                  <div style={{ marginBottom: 20 }}>
+                    <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 8, color: "var(--text-primary)" }}>
+                      Fixed Infrastructure Stack & Variable AWS Rates
+                    </h3>
+                    <div style={{ overflowX: "auto" }}>
+                      <table className="rs-table" style={{ width: "100%", fontSize: 13 }}>
+                        <thead>
+                          <tr>
+                            <th style={{ textAlign: "left" }}>Component</th>
+                            <th style={{ textAlign: "left" }}>Provider</th>
+                            <th style={{ textAlign: "left" }}>Tier / Unit Rate</th>
+                            <th style={{ textAlign: "right" }}>Monthly Cost</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {costs.fixedStack.map((item) => (
+                            <tr key={item.id}>
+                              <td style={{ fontWeight: 500 }}>{item.label}</td>
+                              <td>{item.provider}</td>
+                              <td style={{ color: "var(--text-secondary)" }}>{item.tier}</td>
+                              <td className="rs-mono" style={{ textAlign: "right" }}>
+                                {fmtUsd(item.monthlyUsd, 2)}
+                              </td>
+                            </tr>
+                          ))}
+                          <tr>
+                            <td style={{ fontWeight: 500 }}>Outbound Email (AWS SES + transfer)</td>
+                            <td>AWS SES (us-east-1)</td>
+                            <td style={{ color: "var(--text-secondary)" }}>
+                              ${costs.variableRates.outboundPer1kUsd.toFixed(2)} / 1,000 emails (~${costs.variableRates.blendedOutboundPer1kUsd.toFixed(3)} blended)
+                            </td>
+                            <td className="rs-mono" style={{ textAlign: "right" }}>
+                              {fmtUsd(costs.liveMonth.outboundCostUsd, 4)}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ fontWeight: 500 }}>Inbound Email (AWS SES + SNS)</td>
+                            <td>AWS SES + SNS</td>
+                            <td style={{ color: "var(--text-secondary)" }}>
+                              First {costs.variableRates.inboundFreeMonthly.toLocaleString()}/mo free, then ${costs.variableRates.inboundPer1kUsd.toFixed(2)} / 1,000
+                            </td>
+                            <td className="rs-mono" style={{ textAlign: "right" }}>
+                              {fmtUsd(costs.liveMonth.inboundCostUsd, 4)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Plan Unit Economics Table */}
+                  <div>
+                    <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 8, color: "var(--text-primary)" }}>
+                      Plan Unit Economics & Gross Margin (vs AWS SES Cost)
+                    </h3>
+                    <div style={{ overflowX: "auto" }}>
+                      <table className="rs-table" style={{ width: "100%", fontSize: 13 }}>
+                        <thead>
+                          <tr>
+                            <th style={{ textAlign: "left" }}>Plan</th>
+                            <th style={{ textAlign: "right" }}>Price / mo</th>
+                            <th style={{ textAlign: "right" }}>Email Quota</th>
+                            <th style={{ textAlign: "right" }}>Max SES Cost (100%)</th>
+                            <th style={{ textAlign: "right" }}>Typical Cost (35%)</th>
+                            <th style={{ textAlign: "right" }}>Floor Margin</th>
+                            <th style={{ textAlign: "right" }}>Typical Margin</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {costs.planEconomics.map((p) => (
+                            <tr key={p.id}>
+                              <td style={{ fontWeight: 600 }}>{p.name}</td>
+                              <td className="rs-mono" style={{ textAlign: "right" }}>
+                                {p.priceMonthlyUsd === null ? "Custom" : `$${p.priceMonthlyUsd}`}
+                              </td>
+                              <td className="rs-mono" style={{ textAlign: "right" }}>
+                                {p.monthlyEmailLimit === null ? "Unlimited" : p.monthlyEmailLimit.toLocaleString()}
+                              </td>
+                              <td className="rs-mono" style={{ textAlign: "right" }}>
+                                {p.maxInfraCostUsd === null ? "Usage" : fmtUsd(p.maxInfraCostUsd, 2)}
+                              </td>
+                              <td className="rs-mono" style={{ textAlign: "right" }}>
+                                {p.typicalInfraCostUsd === null ? "Usage" : fmtUsd(p.typicalInfraCostUsd, 2)}
+                              </td>
+                              <td className="rs-mono" style={{ textAlign: "right" }}>
+                                {p.floorGrossMarginPct === null ? "—" : `${p.floorGrossMarginPct.toFixed(1)}%`}
+                              </td>
+                              <td className="rs-mono" style={{ textAlign: "right", fontWeight: 600 }}>
+                                {p.typicalGrossMarginPct === null ? "—" : `${p.typicalGrossMarginPct.toFixed(1)}%`}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </PanelCard>
+              ) : null}
+
               <PanelCard>
                 <h2 className="rs-h3" style={{ marginBottom: 14 }}>
                   Add or Update TLD Pricing
