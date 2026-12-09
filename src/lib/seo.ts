@@ -5,7 +5,7 @@ export const DEFAULT_OG_IMAGES = [
     url: absoluteUrl("/opengraph-image"),
     width: 1200,
     height: 630,
-    alt: `${site.name} — Transactional Email API, Inbound Webmail & Branded Templates`,
+    alt: `${site.name} — Email API, Custom Inboxes, Campaigns & African/Global Domains`,
   },
 ];
 

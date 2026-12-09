@@ -5,7 +5,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import Providers from "./providers";
 import { site } from "@/config/site";
-import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd, DEFAULT_OG_IMAGES } from "@/lib/seo";
 import JsonLd from "@/components/seo/JsonLd";
 
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   applicationName: site.name,
   title: {
-    default: `${site.name} — Transactional Email API & Cloud Email for Developers`,
+    default: `${site.name} — Email API, Custom Inboxes, Campaigns & Domains`,
     template: `%s | ${site.name}`,
   },
   description: site.description,
@@ -22,9 +22,12 @@ export const metadata: Metadata = {
     "transactional email api",
     "email api for developers",
     "smtp relay",
-    "domain inbound email",
+    "custom domain inboxes",
+    "email campaigns",
+    "mcp email server",
+    "african domain registration",
+    "co.zw domains",
     "email templates",
-    "email broadcasts",
     "spf dkim dmarc checker",
     "signed email webhooks",
     "baobab mail",
@@ -48,17 +51,19 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: `${site.name} — Transactional Email API & Cloud Email`,
+    title: `${site.name} — Email API, Custom Inboxes, Campaigns & Domains`,
     description: site.description,
     url: site.url,
     siteName: site.name,
     locale: "en_US",
     type: "website",
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
     title: `${site.name} — Email for Developers`,
     description: site.description,
+    images: DEFAULT_OG_IMAGES,
   },
   icons: {
     icon: [

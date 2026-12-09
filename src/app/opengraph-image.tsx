@@ -1,18 +1,33 @@
+import fs from "fs";
+import path from "path";
 import { ImageResponse } from "next/og";
 import { site } from "@/config/site";
 
-export const alt = `${site.name} — Transactional Email API, Inbound Webmail & Branded Templates`;
+export const runtime = "nodejs";
+export const alt = `${site.name} — Email API, Custom Inboxes, Campaigns & African/Global Domains`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 const PILLS = [
   "Free 3,500 emails/mo",
-  "OpenAPI 3.0.3 & Swagger",
-  "Inbound Domain Inboxes",
-  "Branded Templates",
+  "5 Domains & 5 Inboxes",
+  "Campaigns & MCP Server",
+  "EcoCash · InnBucks · Cards",
 ];
 
+function getLogoDataUri(): string | null {
+  try {
+    const logoPath = path.join(process.cwd(), "public", "brand", "baobab-mark.png");
+    const buf = fs.readFileSync(logoPath);
+    return `data:image/png;base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 export default function OpenGraphImage() {
+  const logoSrc = getLogoDataUri();
+
   return new ImageResponse(
     (
       <div
@@ -22,8 +37,9 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "64px 72px",
-          background: "linear-gradient(135deg, #050507 0%, #0d1117 55%, #091a24 100%)",
+          padding: "56px 68px",
+          background:
+            "radial-gradient(circle at 88% 22%, rgba(16, 185, 129, 0.22) 0%, rgba(9, 9, 11, 0) 48%), linear-gradient(135deg, #050507 0%, #09090b 55%, #061410 100%)",
           color: "#fafafa",
           fontFamily: "sans-serif",
         }}
@@ -31,28 +47,46 @@ export default function OpenGraphImage() {
         {/* Top brand bar */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
           <div style={{ display: "flex", alignItems: "center" }}>
-            <div
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: 12,
-                background: "#ffffff",
-                color: "#09090b",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 30,
-                fontWeight: 800,
-                marginRight: 16,
-              }}
-            >
-              B
-            </div>
+            {logoSrc ? (
+              <div
+                style={{
+                  width: 60,
+                  height: 60,
+                  borderRadius: 14,
+                  overflow: "hidden",
+                  border: "1px solid rgba(255,255,255,0.18)",
+                  display: "flex",
+                  marginRight: 16,
+                  background: "#09090b",
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={logoSrc} alt="" width={60} height={60} style={{ width: 60, height: 60 }} />
+              </div>
+            ) : (
+              <div
+                style={{
+                  width: 60,
+                  height: 60,
+                  borderRadius: 14,
+                  background: "#ffffff",
+                  color: "#09090b",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 32,
+                  fontWeight: 800,
+                  marginRight: 16,
+                }}
+              >
+                B
+              </div>
+            )}
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ display: "flex", fontSize: 28, fontWeight: 700, color: "#ffffff" }}>
+              <div style={{ display: "flex", fontSize: 30, fontWeight: 700, color: "#ffffff" }}>
                 {site.name}
               </div>
-              <div style={{ display: "flex", fontSize: 16, color: "#a1a1aa" }}>
+              <div style={{ display: "flex", fontSize: 17, color: "#a1a1aa" }}>
                 {`by ${site.company}`}
               </div>
             </div>
@@ -61,12 +95,13 @@ export default function OpenGraphImage() {
           <div
             style={{
               display: "flex",
+              alignItems: "center",
               padding: "10px 20px",
               borderRadius: 999,
-              border: "1px solid rgba(56, 189, 248, 0.45)",
-              background: "rgba(56, 189, 248, 0.12)",
-              color: "#38bdf8",
-              fontSize: 18,
+              border: "1px solid rgba(16, 185, 129, 0.45)",
+              background: "rgba(16, 185, 129, 0.14)",
+              color: "#34d399",
+              fontSize: 19,
               fontWeight: 600,
             }}
           >
@@ -75,22 +110,23 @@ export default function OpenGraphImage() {
         </div>
 
         {/* Main value proposition */}
-        <div style={{ display: "flex", flexDirection: "column", maxWidth: 980 }}>
+        <div style={{ display: "flex", flexDirection: "column", maxWidth: 1020 }}>
           <div
             style={{
               display: "flex",
               flexDirection: "column",
-              fontSize: 60,
+              fontSize: 62,
               fontWeight: 800,
-              lineHeight: 1.1,
+              lineHeight: 1.08,
               marginBottom: 20,
+              letterSpacing: "-0.02em",
             }}
           >
             <div style={{ display: "flex", color: "#ffffff" }}>Email for developers.</div>
             <div style={{ display: "flex", color: "#94a3b8" }}>Transactional email, your domain.</div>
           </div>
-          <div style={{ display: "flex", fontSize: 24, lineHeight: 1.45, color: "#cbd5e1" }}>
-            REST API, SMTP relay, automated SPF/DKIM/DMARC, domain-linked inbound webmail, branded templates, and signed webhooks.
+          <div style={{ display: "flex", fontSize: 24, lineHeight: 1.45, color: "#d4d4d8" }}>
+            REST API, JS &amp; Python SDKs, SMTP, MCP for AI Agents, custom domain inboxes, scheduled campaigns, and African &amp; global domains.
           </div>
         </div>
 
@@ -104,9 +140,9 @@ export default function OpenGraphImage() {
                 padding: "10px 18px",
                 borderRadius: 10,
                 background: "rgba(255,255,255,0.06)",
-                border: "1px solid rgba(255,255,255,0.12)",
+                border: "1px solid rgba(255,255,255,0.14)",
                 fontSize: 18,
-                color: "#e4e4e7",
+                color: "#f4f4f5",
                 fontWeight: 500,
                 marginRight: 14,
               }}
