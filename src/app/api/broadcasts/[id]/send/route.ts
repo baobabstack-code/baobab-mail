@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
 import { query } from "@/lib/database";
@@ -8,6 +9,8 @@ import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { findSuppressedRecipients } from "@/lib/suppressions";
 import { assertCanSendEmails, QuotaExceededError } from "@/lib/plans";
 import { buildListUnsubscribeHeaders, buildUnsubscribeUrl } from "@/lib/unsubscribe";
+import { injectEmailTracking } from "@/lib/email-tracking";
+import { site } from "@/config/site";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -122,13 +125,23 @@ export async function POST(
         ? renderTemplateString(broadcast.text_content, vars)
         : undefined;
 
+      const emailLogId = crypto.randomUUID();
+      const trackingBase = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
+      const trackedHtml =
+        renderedHtml && (domain.open_tracking || domain.click_tracking)
+          ? injectEmailTracking(renderedHtml, emailLogId, trackingBase, {
+              openTracking: Boolean(domain.open_tracking),
+              clickTracking: Boolean(domain.click_tracking),
+            })
+          : renderedHtml;
+
       try {
         const messageId = await provider.sendEmail({
           from: broadcast.from_email,
           to: [contact.email],
           replyTo: broadcast.reply_to ? [broadcast.reply_to] : undefined,
           subject: renderedSubject,
-          html: renderedHtml,
+          html: trackedHtml,
           text: renderedText,
           headers: unsubHeaders,
           configurationSet: domain.ses_configuration_set || undefined,
@@ -136,10 +149,11 @@ export async function POST(
 
         await query(
           `INSERT INTO email_logs (
-            domain_id, from_email, to_emails, subject, html_content, text_content,
+            id, domain_id, from_email, to_emails, subject, html_content, text_content,
             status, last_event, message_id, ses_message_id, provider, broadcast_id
-          ) VALUES ($1,$2,$3,$4,$5,$6,'sent','sent',$7,$8,$9,$10)`,
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,'sent','sent',$8,$9,$10,$11)`,
           [
+            emailLogId,
             domain.id,
             broadcast.from_email,
             JSON.stringify([contact.email]),

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
@@ -10,6 +11,8 @@ import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { renderTemplateString } from "@/lib/template-engine";
 import { findSuppressedRecipients } from "@/lib/suppressions";
 import { assertCanSendEmails, QuotaExceededError } from "@/lib/plans";
+import { injectEmailTracking } from "@/lib/email-tracking";
+import { site } from "@/config/site";
 
 const attachmentSchema = z.object({
   filename: z.string(),
@@ -337,6 +340,16 @@ export async function POST(request: NextRequest) {
       contentType: att.contentType || att.content_type || "application/octet-stream",
     }));
 
+    const emailLogId = crypto.randomUUID();
+    const trackingBase = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
+    const outboundHtml =
+      html && (domain.open_tracking || domain.click_tracking)
+        ? injectEmailTracking(html, emailLogId, trackingBase, {
+            openTracking: Boolean(domain.open_tracking),
+            clickTracking: Boolean(domain.click_tracking),
+          })
+        : html;
+
     const logEmail = async (
       status: "sent" | "failed",
       messageId: string | null,
@@ -345,12 +358,13 @@ export async function POST(request: NextRequest) {
       try {
         const result = await query(
           `INSERT INTO email_logs (
-            api_key_id, domain_id, from_email, to_emails, cc_emails, bcc_emails, reply_to,
+            id, api_key_id, domain_id, from_email, to_emails, cc_emails, bcc_emails, reply_to,
             subject, html_content, text_content, attachments, headers, tags, status, last_event,
             message_id, ses_message_id, provider, error_message, idempotency_key, template_id
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
           RETURNING *`,
           [
+            emailLogId,
             auth.apiKey?.id ?? null,
             domain.id,
             from,
@@ -389,7 +403,7 @@ export async function POST(request: NextRequest) {
         cc,
         bcc,
         subject,
-        html,
+        html: outboundHtml,
         text,
         attachments: providerAttachments,
         replyTo: reply_to,

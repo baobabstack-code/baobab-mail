@@ -1602,6 +1602,53 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           },
         },
       },
+      "/api/t/o/{id}": {
+        get: {
+          tags: ["Emails"],
+          summary: "Signed 1x1 open-tracking pixel for outbound emails",
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "string" } },
+            { name: "t", in: "query", required: true, schema: { type: "string" } },
+          ],
+          responses: {
+            "200": { description: "1x1 transparent GIF" },
+          },
+        },
+      },
+      "/api/t/c/{id}": {
+        get: {
+          tags: ["Emails"],
+          summary: "Signed click-tracking redirect for outbound emails",
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "string" } },
+            { name: "u", in: "query", required: true, schema: { type: "string" } },
+            { name: "t", in: "query", required: true, schema: { type: "string" } },
+          ],
+          responses: {
+            "302": { description: "Redirects to original destination URL" },
+          },
+        },
+      },
+      "/api/team/accept": {
+        post: {
+          tags: ["Team & Billing"],
+          summary: "Accept a signed workspace team invitation link",
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              required: ["id", "token"],
+              properties: {
+                id: { type: "string" },
+                token: { type: "string" },
+              },
+            }),
+          },
+          responses: {
+            "200": okResponse("Invitation activated", { type: "object" }),
+          },
+        },
+      },
       "/api/auth/providers": {
         get: {
           tags: ["Authentication"],

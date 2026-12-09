@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { query } from "./database";
 import { getEmailProvider } from "./email-provider";
 import { site } from "@/config/site";
@@ -92,6 +93,63 @@ export async function sendEmailVerificationEmail(toEmail: string, verifyUrl: str
     return true;
   } catch (err) {
     console.error("Failed to send verification email:", err);
+    return false;
+  }
+}
+
+function getInviteSecret(): string {
+  return process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET || "baobab-invite-fallback-secret";
+}
+
+export function signTeamInviteToken(memberId: string, email: string): string {
+  return crypto
+    .createHmac("sha256", getInviteSecret())
+    .update(`team-invite:${memberId}:${email.trim().toLowerCase()}`)
+    .digest("hex")
+    .slice(0, 40);
+}
+
+export function verifyTeamInviteToken(memberId: string, email: string, token: string): boolean {
+  if (!memberId || !email || !token) return false;
+  const expected = signTeamInviteToken(memberId, email);
+  const a = Buffer.from(token);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export async function sendTeamInviteEmail(
+  toEmail: string,
+  inviterName: string,
+  role: string,
+  acceptUrl: string
+): Promise<boolean> {
+  const from = await resolveSystemFromAddress();
+  if (!from) return false;
+
+  try {
+    await getEmailProvider().sendEmail({
+      from,
+      to: [toEmail],
+      subject: `${inviterName} invited you to join ${site.name}`,
+      html: `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:32px;color:#111113;">
+          <h1 style="font-size:20px;margin:0 0 12px;">You&apos;re invited to ${site.name}</h1>
+          <p style="font-size:14px;line-height:1.6;color:#3f3f46;margin:0 0 20px;">
+            <strong>${inviterName}</strong> invited you to collaborate on their ${site.name} workspace as a <strong>${role}</strong>.
+          </p>
+          <a href="${acceptUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:500;font-size:14px;">
+            Accept invitation →
+          </a>
+          <p style="font-size:12px;color:#71717a;margin-top:24px;">
+            If you weren&apos;t expecting this invitation, you can safely ignore this email.
+          </p>
+        </div>
+      `,
+      text: `${inviterName} invited you to join ${site.name} as a ${role}.\n\nAccept invitation: ${acceptUrl}`,
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to send team invite email:", err);
     return false;
   }
 }

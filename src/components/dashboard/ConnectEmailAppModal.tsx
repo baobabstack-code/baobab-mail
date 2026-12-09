@@ -106,11 +106,13 @@ export default function ConnectEmailAppModal({
     try {
       const res = await api.createSmtpCredentials(activeInbox.domain_id);
       const creds = res?.credentials || res?.data?.credentials || res?.data || null;
-      if (creds?.host && creds?.username) {
+      const smtpHost = String(creds?.server || creds?.host || "").trim();
+      const smtpUser = String(creds?.username || "").trim();
+      if (smtpHost && smtpUser) {
         setSmtpCreds({
-          host: String(creds.host),
+          host: smtpHost,
           port: Number(creds.port || 587),
-          username: String(creds.username),
+          username: smtpUser,
           password: String(creds.password || ""),
           tls: creds.tls !== false,
         });

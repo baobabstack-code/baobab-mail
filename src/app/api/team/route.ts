@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveRequestAuth } from "@/lib/middleware";
 import { query } from "@/lib/database";
+import { sendTeamInviteEmail, signTeamInviteToken } from "@/lib/transactional-auth";
+import { site } from "@/config/site";
 
 const inviteSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -45,7 +47,22 @@ export async function POST(request: NextRequest) {
       [auth.userId, email, body.role]
     );
 
-    return NextResponse.json({ success: true, data: { member: result.rows[0] } }, { status: 201 });
+    const member = result.rows[0] as { id: string; email: string; role: string };
+    const ownerRes = await query("SELECT name, email FROM users WHERE id = $1 LIMIT 1", [auth.userId]).catch(() => ({
+      rows: [],
+    }));
+    const owner = ownerRes.rows[0] as { name?: string; email?: string } | undefined;
+    const inviterName = owner?.name || owner?.email || site.name;
+
+    const base = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
+    const token = signTeamInviteToken(member.id, member.email);
+    const acceptUrl = `${base}/accept-invite?id=${encodeURIComponent(member.id)}&token=${encodeURIComponent(token)}`;
+    const inviteSent = await sendTeamInviteEmail(member.email, inviterName, member.role, acceptUrl);
+
+    return NextResponse.json(
+      { success: true, data: { member, invite_sent: inviteSent } },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/team error:", error);
     return NextResponse.json({ error: "Failed to invite team member" }, { status: 400 });
