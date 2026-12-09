@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import dns from "dns/promises";
 import {
   type AvailabilityStatus,
   type DomainAvailabilityResult,
@@ -18,6 +19,92 @@ import {
 const DNA_OTE_BASE_URL = "https://ote.domainresellerapi.com";
 const DNA_DEFAULT_NAMESERVERS = ["tr.apiname.com", "eu.apiname.com"];
 const CATALOGUE_TTL_MS = 60 * 60 * 1000; // 1 hour cache per DNA recommendation
+
+async function probeDomainViaDns(domainName: string): Promise<DomainAvailabilityResult> {
+  const tld = domainName.split(".").slice(1).join(".");
+  const withTimeout = <T,>(p: Promise<T>, ms = 2500): Promise<T> =>
+    Promise.race([
+      p,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("DNS_TIMEOUT")), ms)),
+    ]);
+
+  try {
+    const ns = await withTimeout(dns.resolveNs(domainName));
+    if (Array.isArray(ns) && ns.length > 0) {
+      return {
+        domainName,
+        tld,
+        status: "NOTAVAILABLE",
+        available: false,
+        isPremium: false,
+        isDocumentRequired: false,
+        currency: "USD",
+        period: 1,
+        reason: "Active nameservers found",
+      };
+    }
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === "ENOTFOUND" || code === "NXDOMAIN") {
+      return {
+        domainName,
+        tld,
+        status: "AVAILABLE",
+        available: true,
+        isPremium: false,
+        isDocumentRequired: false,
+        currency: "USD",
+        period: 1,
+        reason: "Live DNS registry check",
+      };
+    }
+    if (code === "ENODATA") {
+      try {
+        const soa = await withTimeout(dns.resolveSoa(domainName));
+        if (soa) {
+          return {
+            domainName,
+            tld,
+            status: "NOTAVAILABLE",
+            available: false,
+            isPremium: false,
+            isDocumentRequired: false,
+            currency: "USD",
+            period: 1,
+            reason: "Active zone SOA found",
+          };
+        }
+      } catch (soaErr: unknown) {
+        const soaCode = (soaErr as { code?: string })?.code;
+        if (soaCode === "ENOTFOUND" || soaCode === "NXDOMAIN" || soaCode === "ENODATA") {
+          return {
+            domainName,
+            tld,
+            status: "AVAILABLE",
+            available: true,
+            isPremium: false,
+            isDocumentRequired: false,
+            currency: "USD",
+            period: 1,
+            reason: "Live DNS registry check",
+          };
+        }
+      }
+    }
+  }
+
+  return {
+    domainName,
+    tld,
+    status: "UNKNOWN",
+    available: false,
+    isPremium: false,
+    isDocumentRequired: false,
+    currency: "USD",
+    period: 1,
+    reason: "Registry lookup unavailable",
+  };
+}
 
 interface DnaErrorEnvelope {
   error?: {
@@ -259,8 +346,7 @@ export class DnaRegistrarProvider implements RegistrarProvider {
     // Chunk into batches of 30 per DNA bulk-search limit (Dna.Domainservice:Domain:10036)
     const resultMap = new Map<string, DomainAvailabilityResult>();
 
-    for (let i = 0; i < clean.length; i += 30) {
-      const batch = clean.slice(i, i + 30);
+    const runBulkBatch = async (batch: string[]) => {
       const { data } = await this.request<{
         infos?: Array<{
           domainName: string;
@@ -292,6 +378,39 @@ export class DnaRegistrarProvider implements RegistrarProvider {
           period: info.period || 1,
           reason: info.reason ?? null,
         });
+      }
+    };
+
+    for (let i = 0; i < clean.length; i += 30) {
+      const batch = clean.slice(i, i + 30);
+      try {
+        await runBulkBatch(batch);
+      } catch (err) {
+        // Propagate hard auth failures
+        if (err instanceof RegistrarError && err.httpStatus === 401) {
+          throw err;
+        }
+        // Regional ccTLDs (e.g. .co.zw, .org.zw) can cause DNA's bulk-search endpoint
+        // to return HTTP 500 for the whole batch. Retry standard single-label TLDs via DNA
+        // and probe remaining domains via live DNS so search never breaks.
+        const singleLabel = batch.filter((d) => d.split(".").length === 2);
+        const multiLabel = batch.filter((d) => d.split(".").length > 2);
+
+        if (singleLabel.length > 0 && multiLabel.length > 0) {
+          try {
+            await runBulkBatch(singleLabel);
+          } catch {
+            // Fall through to DNS probe for any unresolved domains
+          }
+        }
+
+        const unresolved = batch.filter((d) => !resultMap.has(d));
+        if (unresolved.length > 0) {
+          const probed = await Promise.all(unresolved.map((d) => probeDomainViaDns(d)));
+          for (const item of probed) {
+            resultMap.set(item.domainName, item);
+          }
+        }
       }
     }
 
