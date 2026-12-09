@@ -191,6 +191,7 @@ export default function InboxesTab({
   const [replyVars, setReplyVars] = useState<Record<string, string>>({});
   const [replyEditHtml, setReplyEditHtml] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
+  const [replyOpen, setReplyOpen] = useState(false);
 
   // Gmail/Outlook bulk selection & keyboard refs
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -810,7 +811,8 @@ export default function InboxesTab({
         void handleMessageAction(selectedMsg.id, { folder: "trash" });
       } else if (e.key === "r" && selectedMsg) {
         e.preventDefault();
-        replyInputRef.current?.focus();
+        setReplyOpen(true);
+        setTimeout(() => replyInputRef.current?.focus(), 40);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1373,7 +1375,10 @@ export default function InboxesTab({
                           <Button
                             size="sm"
                             variant="secondary"
-                            onClick={() => replyInputRef.current?.focus()}
+                            onClick={() => {
+                              setReplyOpen(true);
+                              setTimeout(() => replyInputRef.current?.focus(), 40);
+                            }}
                           >
                             <Reply size={13} /> Reply
                           </Button>
@@ -1489,19 +1494,36 @@ export default function InboxesTab({
                           </span>
                         </div>
 
-                        <div style={{ padding: 16 }}>
+                        <div style={{ padding: 14 }}>
                           {msg.html_content && viewMode === "html" ? (
                             <iframe
                               title={`Message ${msg.id}`}
-                              srcDoc={msg.html_content}
-                              sandbox=""
+                              srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><style>html,body{margin:0;padding:12px 14px;background:#ffffff;color:#18181b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;word-break:break-word;overflow-x:auto;}img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}</style></head><body>${msg.html_content}</body></html>`}
+                              sandbox="allow-same-origin"
                               referrerPolicy="no-referrer"
+                              onLoad={(e) => {
+                                try {
+                                  const iframe = e.currentTarget;
+                                  const doc = iframe.contentDocument;
+                                  if (doc?.documentElement) {
+                                    const h = Math.max(
+                                      doc.body?.scrollHeight || 0,
+                                      doc.documentElement.scrollHeight || 0
+                                    );
+                                    iframe.style.height = `${Math.max(380, Math.min(2400, h + 28))}px`;
+                                  }
+                                } catch {
+                                  // Keep default height if measurement is unavailable
+                                }
+                              }}
                               style={{
                                 width: "100%",
-                                minHeight: 200,
+                                height: 500,
+                                minHeight: 380,
                                 border: "1px solid var(--border-subtle)",
-                                borderRadius: 8,
+                                borderRadius: 10,
                                 background: "#ffffff",
+                                display: "block",
                               }}
                             />
                           ) : (
@@ -1523,7 +1545,34 @@ export default function InboxesTab({
                     ))}
                   </div>
 
-                  {/* Docked Inline Reply Composer */}
+                  {/* Gmail-Style Collapsible Reply Footer / Docked Inline Reply Composer */}
+                  {!replyOpen ? (
+                    <div
+                      className="rs-inbox-reply-dock"
+                      style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 18px" }}
+                    >
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setReplyOpen(true);
+                          setTimeout(() => replyInputRef.current?.focus(), 40);
+                        }}
+                      >
+                        <Reply size={13} /> Reply
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleForwardMessage(selectedMsg)}
+                      >
+                        <Forward size={13} /> Forward
+                      </Button>
+                      <span style={{ marginLeft: "auto", fontSize: 11.5, color: "var(--text-muted)" }}>
+                        Press <code>R</code> to reply
+                      </span>
+                    </div>
+                  ) : (
                   <form className="rs-inbox-reply-dock" onSubmit={handleSendReply}>
                     <div className="rs-inbox-reply-box">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: "var(--text-muted)" }}>
@@ -1556,6 +1605,9 @@ export default function InboxesTab({
                           {selectedMsg.domain_status !== "verified" ? (
                             <Badge tone="warning">Verify domain to reply</Badge>
                           ) : null}
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setReplyOpen(false)}>
+                            Hide
+                          </Button>
                         </div>
                       </div>
 
@@ -1653,6 +1705,7 @@ export default function InboxesTab({
                       </div>
                     </div>
                   </form>
+                  )}
                 </>
               )}
             </div>
