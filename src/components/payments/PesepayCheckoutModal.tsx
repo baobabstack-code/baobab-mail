@@ -1,36 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Check,
   CheckCircle2,
   Copy,
-  CreditCard,
   ExternalLink,
   Globe,
   Lock,
   Mail,
+  RefreshCw,
   ShieldCheck,
-  Smartphone,
   Sparkles,
-  Wallet,
   X,
 } from "lucide-react";
 import BrandLogo from "../ui/BrandLogo";
-import { Alert, Button, Field, Spinner } from "../ui/primitives";
+import { Alert, Button, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
 
 declare global {
   interface Window {
     Pesepay?: {
       create: (config: Record<string, unknown>) => {
-        elements: () => {
+        elements: (options?: Record<string, unknown>) => {
           create: (
             type: "checkout",
-            options: { referenceNumber: string }
+            options: Record<string, unknown>
           ) => {
             mount: (el: HTMLElement) => void;
             unmount?: () => void;
+            destroy?: () => void;
             on: (event: string, cb: (payload: Record<string, unknown>) => void) => void;
           };
         };
@@ -50,13 +50,61 @@ export interface PesepayCheckoutProps {
   onSuccess: () => void;
 }
 
-type CheckoutMethod = "ecocash" | "innbucks" | "card";
-
 function getAuthHeaders(): Record<string, string> {
   const token = typeof window !== "undefined" ? window.localStorage.getItem("auth_token") || "" : "";
   return {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+function isDarkThemeActive(): boolean {
+  if (typeof document === "undefined") return true;
+  const attr = document.documentElement.getAttribute("data-theme");
+  if (attr === "light") return false;
+  if (attr === "dark") return true;
+  return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
+}
+
+function buildPesepayTheme(dark: boolean): Record<string, unknown> {
+  if (dark) {
+    return {
+      preset: "night",
+      colors: {
+        primary: "#10b981",
+        primaryText: "#052e16",
+        background: "#18181b",
+        surface: "#18181b",
+        text: "#fafafa",
+        textSecondary: "#a1a1aa",
+        border: "#27272a",
+        borderFocus: "#10b981",
+        error: "#f87171",
+      },
+      spacing: {
+        borderRadius: "10px",
+        padding: "12px",
+        gap: "12px",
+      },
+    };
+  }
+  return {
+    colors: {
+      primary: "#09090b",
+      primaryText: "#ffffff",
+      background: "#ffffff",
+      surface: "#ffffff",
+      text: "#09090b",
+      textSecondary: "#52525b",
+      border: "#e4e4e7",
+      borderFocus: "#09090b",
+      error: "#dc2626",
+    },
+    spacing: {
+      borderRadius: "10px",
+      padding: "12px",
+      gap: "12px",
+    },
   };
 }
 
@@ -92,10 +140,8 @@ export default function PesepayCheckoutModal({
   onSuccess,
 }: PesepayCheckoutProps) {
   const notify = useNotify();
-  const [method, setMethod] = useState<CheckoutMethod>("ecocash");
-  const [phone, setPhone] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [polling, setPolling] = useState(false);
+  const [initializing, setInitializing] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [referenceNumber, setReferenceNumber] = useState<string | null>(null);
@@ -105,115 +151,72 @@ export default function PesepayCheckoutModal({
 
   const elementContainerRef = useRef<HTMLDivElement | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mountedCheckoutRef = useRef<{ unmount?: () => void; destroy?: () => void } | null>(null);
+  const initiatedForOpenRef = useRef(false);
 
-  const stopPolling = () => {
+  const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
       clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
     }
-    setPolling(false);
-  };
+  }, []);
 
-  useEffect(() => {
-    if (!open) {
+  const startPollingStatus = useCallback(
+    (refNum: string) => {
       stopPolling();
-      setError("");
-      setStatusMessage("");
-      setReferenceNumber(null);
-      setFallbackUrl(null);
-      setPaid(false);
-      setCopiedRef(false);
-      return;
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      stopPolling();
-    };
-  }, [open, onClose]);
-
-  const startPollingStatus = (refNum: string) => {
-    stopPolling();
-    setPolling(true);
-    let attempts = 0;
-    pollTimerRef.current = setInterval(async () => {
-      attempts += 1;
-      if (attempts > 40) {
-        stopPolling();
-        setStatusMessage("Still awaiting confirmation. Click Check Status once you approve on your phone.");
-        return;
-      }
-      try {
-        const res = await fetch(
-          `/api/payments/pesepay/status?referenceNumber=${encodeURIComponent(refNum)}`,
-          { headers: getAuthHeaders() }
-        );
-        const json = await res.json();
-        if (!res.ok) return;
-        const data = json?.data;
-        if (data?.fulfilled || data?.status === "SUCCESS") {
+      let attempts = 0;
+      pollTimerRef.current = setInterval(async () => {
+        attempts += 1;
+        if (attempts > 40) {
           stopPolling();
-          setPaid(true);
-          setStatusMessage("Payment confirmed!");
-          notify.success("Payment confirmed!", `${title} is now active. Invoice emailed.`);
-          onSuccess();
-        } else if (data?.terminal) {
-          stopPolling();
-          setError(data?.description || `Payment ended with status: ${data?.status}`);
-          setStatusMessage("");
+          setStatusMessage("Still awaiting confirmation. Click Verify Status once payment completes.");
+          return;
         }
-      } catch {
-        // retry on next tick
-      }
-    }, 3000);
-  };
+        try {
+          const res = await fetch(
+            `/api/payments/pesepay/status?referenceNumber=${encodeURIComponent(refNum)}`,
+            { headers: getAuthHeaders() }
+          );
+          const json = await res.json();
+          if (!res.ok) return;
+          const data = json?.data;
+          if (data?.fulfilled || data?.status === "SUCCESS") {
+            stopPolling();
+            setPaid(true);
+            setStatusMessage("");
+            notify.success("Payment confirmed!", `${title} is now active. Invoice emailed.`);
+            onSuccess();
+          } else if (data?.terminal) {
+            stopPolling();
+            setError(data?.description || `Payment ended with status: ${data?.status}`);
+            setStatusMessage("");
+          }
+        } catch {
+          // retry on next tick
+        }
+      }, 3000);
+    },
+    [notify, onSuccess, stopPolling, title]
+  );
 
-  const handleSeamlessPay = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError("");
-    setStatusMessage("");
-    const paymentMethodCode = method === "ecocash" ? "PZW211" : "PZW216";
-    try {
-      const res = await fetch("/api/payments/pesepay/initiate", {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          purpose,
-          plan,
-          orderId,
-          mode: "seamless",
-          paymentMethodCode,
-          phoneNumber: method === "ecocash" ? phone.trim() : undefined,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || "Could not start payment");
-
-      const refNum = String(json?.data?.referenceNumber || "");
-      setReferenceNumber(refNum);
-      setStatusMessage(
-        json?.data?.description ||
-          (method === "ecocash"
-            ? "Prompt sent to your phone. Enter your EcoCash PIN to complete payment automatically."
-            : "InnBucks payment session created. Approve it in your InnBucks app to complete.")
-      );
-      if (refNum) startPollingStatus(refNum);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleStartEmbedded = async () => {
-    setSubmitting(true);
+  const initCheckoutSession = useCallback(async () => {
+    setInitializing(true);
     setError("");
     setStatusMessage("");
     setFallbackUrl(null);
+    setReferenceNumber(null);
+
+    try {
+      mountedCheckoutRef.current?.unmount?.();
+      mountedCheckoutRef.current?.destroy?.();
+      mountedCheckoutRef.current = null;
+      if (elementContainerRef.current) {
+        elementContainerRef.current.innerHTML = "";
+      }
+    } catch {
+      // ignore cleanup errors
+    }
+
     try {
       const res = await fetch("/api/payments/pesepay/initiate", {
         method: "POST",
@@ -226,7 +229,7 @@ export default function PesepayCheckoutModal({
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || "Could not initialize checkout");
+      if (!res.ok) throw new Error(json?.error || "Could not initialize checkout session");
 
       const refNum = String(json?.data?.referenceNumber || "");
       const redirectUrl = String(json?.data?.redirectUrl || "");
@@ -236,8 +239,14 @@ export default function PesepayCheckoutModal({
       const loaded = await loadPesepayScript();
       if (loaded && window.Pesepay && elementContainerRef.current && refNum) {
         elementContainerRef.current.innerHTML = "";
-        const pesepay = window.Pesepay.create({});
-        const checkout = pesepay.elements().create("checkout", { referenceNumber: refNum });
+        const theme = buildPesepayTheme(isDarkThemeActive());
+        const pesepay = window.Pesepay.create({ theme });
+        const checkout = pesepay.elements({ theme }).create("checkout", {
+          referenceNumber: refNum,
+          theme,
+        });
+        mountedCheckoutRef.current = checkout;
+
         checkout.on("finished", async (ev) => {
           if (ev.outcome === "succeeded") {
             const check = await fetch(
@@ -246,35 +255,79 @@ export default function PesepayCheckoutModal({
             );
             const cJson = await check.json().catch(() => ({}));
             if (cJson?.data?.fulfilled || cJson?.data?.status === "SUCCESS") {
+              stopPolling();
               setPaid(true);
               notify.success("Payment confirmed!", `${title} is now active. Invoice emailed.`);
               onSuccess();
             } else {
               startPollingStatus(refNum);
             }
+          } else if (ev.outcome === "failed" || ev.outcome === "reversed") {
+            setError("Payment was declined or cancelled. Click Retry to try again.");
           } else {
-            setError("Payment was not completed. Please try again.");
+            startPollingStatus(refNum);
           }
         });
-        checkout.on("loaderror", () => {
+
+        checkout.on("loaderror", (ev) => {
+          if (typeof ev.fallbackUrl === "string" && ev.fallbackUrl) {
+            setFallbackUrl(ev.fallbackUrl);
+          }
           setStatusMessage(
-            "Embedded card form was blocked by your browser. Click Open Secure Checkout below to finish payment."
+            "Embedded payment form couldn't load in this browser. Use Open Secure Checkout below."
           );
         });
+
         checkout.mount(elementContainerRef.current);
       } else {
-        setStatusMessage("Click Open Secure Checkout below to complete your Visa, Mastercard, or Zimswitch payment.");
+        setStatusMessage("Use Open Secure Checkout below to complete your payment.");
       }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      setSubmitting(false);
+      setInitializing(false);
     }
-  };
+  }, [notify, onSuccess, orderId, plan, purpose, startPollingStatus, stopPolling, title]);
+
+  useEffect(() => {
+    if (!open) {
+      initiatedForOpenRef.current = false;
+      stopPolling();
+      try {
+        mountedCheckoutRef.current?.unmount?.();
+        mountedCheckoutRef.current?.destroy?.();
+      } catch {
+        // ignore
+      }
+      mountedCheckoutRef.current = null;
+      setError("");
+      setStatusMessage("");
+      setReferenceNumber(null);
+      setFallbackUrl(null);
+      setPaid(false);
+      setCopiedRef(false);
+      return;
+    }
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+
+    if (!initiatedForOpenRef.current) {
+      initiatedForOpenRef.current = true;
+      void initCheckoutSession();
+    }
+
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      stopPolling();
+    };
+  }, [open, onClose, initCheckoutSession, stopPolling]);
 
   const handleManualVerify = async () => {
     if (!referenceNumber) return;
-    setSubmitting(true);
+    setVerifying(true);
     setError("");
     try {
       const res = await fetch(
@@ -294,7 +347,7 @@ export default function PesepayCheckoutModal({
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      setSubmitting(false);
+      setVerifying(false);
     }
   };
 
@@ -306,9 +359,6 @@ export default function PesepayCheckoutModal({
   };
 
   if (!open) return null;
-
-  const methodLabel =
-    method === "ecocash" ? "EcoCash (USD)" : method === "innbucks" ? "InnBucks (USD)" : "Card / Zimswitch";
 
   const planHighlightsMap: Record<"pro" | "scale", string[]> = {
     pro: [
@@ -331,7 +381,7 @@ export default function PesepayCheckoutModal({
       : [
           "Instant automated domain provisioning",
           "Auto-configured SPF, DKIM & DMARC ready",
-          "Official VAT/accounting invoice emailed",
+          "Official invoice & receipt emailed",
         ];
 
   return (
@@ -345,11 +395,28 @@ export default function PesepayCheckoutModal({
       }}
     >
       <div className="bm-checkout-shell">
-        {/* LEFT COLUMN — Order Summary */}
+        {/* LEFT COLUMN — Premier Order Summary (Stripe Checkout style) */}
         <aside className="bm-checkout-summary">
-          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <BrandLogo size="medium" />
+              <button
+                type="button"
+                onClick={onClose}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  cursor: "pointer",
+                  color: "var(--text-secondary)",
+                }}
+                title="Back to Baobab Mail"
+              >
+                <ArrowLeft size={15} />
+                <BrandLogo size="medium" />
+              </button>
               <span
                 style={{
                   display: "inline-flex",
@@ -359,9 +426,9 @@ export default function PesepayCheckoutModal({
                   fontWeight: 600,
                   letterSpacing: "0.06em",
                   textTransform: "uppercase",
-                  color: "var(--accent-emerald, #10b981)",
-                  background: "rgba(16, 185, 129, 0.1)",
-                  border: "1px solid rgba(16, 185, 129, 0.22)",
+                  color: "#10b981",
+                  background: "rgba(16, 185, 129, 0.12)",
+                  border: "1px solid rgba(16, 185, 129, 0.25)",
                   padding: "3px 8px",
                   borderRadius: 999,
                 }}
@@ -371,16 +438,13 @@ export default function PesepayCheckoutModal({
             </div>
 
             <div>
-              <div style={{ fontSize: 12, fontWeight: 500, color: "var(--text-muted)", marginBottom: 4 }}>
-                {purpose === "plan_upgrade" ? "Subscribe to" : "Domain checkout"}
+              <div style={{ fontSize: 12.5, fontWeight: 500, color: "var(--text-secondary)", marginBottom: 4 }}>
+                {purpose === "plan_upgrade" ? `Subscribe to ${title}` : title}
               </div>
-              <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text-primary)", letterSpacing: "-0.01em" }}>
-                {title}
-              </div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 10 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 6 }}>
                 <span
                   style={{
-                    fontSize: 32,
+                    fontSize: 34,
                     fontWeight: 700,
                     letterSpacing: "-0.03em",
                     color: "var(--text-primary)",
@@ -388,47 +452,85 @@ export default function PesepayCheckoutModal({
                     lineHeight: 1,
                   }}
                 >
-                  ${amountUsd.toFixed(2)}
+                  US${amountUsd.toFixed(2)}
                 </span>
-                <span style={{ fontSize: 13, color: "var(--text-secondary)", fontWeight: 500 }}>
-                  USD {purpose === "plan_upgrade" ? "/ month" : "one-time"}
+                <span style={{ fontSize: 12.5, color: "var(--text-secondary)", fontWeight: 500 }}>
+                  due today
                 </span>
+              </div>
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
+                {purpose === "plan_upgrade"
+                  ? `Then US$${amountUsd.toFixed(2)} per month · Cancel anytime`
+                  : "One-time registration payment · Instant provisioning"}
+              </div>
+            </div>
+
+            {/* Line item breakdown */}
+            <div
+              style={{
+                borderTop: "1px solid var(--border-subtle)",
+                paddingTop: 16,
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+                fontSize: 13,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                <div>
+                  <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{title}</div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 2 }}>
+                    {purpose === "plan_upgrade" ? "Billed monthly" : "1-year registration"}
+                  </div>
+                </div>
+                <span className="rs-mono" style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                  US${amountUsd.toFixed(2)}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  borderTop: "1px solid var(--border-subtle)",
+                  paddingTop: 12,
+                  marginTop: 4,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                }}
+              >
+                {highlights.map((item) => (
+                  <div
+                    key={item}
+                    style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--text-secondary)" }}
+                  >
+                    {purpose === "plan_upgrade" ? (
+                      <Sparkles size={13} style={{ color: "#10b981", flexShrink: 0 }} />
+                    ) : (
+                      <Globe size={13} style={{ color: "#10b981", flexShrink: 0 }} />
+                    )}
+                    <span>{item}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
             <div
               style={{
                 borderTop: "1px solid var(--border-subtle)",
-                borderBottom: "1px solid var(--border-subtle)",
-                padding: "14px 0",
+                paddingTop: 14,
                 display: "flex",
                 flexDirection: "column",
-                gap: 9,
+                gap: 8,
+                fontSize: 13,
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>
-                Included
-              </div>
-              {highlights.map((item) => (
-                <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--text-secondary)" }}>
-                  {purpose === "plan_upgrade" ? (
-                    <Sparkles size={13} style={{ color: "var(--accent-emerald, #10b981)", flexShrink: 0 }} />
-                  ) : (
-                    <Globe size={13} style={{ color: "var(--accent-emerald, #10b981)", flexShrink: 0 }} />
-                  )}
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
               <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
                 <span>Subtotal</span>
-                <span className="rs-mono">${amountUsd.toFixed(2)}</span>
+                <span className="rs-mono">US${amountUsd.toFixed(2)}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
                 <span>Platform fee</span>
-                <span className="rs-mono">$0.00</span>
+                <span className="rs-mono">US$0.00</span>
               </div>
               <div
                 style={{
@@ -437,13 +539,13 @@ export default function PesepayCheckoutModal({
                   paddingTop: 10,
                   marginTop: 2,
                   borderTop: "1px solid var(--border-subtle)",
-                  fontWeight: 600,
-                  fontSize: 14,
+                  fontWeight: 700,
+                  fontSize: 14.5,
                   color: "var(--text-primary)",
                 }}
               >
                 <span>Total due today</span>
-                <span className="rs-mono">${amountUsd.toFixed(2)} USD</span>
+                <span className="rs-mono">US${amountUsd.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -470,39 +572,65 @@ export default function PesepayCheckoutModal({
           </div>
         </aside>
 
-        {/* RIGHT COLUMN — Payment Flow */}
+        {/* RIGHT COLUMN — Native Pesepay Payment Methods (EcoCash, O'mari, Visa, Mastercard, Zimswitch) */}
         <section className="bm-checkout-main">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: "-0.015em", color: "var(--text-primary)" }}>
-                {paid ? "Payment complete" : "Payment method"}
+                {paid ? "Payment confirmed" : "Payment method"}
               </h2>
               {!paid ? (
                 <p style={{ margin: "3px 0 0", fontSize: 12.5, color: "var(--text-secondary)" }}>
-                  Pay seamlessly inside Baobab Mail — instant confirmation.
+                  Select your preferred payment method below to complete checkout.
                 </p>
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close checkout"
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                border: "1px solid var(--border-subtle)",
-                background: "transparent",
-                color: "var(--text-secondary)",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                flexShrink: 0,
-              }}
-            >
-              <X size={16} />
-            </button>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {referenceNumber && !paid ? (
+                <button
+                  type="button"
+                  onClick={handleCopyRef}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 11,
+                    fontFamily: "monospace",
+                    color: "var(--text-secondary)",
+                    background: "var(--bg-subtle)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 7,
+                    padding: "4px 8px",
+                    cursor: "pointer",
+                  }}
+                  title="Copy payment reference"
+                >
+                  {referenceNumber.slice(0, 14)}…
+                  {copiedRef ? <Check size={11} /> : <Copy size={11} />}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close checkout"
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  border: "1px solid var(--border-subtle)",
+                  background: "transparent",
+                  color: "var(--text-secondary)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
 
           {paid ? (
@@ -513,7 +641,7 @@ export default function PesepayCheckoutModal({
                 flexDirection: "column",
                 justifyContent: "center",
                 gap: 16,
-                padding: "10px 0",
+                padding: "12px 0",
               }}
             >
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 10 }}>
@@ -522,12 +650,12 @@ export default function PesepayCheckoutModal({
                     width: 56,
                     height: 56,
                     borderRadius: 999,
-                    background: "rgba(16, 185, 129, 0.12)",
-                    border: "1px solid rgba(16, 185, 129, 0.28)",
+                    background: "rgba(16, 185, 129, 0.14)",
+                    border: "1px solid rgba(16, 185, 129, 0.32)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--accent-emerald, #10b981)",
+                    color: "#10b981",
                   }}
                 >
                   <CheckCircle2 size={28} />
@@ -535,8 +663,8 @@ export default function PesepayCheckoutModal({
                 <h3 style={{ margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: "-0.015em" }}>
                   Thank you for your payment!
                 </h3>
-                <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)", maxWidth: 380, lineHeight: 1.5 }}>
-                  Your order is confirmed and active. We&apos;ve sent your official receipt and invoice to your account email.
+                <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)", maxWidth: 380, lineHeight: 1.55 }}>
+                  Your order is confirmed and active. We&apos;ve sent your official invoice and receipt to your account email.
                 </p>
               </div>
 
@@ -554,15 +682,11 @@ export default function PesepayCheckoutModal({
               >
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
                   <span style={{ color: "var(--text-muted)" }}>Status</span>
-                  <span style={{ color: "var(--accent-emerald, #10b981)", fontWeight: 600 }}>Paid</span>
+                  <span style={{ color: "#10b981", fontWeight: 600 }}>Paid</span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--text-muted)" }}>Amount</span>
-                  <span className="rs-mono" style={{ fontWeight: 600 }}>${amountUsd.toFixed(2)} USD</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--text-muted)" }}>Method</span>
-                  <span>{methodLabel}</span>
+                  <span style={{ color: "var(--text-muted)" }}>Amount Paid</span>
+                  <span className="rs-mono" style={{ fontWeight: 600 }}>US${amountUsd.toFixed(2)}</span>
                 </div>
                 {referenceNumber ? (
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
@@ -581,308 +705,75 @@ export default function PesepayCheckoutModal({
               </Button>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              {/* Tactile Payment Method Selector */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <button
-                  type="button"
-                  className="bm-pay-option"
-                  data-selected={method === "ecocash"}
-                  onClick={() => {
-                    setMethod("ecocash");
-                    setError("");
-                  }}
+            <div style={{ display: "flex", flexDirection: "column", gap: 14, flex: 1 }}>
+              {error ? (
+                <Alert
+                  intent="error"
+                  action={
+                    <Button variant="secondary" size="sm" onClick={initCheckoutSession}>
+                      <RefreshCw size={12} /> Retry
+                    </Button>
+                  }
                 >
-                  <span className="bm-pay-radio">
-                    {method === "ecocash" ? <span className="bm-pay-radio-dot" /> : null}
-                  </span>
-                  <div
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 9,
-                      background: "rgba(37, 99, 235, 0.1)",
-                      color: "#2563eb",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Smartphone size={17} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>EcoCash (USD)</div>
-                    <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                      Instant mobile prompt on your phone — no redirect
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 600,
-                      padding: "2px 7px",
-                      borderRadius: 6,
-                      background: "rgba(16, 185, 129, 0.1)",
-                      color: "var(--accent-emerald, #10b981)",
-                    }}
-                  >
-                    Instant
-                  </span>
-                </button>
+                  {error}
+                </Alert>
+              ) : null}
 
-                <button
-                  type="button"
-                  className="bm-pay-option"
-                  data-selected={method === "innbucks"}
-                  onClick={() => {
-                    setMethod("innbucks");
-                    setError("");
-                  }}
-                >
-                  <span className="bm-pay-radio">
-                    {method === "innbucks" ? <span className="bm-pay-radio-dot" /> : null}
-                  </span>
-                  <div
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 9,
-                      background: "rgba(245, 158, 11, 0.12)",
-                      color: "#d97706",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Wallet size={17} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>InnBucks (USD)</div>
-                    <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                      Approve directly in your InnBucks wallet — in-app
-                    </div>
-                  </div>
-                </button>
+              {statusMessage ? <Alert intent="info">{statusMessage}</Alert> : null}
 
-                <button
-                  type="button"
-                  className="bm-pay-option"
-                  data-selected={method === "card"}
-                  onClick={() => {
-                    setMethod("card");
-                    setError("");
-                  }}
-                >
-                  <span className="bm-pay-radio">
-                    {method === "card" ? <span className="bm-pay-radio-dot" /> : null}
-                  </span>
-                  <div
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 9,
-                      background: "rgba(113, 113, 122, 0.12)",
-                      color: "var(--text-primary)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <CreditCard size={17} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>Visa, Mastercard &amp; Zimswitch</div>
-                    <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                      Debit/credit cards, Zimswitch &amp; O&apos;mari
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-                    {["VISA", "MC"].map((brand) => (
-                      <span
-                        key={brand}
-                        style={{
-                          fontSize: 9.5,
-                          fontWeight: 700,
-                          letterSpacing: "0.04em",
-                          padding: "2px 5px",
-                          borderRadius: 4,
-                          border: "1px solid var(--border-default)",
-                          color: "var(--text-secondary)",
-                        }}
-                      >
-                        {brand}
-                      </span>
-                    ))}
-                  </div>
-                </button>
-              </div>
-
-              {error ? <Alert intent="error">{error}</Alert> : null}
-
-              {/* Live Pending Status Banner */}
-              {statusMessage ? (
-                <div
-                  style={{
-                    background: "var(--bg-subtle)",
-                    border: "1px solid var(--border-default)",
-                    borderRadius: 12,
-                    padding: "12px 14px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, fontWeight: 600 }}>
-                      {polling ? <span className="bm-live-dot" /> : null}
-                      <span>{polling ? "Awaiting confirmation…" : "Payment Status"}</span>
-                    </div>
-                    {referenceNumber ? (
-                      <button
-                        type="button"
-                        onClick={handleCopyRef}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 5,
-                          fontSize: 11.5,
-                          fontFamily: "monospace",
-                          color: "var(--text-secondary)",
-                          background: "var(--bg-surface)",
-                          border: "1px solid var(--border-subtle)",
-                          borderRadius: 6,
-                          padding: "2px 7px",
-                          cursor: "pointer",
-                        }}
-                        title="Copy reference number"
-                      >
-                        {referenceNumber}
-                        {copiedRef ? <Check size={11} /> : <Copy size={11} />}
-                      </button>
-                    ) : null}
-                  </div>
-                  <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.5 }}>
-                    {statusMessage}
-                  </p>
+              {initializing ? (
+                <div style={{ padding: "36px 0" }}>
+                  <Spinner label="Loading secure payment methods…" />
                 </div>
               ) : null}
 
-              {/* Contextual Payment Form */}
-              {method === "ecocash" || method === "innbucks" ? (
-                <form onSubmit={handleSeamlessPay} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  {method === "ecocash" ? (
-                    <Field
-                      label="EcoCash Mobile Number"
-                      hint="Enter your Zimbabwe EcoCash number (e.g. 0771234567 or 0781234567)"
-                      required
-                    >
-                      <input
-                        type="tel"
-                        className="rs-input rs-mono"
-                        placeholder="0771 234 567"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        required
-                        style={{ fontSize: 14, padding: "10px 12px" }}
-                      />
-                    </Field>
-                  ) : (
-                    <div
+              {/* Native Pesepay Checkout Element (EcoCash, O'mari, InnBucks, Visa, Mastercard, Zimswitch with official logos & dark theme) */}
+              <div
+                ref={elementContainerRef}
+                style={{
+                  minHeight: initializing ? 0 : 220,
+                  borderRadius: 12,
+                }}
+              />
+
+              {/* Subtle bottom action strip for fallback / manual status check */}
+              {referenceNumber && !initializing ? (
+                <div
+                  style={{
+                    marginTop: "auto",
+                    paddingTop: 12,
+                    borderTop: "1px solid var(--border-subtle)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {fallbackUrl ? (
+                    <a
+                      href={fallbackUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       style={{
-                        background: "var(--bg-subtle)",
-                        border: "1px solid var(--border-subtle)",
-                        borderRadius: 10,
-                        padding: "11px 13px",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
                         fontSize: 12.5,
                         color: "var(--text-secondary)",
-                        lineHeight: 1.55,
+                        textDecoration: "none",
                       }}
                     >
-                      Click below to initiate your USD InnBucks payment. Once you approve it in your InnBucks app, this window updates automatically.
-                    </div>
+                      Prefer hosted checkout? Open in new tab <ExternalLink size={12} />
+                    </a>
+                  ) : (
+                    <span />
                   )}
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 2 }}>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      loading={submitting}
-                      style={{ width: "100%", justifyContent: "center", padding: "11px 16px", fontSize: 14 }}
-                    >
-                      <Lock size={14} /> Pay ${amountUsd.toFixed(2)} USD with{" "}
-                      {method === "ecocash" ? "EcoCash" : "InnBucks"}
-                    </Button>
-
-                    {referenceNumber ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        loading={submitting}
-                        onClick={handleManualVerify}
-                        style={{ width: "100%", justifyContent: "center" }}
-                      >
-                        Check Payment Status Now
-                      </Button>
-                    ) : null}
-                  </div>
-                </form>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  {!referenceNumber ? (
-                    <Button
-                      variant="primary"
-                      loading={submitting}
-                      onClick={handleStartEmbedded}
-                      style={{ width: "100%", justifyContent: "center", padding: "11px 16px", fontSize: 14 }}
-                    >
-                      <Lock size={14} /> Continue to Card Checkout (${amountUsd.toFixed(2)} USD)
-                    </Button>
-                  ) : null}
-
-                  <div
-                    ref={elementContainerRef}
-                    style={{
-                      minHeight: referenceNumber && !fallbackUrl ? 120 : 0,
-                      borderRadius: 12,
-                      overflowY: "auto",
-                      maxHeight: 520,
-                    }}
-                  />
-
-                  {submitting ? <Spinner label="Initializing encrypted card session…" /> : null}
-
-                  {fallbackUrl ? (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                      <a
-                        href={fallbackUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rs-btn rs-btn-primary"
-                        style={{
-                          textDecoration: "none",
-                          width: "100%",
-                          justifyContent: "center",
-                          padding: "11px 16px",
-                          fontSize: 14,
-                        }}
-                      >
-                        Open Secure Card Checkout <ExternalLink size={14} />
-                      </a>
-                      <Button
-                        variant="secondary"
-                        loading={submitting}
-                        onClick={handleManualVerify}
-                        style={{ width: "100%", justifyContent: "center" }}
-                      >
-                        I&apos;ve Paid — Verify Status
-                      </Button>
-                    </div>
-                  ) : null}
+                  <Button variant="secondary" size="sm" loading={verifying} onClick={handleManualVerify}>
+                    Verify Payment Status
+                  </Button>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
         </section>

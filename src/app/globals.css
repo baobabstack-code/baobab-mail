@@ -871,32 +871,40 @@ textarea {
 /* Premier Two-Column Checkout Modal */
 .bm-checkout-shell {
   width: 100%;
-  max-width: 860px;
+  max-width: 900px;
   max-height: calc(100vh - 32px);
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: 340px 1fr;
   background: var(--bg-modal);
   border: 1px solid var(--border-default);
   border-radius: 18px;
-  box-shadow: 0 28px 70px -16px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  box-shadow: 0 32px 80px -16px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
   overflow: hidden;
 }
 .bm-checkout-summary {
   background: var(--bg-subtle);
   border-right: 1px solid var(--border-subtle);
-  padding: 26px 24px;
+  padding: 28px 26px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 20px;
+  gap: 22px;
   overflow-y: auto;
 }
+[data-theme="dark"] .bm-checkout-summary {
+  background: #09090b;
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+}
 .bm-checkout-main {
-  padding: 26px 28px;
+  background: var(--bg-modal);
+  padding: 28px 30px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   overflow-y: auto;
+}
+[data-theme="dark"] .bm-checkout-main {
+  background: #111113;
 }
 .bm-pay-option {
   width: 100%;
