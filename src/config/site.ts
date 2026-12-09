@@ -2,9 +2,9 @@
 export const site = {
   name: "Baobab Mail",
   company: "Baobab Stack",
-  tagline: "Email API platform by Baobab Stack",
+  tagline: "Modern Email API, Custom Inboxes, Campaigns & Domains by Baobab Stack",
   description:
-    "Baobab Mail is a modern developer email platform by Baobab Stack. Send transactional emails, broadcasts, and branded templates with a clean REST API, automated DNS authentication, signed webhooks, and real-time analytics.",
+    "Baobab Mail is the all-in-one developer email platform by Baobab Stack. Send transactional emails, run scheduled campaigns, host custom domain inboxes, register African & global domains, and connect AI agents via MCP — starting free with 3,500 emails/month.",
   url: (process.env.NEXT_PUBLIC_SITE_URL || "https://baobabmail.dev").replace(/\/$/, ""),
   companyUrl: "https://www.baobabstack.co.zw",
   contactUrl: "https://www.baobabstack.co.zw/contact",

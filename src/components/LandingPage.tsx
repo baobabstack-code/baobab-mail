@@ -3,19 +3,23 @@
 import { useState } from "react";
 import {
   ArrowRight,
+  Bot,
   Building2,
   Check,
   CheckCircle2,
   Code2,
   Copy,
+  CreditCard,
   FileCode2,
   Globe,
+  Inbox,
   KeyRound,
   Mail,
   Monitor,
   Radio,
   SearchCheck,
   Send,
+  ShieldCheck,
   Smartphone,
   Terminal,
   Users,
@@ -92,6 +96,20 @@ response = requests.post(
     },
 )
 print(response.json())`,
+  },
+  mcp: {
+    label: "MCP (AI Agents)",
+    filename: "mcp-config.json",
+    code: `{
+  "mcpServers": {
+    "baobab-mail": {
+      "url": "${API_BASE}/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BAOBAB_MAIL_API_KEY"
+      }
+    }
+  }
+}`,
   },
   go: {
     label: "Go",
@@ -219,48 +237,68 @@ const TEST_SCENARIOS = [
 const FEATURES = [
   {
     icon: <Code2 size={18} />,
-    title: "Developer-First Email API",
+    title: "Developer Email API, SDKs & SMTP",
     description:
-      "Send single, batch, or scheduled emails with idempotency keys using our clean REST API or SMTP relay.",
+      "Send single, batch, or scheduled emails with idempotency keys via our REST API, SMTP relay, or official zero-dependency JS/TS & Python SDKs.",
+  },
+  {
+    icon: <Inbox size={18} />,
+    title: "Custom Domain Inboxes & Email Apps",
+    description:
+      "Create hello@yourdomain.com mailboxes, receive and reply in webmail, set auto-forwarding, or connect Gmail, Apple Mail, Outlook & Thunderbird.",
   },
   {
     icon: <Radio size={18} />,
-    title: "Broadcasts & Campaigns",
+    title: "Email Campaigns Studio",
     description:
-      "Compose rich HTML newsletters and product announcements, preview them live, and send to any Audience.",
-  },
-  {
-    icon: <FileCode2 size={18} />,
-    title: "Branded Reusable Templates",
-    description:
-      "Auto-generate domain-branded HTML templates with {{variable}} substitution, fallback values, and instant preview.",
-  },
-  {
-    icon: <Users size={18} />,
-    title: "Audiences & Contacts",
-    description:
-      "Organize subscribers into audiences, manage unsubscribe states, import CSVs in bulk, and sync contacts via API.",
+      "Design newsletters and product launches with live Desktop/Mobile preview, test sends, scheduled launches, and open/click funnel analytics.",
   },
   {
     icon: <Globe size={18} />,
-    title: "Automated Domain DNS & Inboxes",
+    title: "African & Global Domain Storefront",
     description:
-      "Add your domain for exact SPF, DKIM, and DMARC records, custom inbound webmail, click/open tracking, and TLS controls.",
+      "Register .co.zw, .co.za, .africa, .co.ke, .com.ng, .com, and 29+ TLDs with instant automated SPF, 2048-bit DKIM, and DMARC provisioning.",
+  },
+  {
+    icon: <FileCode2 size={18} />,
+    title: "AI-Powered Branded Templates",
+    description:
+      "Auto-extract your website colors and logo to generate reusable HTML templates with {{variable}} substitution, fallbacks, and live preview.",
+  },
+  {
+    icon: <Bot size={18} />,
+    title: "Built-In MCP Server for AI Agents",
+    description:
+      "Connect Cursor, Claude, or your own AI workflows directly to https://baobabmail.dev/api/mcp to send mail, verify DNS, and manage templates.",
+  },
+  {
+    icon: <Users size={18} />,
+    title: "Audiences, CSV Import & Unsubscribes",
+    description:
+      "Organize subscribers into audiences, bulk-import CSV lists, enforce automatic bounce/complaint suppressions, and inject RFC 8058 one-click unsubscribe.",
   },
   {
     icon: <Webhook size={18} />,
-    title: "Signed Webhooks & Metrics",
+    title: "Open/Click Tracking & Signed Webhooks",
     description:
-      "Receive HMAC-signed real-time delivery events, inspect full API request logs, and track deliverability metrics.",
+      "Track real-time opens, clicks, bounces, and deliveries with HMAC-SHA256 signed webhooks, full API request logs, and reputation guardrails.",
+  },
+  {
+    icon: <CreditCard size={18} />,
+    title: "Local & Global Billing Built In",
+    description:
+      "Start free forever, or upgrade seamlessly in-app via EcoCash, InnBucks, O'mari, Visa, Mastercard, or Zimswitch with instant emailed invoices.",
   },
 ];
 
 const PLAN_HIGHLIGHTS = [
-  { feature: "API & SMTP", detail: "Modern REST API (OpenAPI 3.0.3) + SMTP relay" },
-  { feature: "Transactional & Broadcasts", detail: "Single, batch, scheduled, templates, and Audience campaigns" },
-  { feature: "Observability", detail: "Full API request/response logs, HTML preview, and delivery timelines" },
-  { feature: "Real-time Webhooks", detail: "HMAC-SHA256 signed events with delivery logs and one-click test sends" },
-  { feature: "Deliverability", detail: "SPF, 2048-bit DKIM, DMARC, enforced TLS, and bounce/complaint tracking" },
+  { feature: "Generous Free Tier", detail: "3,500 emails/mo (150/day), 5 domains, 5 custom inboxes, 1,000 contacts — $0/mo" },
+  { feature: "API, SDKs, SMTP & MCP", detail: "OpenAPI 3.0.3 REST API, SMTP relay, JS/TS & Python SDKs, Interactive Playground, and MCP Server" },
+  { feature: "Custom Inboxes & Apps", detail: "Two-way domain webmail, auto-forwarding, auto-reply, plus 3-step Gmail/Apple Mail/Outlook setup" },
+  { feature: "Campaigns & Audiences", detail: "Live preview composer, test sends, scheduled launches, CSV import, and open/click funnel analytics" },
+  { feature: "Domains & DNS", detail: "Register 29+ African & global TLDs (.co.zw, .co.za, .africa, .com) with automated SPF, DKIM & DMARC" },
+  { feature: "Security & Deliverability", detail: "Custom MAIL FROM, enforced TLS, reputation circuit breakers, GitHub/Google OAuth & Team Invites" },
+  { feature: "Flexible Payments", detail: "Pay in-app via EcoCash, InnBucks, O'mari, Visa, Mastercard & Zimswitch — Pro $15/mo, Scale $49/mo" },
 ];
 
 function HeroVisual() {
@@ -595,9 +633,9 @@ export default function LandingPage() {
           >
             <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <Badge tone="neutral">Developer Email API & SMTP</Badge>
+                <Badge tone="neutral">Developer Email API, SDKs &amp; MCP</Badge>
                 <Badge tone="success" dot>
-                  Managed Cloud Email
+                  Inboxes · Campaigns · African &amp; Global Domains
                 </Badge>
               </div>
               <h1 id="hero-title" className="rs-h1">
@@ -605,9 +643,10 @@ export default function LandingPage() {
                 <br />
                 <span style={{ color: "var(--text-secondary)" }}>Transactional email, your domain.</span>
               </h1>
-              <p className="rs-lead" style={{ maxWidth: 540 }}>
-                {site.name} is the modern email API platform by {site.company}. Send transactional emails, broadcasts,
-                and templates at scale — with instant DNS verification, signed webhooks, logs, and analytics.
+              <p className="rs-lead" style={{ maxWidth: 560 }}>
+                {site.name} is the all-in-one email platform by {site.company}. Send transactional emails, run scheduled
+                campaigns, host custom domain inboxes, register African &amp; global domains, and connect AI agents via
+                MCP — all from one clean workspace.
               </p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
                 <LinkButton href="/login?mode=signup" variant="primary" size="lg" icon={<ArrowRight size={16} />} iconPosition="after">
@@ -631,13 +670,13 @@ export default function LandingPage() {
                 }}
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Free 3,500 emails/month
+                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Free 3,500 emails/mo · 5 domains &amp; 5 inboxes
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> REST API & SMTP Relay
+                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> REST API, JS/Python SDKs, SMTP &amp; MCP
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> Broadcasts, Templates & Webhooks
+                  <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} /> EcoCash, InnBucks, Visa, Mastercard &amp; Zimswitch
                 </span>
               </div>
             </div>
@@ -657,16 +696,17 @@ export default function LandingPage() {
             A simple, elegant interface so you can start sending in minutes
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15.5 }}>
-            Point your backend at {site.name} with a single Bearer API key. Native HTTPS requests and SMTP relay work
-            out of the box in every language.
+            Point your backend or AI agent at {site.name} with a single Bearer API key. Native HTTPS REST, zero-dependency
+            JS/TS &amp; Python SDKs, SMTP relay, and MCP work out of the box.
           </p>
         </div>
         <div style={{ maxWidth: 880, margin: "0 auto" }}>
           <SdkShowcase />
           <p style={{ textAlign: "center", marginTop: 18, fontSize: 13.5, color: "var(--text-muted)" }}>
-            Need full endpoint schemas?{" "}
-            <AppLink href="/docs">Read the REST &amp; SMTP API documentation</AppLink> or{" "}
-            <AppLink href="/docs/swagger">try endpoints in Swagger UI</AppLink>.
+            Want to test live?{" "}
+            <AppLink href="/docs#playground">Open the Interactive API Playground</AppLink>,{" "}
+            <AppLink href="/docs#sdks">install our JS/Python SDKs</AppLink>, or{" "}
+            <AppLink href="/docs/swagger">explore Swagger UI</AppLink>.
           </p>
         </div>
       </Section>
@@ -817,15 +857,15 @@ export default function LandingPage() {
         </div>
       </Section>
 
-      {/* Interactive Templates & Broadcasts Preview */}
+      {/* Interactive Templates & Campaigns Preview */}
       <Section alt>
         <div style={{ maxWidth: 680, margin: "0 auto 40px", textAlign: "center" }}>
-          <Eyebrow>Templates & Broadcasts</Eyebrow>
+          <Eyebrow>Templates &amp; Campaigns</Eyebrow>
           <h2 className="rs-h2" style={{ marginTop: 10 }}>
             Build templates once, personalize for every recipient
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15.5 }}>
-            Test variables live across desktop and mobile viewports before sending transactional triggers or Audience broadcasts.
+            Preview variables live across desktop and mobile viewports, send test emails, and schedule Audience campaigns with open &amp; click analytics.
           </p>
         </div>
         <InteractiveTemplatePreview />
@@ -836,10 +876,10 @@ export default function LandingPage() {
         <div style={{ maxWidth: 680, margin: "0 auto 44px", textAlign: "center" }}>
           <Eyebrow>Features</Eyebrow>
           <h2 className="rs-h2" style={{ marginTop: 10 }}>
-            Everything you need to send reliable email
+            Everything you need to send, receive, and grow with email
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15.5 }}>
-            Managed email infrastructure engineered for high inbox placement and effortless developer workflows.
+            Managed email infrastructure, custom inboxes, scheduled campaigns, African &amp; global domains, and AI-ready tooling in one platform.
           </p>
         </div>
         <div
@@ -885,7 +925,7 @@ export default function LandingPage() {
             Everything included in every workspace
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15 }}>
-            No add-on paywalls for webhooks, logs, templates, or broadcasts.
+            No add-on paywalls for webhooks, custom inboxes, templates, campaigns, or open/click tracking.
           </p>
         </div>
         <div className="rs-card" style={{ overflow: "hidden" }}>
@@ -909,53 +949,100 @@ export default function LandingPage() {
           </div>
         </div>
         <p style={{ textAlign: "center", marginTop: 16, fontSize: 13, color: "var(--text-muted)" }}>
-          Ready to scale? <AppLink href="/pricing">Explore plans and volume pricing</AppLink>.
+          Ready to scale? <AppLink href="/pricing">Explore plans and volume pricing</AppLink> or review our{" "}
+          <AppLink href="/security">Security &amp; Deliverability architecture</AppLink>.
         </p>
       </Section>
 
-      {/* Free DNS Tool */}
+      {/* Free DNS Tool + African & Global Domain Storefront */}
       <Section id="tools" narrow>
-        <div
-          className="rs-card rs-card-pad"
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 20,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 14, flex: "1 1 320px" }}>
-            <div
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 10,
-                background: "var(--bg-hover)",
-                border: "1px solid var(--border-subtle)",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-                color: "var(--text-primary)",
-              }}
-            >
-              <SearchCheck size={20} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div
+            className="rs-card rs-card-pad"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 20,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 14, flex: "1 1 320px" }}>
+              <div
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 10,
+                  background: "var(--bg-hover)",
+                  border: "1px solid var(--border-subtle)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  color: "var(--text-primary)",
+                }}
+              >
+                <Globe size={20} />
+              </div>
+              <div>
+                <Eyebrow>Domain Storefront</Eyebrow>
+                <h2 className="rs-h3" style={{ marginTop: 4 }}>
+                  African &amp; Global Domains — Email-Ready in Minutes
+                </h2>
+                <p style={{ margin: "6px 0 0", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                  Search and register <code className="rs-mono">.co.zw</code>, <code className="rs-mono">.co.za</code>,{" "}
+                  <code className="rs-mono">.africa</code>, <code className="rs-mono">.co.ke</code>,{" "}
+                  <code className="rs-mono">.com.ng</code>, and <code className="rs-mono">.com</code> domains with
+                  EcoCash, InnBucks, Visa, or Mastercard — auto-configured for SPF, DKIM &amp; DMARC.
+                </p>
+              </div>
             </div>
-            <div>
-              <Eyebrow>Free Tool</Eyebrow>
-              <h2 className="rs-h3" style={{ marginTop: 4 }}>
-                Email DNS Readiness Checker
-              </h2>
-              <p style={{ margin: "6px 0 0", color: "var(--text-secondary)", fontSize: 13.5 }}>
-                Verify SPF, DKIM, DMARC, and MX records for any sending domain before your first production send — or{" "}
-                <AppLink href="/domains-beta">search and register a new domain</AppLink>.
-              </p>
-            </div>
+            <LinkButton href="/domains-beta" variant="primary">
+              Browse domains →
+            </LinkButton>
           </div>
-          <LinkButton href="/tools/email-dns-checker" variant="secondary">
-            Check a domain →
-          </LinkButton>
+
+          <div
+            className="rs-card rs-card-pad"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 20,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 14, flex: "1 1 320px" }}>
+              <div
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 10,
+                  background: "var(--bg-hover)",
+                  border: "1px solid var(--border-subtle)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  color: "var(--text-primary)",
+                }}
+              >
+                <SearchCheck size={20} />
+              </div>
+              <div>
+                <Eyebrow>Free Tool</Eyebrow>
+                <h2 className="rs-h3" style={{ marginTop: 4 }}>
+                  Email DNS Readiness Checker
+                </h2>
+                <p style={{ margin: "6px 0 0", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                  Verify SPF, DKIM, DMARC, and MX records for any sending domain before your first production send.
+                </p>
+              </div>
+            </div>
+            <LinkButton href="/tools/email-dns-checker" variant="secondary">
+              Check a domain →
+            </LinkButton>
+          </div>
         </div>
       </Section>
 
@@ -988,10 +1075,10 @@ export default function LandingPage() {
             <h2 id="cta-title" className="rs-h2">
               Email reimagined. Available today.
             </h2>
-            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 15.5, maxWidth: 520 }}>
-              Start free with 3,500 emails per month, compare plans against other platforms on our{" "}
-              <AppLink href="/pricing#compare">pricing page</AppLink>, or talk to the {site.company} team about custom
-              enterprise volume.
+            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 15.5, maxWidth: 560 }}>
+              Start free with 3,500 emails/month, 5 domains, and 5 custom inboxes. Compare plans on our{" "}
+              <AppLink href="/pricing#compare">pricing page</AppLink>, review{" "}
+              <AppLink href="/security">security</AppLink>, or talk to the {site.company} team about enterprise volume.
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, marginTop: 4 }}>
               <LinkButton href="/login?mode=signup" variant="primary" size="lg" icon={<KeyRound size={15} />}>
@@ -1012,6 +1099,11 @@ export default function LandingPage() {
                 color: "var(--text-secondary)",
               }}
             >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <ShieldCheck size={14} style={{ color: "var(--accent-emerald)" }} />
+                <AppLink href="/security">Security</AppLink>
+              </span>
+              <span>·</span>
               <span>
                 Sales:{" "}
                 <a href={`mailto:${site.salesEmail}`} style={{ color: "var(--text-primary)", textDecoration: "none" }}>
