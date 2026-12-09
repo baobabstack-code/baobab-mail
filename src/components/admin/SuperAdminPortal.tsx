@@ -30,6 +30,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import BrandLogo from "../ui/BrandLogo";
 import ThemeToggle from "../ui/ThemeToggle";
+import ViewToggle, { useViewMode } from "../ui/ViewToggle";
 import { PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, Field, Modal, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
@@ -162,6 +163,10 @@ export default function SuperAdminPortal() {
 
   const [tab, setTab] = useState<AdminTab>("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [usersView, setUsersView] = useViewMode("admin-users");
+  const [rolesView, setRolesView] = useViewMode("admin-roles");
+  const [paymentsView, setPaymentsView] = useViewMode("admin-payments");
+  const [auditView, setAuditView] = useViewMode("admin-audit");
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
 
@@ -854,174 +859,373 @@ export default function SuperAdminPortal() {
                         style={{ paddingLeft: 32 }}
                       />
                     </div>
-                    <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
-                      Showing {filteredUsers.length} of {users.length} accounts
-                    </span>
-                  </div>
-
-                  <div className="rs-card" style={{ overflow: "hidden" }}>
-                    <div style={{ overflowX: "auto" }}>
-                      <table className="rs-table" aria-label="Platform users">
-                        <thead>
-                          <tr>
-                            <th>User</th>
-                            <th>Plan</th>
-                            <th>Usage (30d)</th>
-                            <th>Admin Roles</th>
-                            <th>Status</th>
-                            <th style={{ textAlign: "right" }}>Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredUsers.map((u) => (
-                            <tr key={u.id}>
-                              <td>
-                                <div style={{ fontWeight: 600, fontSize: 13.5 }}>{u.email}</div>
-                                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                                  {u.name || "—"} · Joined {new Date(u.created_at).toLocaleDateString()}
-                                </div>
-                              </td>
-                              <td>
-                                <select
-                                  className="rs-select"
-                                  value={u.plan || "free"}
-                                  onChange={(e) => handlePlanChange(u, e.target.value as AdminUserRow["plan"])}
-                                  style={{ height: 30, fontSize: 12, minWidth: 110 }}
-                                >
-                                  <option value="free">Free</option>
-                                  <option value="pro">Pro ($15)</option>
-                                  <option value="scale">Scale ($49)</option>
-                                  <option value="enterprise">Enterprise</option>
-                                </select>
-                              </td>
-                              <td style={{ fontSize: 12.5, fontVariantNumeric: "tabular-nums" }}>
-                                <div>{u.emails_30d.toLocaleString()} emails</div>
-                                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                                  {u.domain_count} domains · {u.inbox_count} inboxes
-                                </div>
-                              </td>
-                              <td>
-                                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                                  {(u.roles || []).length === 0 ? (
-                                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Customer</span>
-                                  ) : (
-                                    u.roles.map((r) => (
-                                      <Badge key={r.id} tone="info">
-                                        {r.name}
-                                      </Badge>
-                                    ))
-                                  )}
-                                </div>
-                              </td>
-                              <td>
-                                <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleVerified(u)}
-                                    style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}
-                                    title="Click to toggle verified status"
-                                  >
-                                    <Badge tone={u.email_verified ? "success" : "warning"}>
-                                      {u.email_verified ? "Verified" : "Unverified"}
-                                    </Badge>
-                                  </button>
-                                  {u.is_suspended ? <Badge tone="danger">Suspended</Badge> : null}
-                                  {u.custom_monthly_limit ? (
-                                    <Badge tone="info">{u.custom_monthly_limit.toLocaleString()}/mo</Badge>
-                                  ) : null}
-                                </div>
-                              </td>
-                              <td style={{ textAlign: "right" }}>
-                                <div style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                                  <Button variant="secondary" size="sm" onClick={() => handleSetCustomLimit(u)}>
-                                    Limit
-                                  </Button>
-                                  <Button variant="secondary" size="sm" onClick={() => handleToggleSuspend(u)}>
-                                    {u.is_suspended ? "Unsuspend" : "Suspend"}
-                                  </Button>
-                                  <Button variant="secondary" size="sm" onClick={() => openAssignRoles(u)}>
-                                    <KeyRound size={12} /> Roles
-                                  </Button>
-                                  <Button
-                                    variant="primary"
-                                    size="sm"
-                                    loading={impersonatingId === u.id}
-                                    onClick={() => handleImpersonate(u)}
-                                  >
-                                    <UserCheck size={12} /> Impersonate
-                                  </Button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                        Showing {filteredUsers.length} of {users.length} accounts
+                      </span>
+                      <ViewToggle mode={usersView} onChange={setUsersView} />
                     </div>
                   </div>
+
+                  {filteredUsers.length === 0 ? (
+                    <div className="rs-card" style={{ padding: 32, textAlign: "center", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                      No accounts match &ldquo;{userSearch}&rdquo;.
+                    </div>
+                  ) : usersView === "cards" ? (
+                    <div className="rs-card-grid">
+                      {filteredUsers.map((u) => (
+                        <div key={u.id} className="rs-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontWeight: 600,
+                                  fontSize: 14,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                                title={u.email}
+                              >
+                                {u.email}
+                              </div>
+                              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                                {u.name || "—"} · Joined {new Date(u.created_at).toLocaleDateString()}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleVerified(u)}
+                              style={{ background: "none", border: "none", padding: 0, cursor: "pointer", flexShrink: 0 }}
+                              title="Click to toggle verified status"
+                            >
+                              <Badge tone={u.email_verified ? "success" : "warning"}>
+                                {u.email_verified ? "Verified" : "Unverified"}
+                              </Badge>
+                            </button>
+                          </div>
+
+                          <div
+                            style={{
+                              display: "grid",
+                              gridTemplateColumns: "1fr 1fr",
+                              gap: 8,
+                              padding: "10px 12px",
+                              borderRadius: 8,
+                              background: "var(--bg-subtle)",
+                              border: "1px solid var(--border-subtle)",
+                              fontSize: 12,
+                            }}
+                          >
+                            <div>
+                              <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Emails (30d)</div>
+                              <div style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums", marginTop: 2 }}>
+                                {u.emails_30d.toLocaleString()}
+                              </div>
+                            </div>
+                            <div>
+                              <div style={{ color: "var(--text-muted)", fontSize: 11 }}>Resources</div>
+                              <div style={{ fontWeight: 600, marginTop: 2 }}>
+                                {u.domain_count}d · {u.inbox_count}i
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                            <select
+                              className="rs-select"
+                              value={u.plan || "free"}
+                              onChange={(e) => handlePlanChange(u, e.target.value as AdminUserRow["plan"])}
+                              style={{ height: 30, fontSize: 12, minWidth: 118 }}
+                            >
+                              <option value="free">Free</option>
+                              <option value="pro">Pro ($15)</option>
+                              <option value="scale">Scale ($49)</option>
+                              <option value="enterprise">Enterprise</option>
+                            </select>
+
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                              {(u.roles || []).map((r) => (
+                                <Badge key={r.id} tone="info">
+                                  {r.name}
+                                </Badge>
+                              ))}
+                              {u.is_suspended ? <Badge tone="danger">Suspended</Badge> : null}
+                              {u.custom_monthly_limit ? (
+                                <Badge tone="info">{u.custom_monthly_limit.toLocaleString()}/mo</Badge>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: 6,
+                              flexWrap: "wrap",
+                              marginTop: "auto",
+                              paddingTop: 10,
+                              borderTop: "1px solid var(--border-subtle)",
+                            }}
+                          >
+                            <Button variant="secondary" size="sm" onClick={() => handleSetCustomLimit(u)}>
+                              Limit
+                            </Button>
+                            <Button variant="secondary" size="sm" onClick={() => handleToggleSuspend(u)}>
+                              {u.is_suspended ? "Unsuspend" : "Suspend"}
+                            </Button>
+                            <Button variant="secondary" size="sm" onClick={() => openAssignRoles(u)}>
+                              <KeyRound size={12} /> Roles
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              loading={impersonatingId === u.id}
+                              onClick={() => handleImpersonate(u)}
+                              style={{ marginLeft: "auto" }}
+                            >
+                              <UserCheck size={12} /> Impersonate
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rs-card" style={{ overflow: "hidden" }}>
+                      <div style={{ overflowX: "auto" }}>
+                        <table className="rs-table" aria-label="Platform users">
+                          <thead>
+                            <tr>
+                              <th>User</th>
+                              <th>Plan</th>
+                              <th>Usage (30d)</th>
+                              <th>Admin Roles</th>
+                              <th>Status</th>
+                              <th style={{ textAlign: "right" }}>Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredUsers.map((u) => (
+                              <tr key={u.id}>
+                                <td>
+                                  <div style={{ fontWeight: 600, fontSize: 13.5 }}>{u.email}</div>
+                                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                                    {u.name || "—"} · Joined {new Date(u.created_at).toLocaleDateString()}
+                                  </div>
+                                </td>
+                                <td>
+                                  <select
+                                    className="rs-select"
+                                    value={u.plan || "free"}
+                                    onChange={(e) => handlePlanChange(u, e.target.value as AdminUserRow["plan"])}
+                                    style={{ height: 30, fontSize: 12, minWidth: 110 }}
+                                  >
+                                    <option value="free">Free</option>
+                                    <option value="pro">Pro ($15)</option>
+                                    <option value="scale">Scale ($49)</option>
+                                    <option value="enterprise">Enterprise</option>
+                                  </select>
+                                </td>
+                                <td style={{ fontSize: 12.5, fontVariantNumeric: "tabular-nums" }}>
+                                  <div>{u.emails_30d.toLocaleString()} emails</div>
+                                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                                    {u.domain_count} domains · {u.inbox_count} inboxes
+                                  </div>
+                                </td>
+                                <td>
+                                  <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                    {(u.roles || []).length === 0 ? (
+                                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Customer</span>
+                                    ) : (
+                                      u.roles.map((r) => (
+                                        <Badge key={r.id} tone="info">
+                                          {r.name}
+                                        </Badge>
+                                      ))
+                                    )}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleVerified(u)}
+                                      style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}
+                                      title="Click to toggle verified status"
+                                    >
+                                      <Badge tone={u.email_verified ? "success" : "warning"}>
+                                        {u.email_verified ? "Verified" : "Unverified"}
+                                      </Badge>
+                                    </button>
+                                    {u.is_suspended ? <Badge tone="danger">Suspended</Badge> : null}
+                                    {u.custom_monthly_limit ? (
+                                      <Badge tone="info">{u.custom_monthly_limit.toLocaleString()}/mo</Badge>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                <td style={{ textAlign: "right" }}>
+                                  <div style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                                    <Button variant="secondary" size="sm" onClick={() => handleSetCustomLimit(u)}>
+                                      Limit
+                                    </Button>
+                                    <Button variant="secondary" size="sm" onClick={() => handleToggleSuspend(u)}>
+                                      {u.is_suspended ? "Unsuspend" : "Suspend"}
+                                    </Button>
+                                    <Button variant="secondary" size="sm" onClick={() => openAssignRoles(u)}>
+                                      <KeyRound size={12} /> Roles
+                                    </Button>
+                                    <Button
+                                      variant="primary"
+                                      size="sm"
+                                      loading={impersonatingId === u.id}
+                                      onClick={() => handleImpersonate(u)}
+                                    >
+                                      <UserCheck size={12} /> Impersonate
+                                    </Button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : null}
 
               {/* TAB 3: ROLES & RBAC */}
               {tab === "roles" ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
                     <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
                       Create custom RBAC roles with granular permissions and assign them to any team member under <strong>Users</strong>.
                     </p>
-                    <Button variant="primary" size="sm" onClick={openCreateRole}>
-                      <Plus size={14} /> Create Role
-                    </Button>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <ViewToggle mode={rolesView} onChange={setRolesView} />
+                      <Button variant="primary" size="sm" onClick={openCreateRole}>
+                        <Plus size={14} /> Create Role
+                      </Button>
+                    </div>
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14 }}>
-                    {roles.map((role) => (
-                      <div key={role.id} className="rs-card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: 15, display: "flex", alignItems: "center", gap: 6 }}>
-                              {role.name}
-                              {role.is_system ? <Badge tone="neutral">System</Badge> : <Badge tone="info">Custom</Badge>}
+                  {rolesView === "cards" ? (
+                    <div className="rs-card-grid">
+                      {roles.map((role) => (
+                        <div key={role.id} className="rs-card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: 15, display: "flex", alignItems: "center", gap: 6 }}>
+                                {role.name}
+                                {role.is_system ? <Badge tone="neutral">System</Badge> : <Badge tone="info">Custom</Badge>}
+                              </div>
+                              <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 4 }}>
+                                {role.description || "No description"}
+                              </div>
                             </div>
-                            <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 4 }}>
-                              {role.description || "No description"}
-                            </div>
+                            <Badge tone="neutral">{role.member_count} assigned</Badge>
                           </div>
-                          <Badge tone="neutral">{role.member_count} assigned</Badge>
-                        </div>
 
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                          {(role.permissions || []).map((p) => (
-                            <code
-                              key={p}
-                              className="rs-mono"
-                              style={{
-                                fontSize: 11,
-                                padding: "2px 7px",
-                                borderRadius: 6,
-                                background: "var(--bg-subtle)",
-                                border: "1px solid var(--border-subtle)",
-                              }}
-                            >
-                              {p}
-                            </code>
-                          ))}
-                        </div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                            {(role.permissions || []).map((p) => (
+                              <code
+                                key={p}
+                                className="rs-mono"
+                                style={{
+                                  fontSize: 11,
+                                  padding: "2px 7px",
+                                  borderRadius: 6,
+                                  background: "var(--bg-subtle)",
+                                  border: "1px solid var(--border-subtle)",
+                                }}
+                              >
+                                {p}
+                              </code>
+                            ))}
+                          </div>
 
-                        {role.name !== "Super Admin" ? (
-                          <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
-                            <Button variant="secondary" size="sm" onClick={() => openEditRole(role)}>
-                              <Settings size={12} /> Edit Permissions
-                            </Button>
-                            {!role.is_system ? (
-                              <Button variant="ghost" size="sm" onClick={() => handleDeleteRole(role)}>
-                                <Trash2 size={13} style={{ color: "var(--accent-rose)" }} /> Delete
+                          {role.name !== "Super Admin" ? (
+                            <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
+                              <Button variant="secondary" size="sm" onClick={() => openEditRole(role)}>
+                                <Settings size={12} /> Edit Permissions
                               </Button>
-                            ) : null}
-                          </div>
-                        ) : null}
+                              {!role.is_system ? (
+                                <Button variant="ghost" size="sm" onClick={() => handleDeleteRole(role)}>
+                                  <Trash2 size={13} style={{ color: "var(--accent-rose)" }} /> Delete
+                                </Button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rs-card" style={{ overflow: "hidden" }}>
+                      <div style={{ overflowX: "auto" }}>
+                        <table className="rs-table" aria-label="Admin RBAC roles">
+                          <thead>
+                            <tr>
+                              <th>Role</th>
+                              <th>Type</th>
+                              <th>Permissions</th>
+                              <th>Assigned</th>
+                              <th style={{ textAlign: "right" }}>Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {roles.map((role) => (
+                              <tr key={role.id}>
+                                <td>
+                                  <div style={{ fontWeight: 600, fontSize: 13.5 }}>{role.name}</div>
+                                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                                    {role.description || "No description"}
+                                  </div>
+                                </td>
+                                <td>
+                                  {role.is_system ? <Badge tone="neutral">System</Badge> : <Badge tone="info">Custom</Badge>}
+                                </td>
+                                <td>
+                                  <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                    {(role.permissions || []).map((p) => (
+                                      <code
+                                        key={p}
+                                        className="rs-mono"
+                                        style={{
+                                          fontSize: 11,
+                                          padding: "2px 6px",
+                                          borderRadius: 5,
+                                          background: "var(--bg-subtle)",
+                                          border: "1px solid var(--border-subtle)",
+                                        }}
+                                      >
+                                        {p}
+                                      </code>
+                                    ))}
+                                  </div>
+                                </td>
+                                <td style={{ fontVariantNumeric: "tabular-nums" }}>{role.member_count}</td>
+                                <td style={{ textAlign: "right" }}>
+                                  {role.name !== "Super Admin" ? (
+                                    <div style={{ display: "inline-flex", gap: 6 }}>
+                                      <Button variant="secondary" size="sm" onClick={() => openEditRole(role)}>
+                                        <Settings size={12} /> Edit
+                                      </Button>
+                                      {!role.is_system ? (
+                                        <Button variant="ghost" size="sm" onClick={() => handleDeleteRole(role)}>
+                                          <Trash2 size={13} style={{ color: "var(--accent-rose)" }} />
+                                        </Button>
+                                      ) : null}
+                                    </div>
+                                  ) : (
+                                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Protected</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  )}
                 </div>
               ) : null}
 
@@ -1243,91 +1447,191 @@ export default function SuperAdminPortal() {
 
               {/* TAB 5: PAYMENTS */}
               {tab === "payments" && overview ? (
-                <div className="rs-card" style={{ overflow: "hidden" }}>
-                  <div style={{ overflowX: "auto" }}>
-                    <table className="rs-table" aria-label="Pesepay transactions">
-                      <thead>
-                        <tr>
-                          <th>Reference</th>
-                          <th>Customer</th>
-                          <th>Purpose</th>
-                          <th>Amount</th>
-                          <th>Status</th>
-                          <th>Date</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {overview.recentPayments.map((p) => (
-                          <tr key={p.id}>
-                            <td>
-                              <code className="rs-mono" style={{ fontSize: 12 }}>{p.reference_number}</code>
-                            </td>
-                            <td>{p.user_email || "—"}</td>
-                            <td>{p.purpose === "plan_upgrade" ? `Plan Upgrade (${p.target_plan})` : "Domain Order"}</td>
-                            <td className="rs-mono" style={{ fontWeight: 600 }}>
-                              ${Number(p.amount).toFixed(2)} {p.currency}
-                            </td>
-                            <td>
-                              <Badge tone={p.status === "SUCCESS" ? "success" : p.status === "INITIATED" ? "info" : "danger"}>
-                                {p.status}
-                              </Badge>
-                            </td>
-                            <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                              {new Date(p.created_at).toLocaleString()}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                      Showing {overview.recentPayments.length} recent Pesepay transactions
+                    </span>
+                    <ViewToggle mode={paymentsView} onChange={setPaymentsView} />
                   </div>
+
+                  {overview.recentPayments.length === 0 ? (
+                    <div className="rs-card" style={{ padding: 32, textAlign: "center", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                      No Pesepay transactions recorded yet.
+                    </div>
+                  ) : paymentsView === "cards" ? (
+                    <div className="rs-card-grid">
+                      {overview.recentPayments.map((p) => (
+                        <div key={p.id} className="rs-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 600, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {p.user_email || "Customer"}
+                              </div>
+                              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                                {p.purpose === "plan_upgrade" ? `Plan Upgrade (${p.target_plan})` : "Domain Order"}
+                              </div>
+                            </div>
+                            <Badge tone={p.status === "SUCCESS" ? "success" : p.status === "INITIATED" ? "info" : "danger"}>
+                              {p.status}
+                            </Badge>
+                          </div>
+
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "baseline",
+                              justifyContent: "space-between",
+                              padding: "10px 12px",
+                              borderRadius: 8,
+                              background: "var(--bg-subtle)",
+                              border: "1px solid var(--border-subtle)",
+                            }}
+                          >
+                            <span className="rs-mono" style={{ fontSize: 18, fontWeight: 700 }}>
+                              ${Number(p.amount).toFixed(2)} {p.currency}
+                            </span>
+                            <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{p.payment_mode || "pesepay"}</span>
+                          </div>
+
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5, color: "var(--text-muted)" }}>
+                            <code className="rs-mono">{p.reference_number.slice(0, 18)}</code>
+                            <span>{new Date(p.created_at).toLocaleString()}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rs-card" style={{ overflow: "hidden" }}>
+                      <div style={{ overflowX: "auto" }}>
+                        <table className="rs-table" aria-label="Pesepay transactions">
+                          <thead>
+                            <tr>
+                              <th>Reference</th>
+                              <th>Customer</th>
+                              <th>Purpose</th>
+                              <th>Amount</th>
+                              <th>Status</th>
+                              <th>Date</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {overview.recentPayments.map((p) => (
+                              <tr key={p.id}>
+                                <td>
+                                  <code className="rs-mono" style={{ fontSize: 12 }}>{p.reference_number}</code>
+                                </td>
+                                <td>{p.user_email || "—"}</td>
+                                <td>{p.purpose === "plan_upgrade" ? `Plan Upgrade (${p.target_plan})` : "Domain Order"}</td>
+                                <td className="rs-mono" style={{ fontWeight: 600 }}>
+                                  ${Number(p.amount).toFixed(2)} {p.currency}
+                                </td>
+                                <td>
+                                  <Badge tone={p.status === "SUCCESS" ? "success" : p.status === "INITIATED" ? "info" : "danger"}>
+                                    {p.status}
+                                  </Badge>
+                                </td>
+                                <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                                  {new Date(p.created_at).toLocaleString()}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : null}
 
               {/* TAB 7: AUDIT LOG */}
               {tab === "audit" ? (
-                <div className="rs-card" style={{ overflow: "hidden" }}>
-                  <div style={{ overflowX: "auto" }}>
-                    <table className="rs-table" aria-label="Admin audit logs">
-                      <thead>
-                        <tr>
-                          <th>Time</th>
-                          <th>Actor</th>
-                          <th>Action</th>
-                          <th>Target</th>
-                          <th>Details</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {auditLogs.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} style={{ textAlign: "center", padding: 28, color: "var(--text-muted)" }}>
-                              No admin actions logged yet.
-                            </td>
-                          </tr>
-                        ) : (
-                          auditLogs.map((log) => (
-                            <tr key={log.id}>
-                              <td style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
-                                {new Date(log.created_at).toLocaleString()}
-                              </td>
-                              <td style={{ fontSize: 12.5, fontWeight: 500 }}>{log.actor_email}</td>
-                              <td>
-                                <Badge tone={log.action.includes("impersonate") ? "warning" : log.action.includes("delete") ? "danger" : "info"}>
-                                  {log.action}
-                                </Badge>
-                              </td>
-                              <td style={{ fontSize: 12 }}>
-                                <code className="rs-mono">{log.target_type || "—"}:{(log.target_id || "").slice(0, 8)}</code>
-                              </td>
-                              <td style={{ fontSize: 11.5, color: "var(--text-secondary)", maxWidth: 320 }}>
-                                <code className="rs-mono">{JSON.stringify(log.metadata || {})}</code>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                      Showing {auditLogs.length} immutable admin audit events
+                    </span>
+                    <ViewToggle mode={auditView} onChange={setAuditView} />
                   </div>
+
+                  {auditLogs.length === 0 ? (
+                    <div className="rs-card" style={{ padding: 32, textAlign: "center", color: "var(--text-secondary)", fontSize: 13.5 }}>
+                      No admin actions logged yet.
+                    </div>
+                  ) : auditView === "cards" ? (
+                    <div className="rs-card-grid">
+                      {auditLogs.map((log) => (
+                        <div key={log.id} className="rs-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                            <Badge tone={log.action.includes("impersonate") ? "warning" : log.action.includes("delete") ? "danger" : "info"}>
+                              {log.action}
+                            </Badge>
+                            <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                              {new Date(log.created_at).toLocaleString()}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 13, fontWeight: 600 }}>{log.actor_email}</div>
+                          <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                            Target: <code className="rs-mono">{log.target_type || "—"}:{(log.target_id || "").slice(0, 8)}</code>
+                          </div>
+                          <code
+                            className="rs-mono"
+                            style={{
+                              fontSize: 11,
+                              padding: "8px 10px",
+                              borderRadius: 6,
+                              background: "var(--bg-subtle)",
+                              border: "1px solid var(--border-subtle)",
+                              color: "var(--text-secondary)",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                            title={JSON.stringify(log.metadata || {})}
+                          >
+                            {JSON.stringify(log.metadata || {})}
+                          </code>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rs-card" style={{ overflow: "hidden" }}>
+                      <div style={{ overflowX: "auto" }}>
+                        <table className="rs-table" aria-label="Admin audit logs">
+                          <thead>
+                            <tr>
+                              <th>Time</th>
+                              <th>Actor</th>
+                              <th>Action</th>
+                              <th>Target</th>
+                              <th>Details</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {auditLogs.map((log) => (
+                              <tr key={log.id}>
+                                <td style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                                  {new Date(log.created_at).toLocaleString()}
+                                </td>
+                                <td style={{ fontSize: 12.5, fontWeight: 500 }}>{log.actor_email}</td>
+                                <td>
+                                  <Badge tone={log.action.includes("impersonate") ? "warning" : log.action.includes("delete") ? "danger" : "info"}>
+                                    {log.action}
+                                  </Badge>
+                                </td>
+                                <td style={{ fontSize: 12 }}>
+                                  <code className="rs-mono">{log.target_type || "—"}:{(log.target_id || "").slice(0, 8)}</code>
+                                </td>
+                                <td style={{ fontSize: 11.5, color: "var(--text-secondary)", maxWidth: 320 }}>
+                                  <code className="rs-mono">{JSON.stringify(log.metadata || {})}</code>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : null}
               </>
