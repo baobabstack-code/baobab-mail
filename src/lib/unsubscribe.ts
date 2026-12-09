@@ -9,7 +9,12 @@ interface UnsubscribePayload {
 }
 
 function getSecret(): string {
-  return process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET || "baobab-mail-unsub-secret";
+  const secret = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("NEXTAUTH_SECRET or JWT_SECRET must be configured in production");
+  }
+  return "baobab-mail-unsub-dev-secret";
 }
 
 function sign(encoded: string): string {

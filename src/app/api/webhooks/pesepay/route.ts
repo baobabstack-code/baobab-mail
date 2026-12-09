@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { cors } from "@/lib/middleware";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { isPesepayConfigured, reconcilePesepayTransaction } from "@/lib/pesepay";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,9 @@ function timingSafeEquals(a: string, b: string): boolean {
  * via Check Payment Status before fulfilling.
  */
 export async function POST(request: NextRequest) {
+  const limited = enforceRateLimit(request, { bucket: "webhooks:pesepay", limit: 120, windowMs: 60_000 });
+  if (limited) return cors(limited);
+
   if (!isPesepayConfigured()) {
     return cors(NextResponse.json({ error: "Pesepay not configured" }, { status: 503 }));
   }

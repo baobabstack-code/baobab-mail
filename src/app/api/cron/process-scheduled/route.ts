@@ -4,6 +4,7 @@ import { getEmailProvider } from "@/lib/email-provider";
 import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { findSuppressedRecipients } from "@/lib/suppressions";
 import { resolveRequestAuth } from "@/lib/middleware";
+import { timingSafeSecretMatch } from "@/lib/ses-events";
 
 export const dynamic = "force-dynamic";
 
@@ -125,10 +126,13 @@ async function processDueScheduledEmails(scopeUserId?: string) {
 
 /** GET /api/cron/process-scheduled — Cron worker dispatching due scheduled emails. */
 export async function GET(request: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
+  const cronSecret = process.env.CRON_SECRET || "";
+  if (!cronSecret && process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "Cron secret not configured" }, { status: 503 });
+  }
   if (cronSecret) {
-    const authHeader = request.headers.get("authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
+    const authHeader = request.headers.get("authorization") || "";
+    if (!timingSafeSecretMatch(authHeader, `Bearer ${cronSecret}`)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
   }

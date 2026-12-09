@@ -288,11 +288,18 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
     };
   }
 
-  // Verify paid amount matches expected amount (with 1 cent tolerance)
+  // Verify paid currency and amount strictly match expected order (with 1 cent tolerance)
   const expectedAmount = Number(row.amount);
-  const paidAmount = Number(live.amountDetails?.amount ?? expectedAmount);
-  if (paidAmount + 0.01 < expectedAmount) {
-    console.error("Pesepay amount mismatch:", { referenceNumber, expectedAmount, paidAmount });
+  const expectedCurrency = (row.currency || "USD").toUpperCase();
+  const paidCurrency = String(live.amountDetails?.currencyCode || "").toUpperCase();
+  const rawPaidAmount = live.amountDetails?.amount;
+
+  if (paidCurrency && paidCurrency !== expectedCurrency) {
+    console.error("Pesepay currency mismatch:", { referenceNumber, expectedCurrency, paidCurrency });
+    return { status: "CURRENCY_MISMATCH", fulfilled: false };
+  }
+  if (rawPaidAmount === undefined || !Number.isFinite(Number(rawPaidAmount)) || Number(rawPaidAmount) + 0.01 < expectedAmount) {
+    console.error("Pesepay amount mismatch:", { referenceNumber, expectedAmount, paidAmount: rawPaidAmount });
     return { status: "AMOUNT_MISMATCH", fulfilled: false };
   }
 
@@ -319,7 +326,7 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
     );
   } else if (row.purpose === "domain_order" && row.order_id) {
     await query("UPDATE orders SET payment_status = 'paid' WHERE id = $1", [row.order_id]);
-    await processPaidOrder(row.order_id).catch((err) => {
+    await processPaidOrder(row.order_id, referenceNumber).catch((err) => {
       console.error("Pesepay domain provisioning error:", err);
     });
   }

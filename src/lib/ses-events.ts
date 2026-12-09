@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import type { EmailEventStatus } from "./email-events";
 
 export interface SESMessage {
@@ -48,6 +49,117 @@ export function isValidSnsSubscribeUrl(raw: unknown): raw is string {
   } catch {
     return false;
   }
+}
+
+export function isValidSnsSigningCertUrl(raw: unknown): raw is string {
+  if (typeof raw !== "string") return false;
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol === "https:" &&
+      /^sns\.[a-z0-9-]+\.amazonaws\.com$/i.test(parsed.hostname) &&
+      parsed.pathname.endsWith(".pem")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function buildSnsCanonicalString(payload: Record<string, unknown>): string | null {
+  const type = payload.Type;
+  if (typeof type !== "string") return null;
+
+  const keys =
+    type === "Notification"
+      ? ["Message", "MessageId", "Subject", "Timestamp", "TopicArn", "Type"]
+      : type === "SubscriptionConfirmation" || type === "UnsubscribeConfirmation"
+      ? ["Message", "MessageId", "SubscribeURL", "Timestamp", "Token", "TopicArn", "Type"]
+      : null;
+
+  if (!keys) return null;
+
+  const lines: string[] = [];
+  for (const key of keys) {
+    const val = payload[key];
+    if (key === "Subject" && (val === undefined || val === null)) {
+      continue;
+    }
+    if (typeof val !== "string") return null;
+    lines.push(`${key}\n${val}\n`);
+  }
+  return lines.join("");
+}
+
+const snsCertCache = new Map<string, string>();
+
+async function fetchSnsCertPem(certUrl: string): Promise<string | null> {
+  const cached = snsCertCache.get(certUrl);
+  if (cached) return cached;
+
+  const res = await fetch(certUrl, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) return null;
+  const pem = await res.text();
+  if (!pem.includes("BEGIN CERTIFICATE")) return null;
+
+  if (snsCertCache.size >= 20) {
+    const firstKey = snsCertCache.keys().next().value;
+    if (firstKey) snsCertCache.delete(firstKey);
+  }
+  snsCertCache.set(certUrl, pem);
+  return pem;
+}
+
+export async function verifySnsMessageSignature(
+  payload: Record<string, unknown>,
+  allowedTopicArns?: string[]
+): Promise<{ valid: boolean; reason?: string }> {
+  const certUrl = payload.SigningCertURL;
+  if (!isValidSnsSigningCertUrl(certUrl)) {
+    return { valid: false, reason: "Invalid SNS SigningCertURL" };
+  }
+
+  if (allowedTopicArns && allowedTopicArns.length > 0) {
+    const topicArn = typeof payload.TopicArn === "string" ? payload.TopicArn : "";
+    if (!allowedTopicArns.includes(topicArn)) {
+      return { valid: false, reason: "Unexpected SNS TopicArn" };
+    }
+  }
+
+  const signature = payload.Signature;
+  const sigVersion = String(payload.SignatureVersion || "");
+  if (typeof signature !== "string" || !signature) {
+    return { valid: false, reason: "Missing SNS Signature" };
+  }
+
+  const algo = sigVersion === "2" ? "RSA-SHA256" : sigVersion === "1" ? "RSA-SHA1" : null;
+  if (!algo) {
+    return { valid: false, reason: "Unsupported SNS SignatureVersion" };
+  }
+
+  const canonical = buildSnsCanonicalString(payload);
+  if (!canonical) {
+    return { valid: false, reason: "Malformed SNS payload fields" };
+  }
+
+  try {
+    const pem = await fetchSnsCertPem(certUrl);
+    if (!pem) {
+      return { valid: false, reason: "Failed to fetch SNS signing certificate" };
+    }
+    const verifier = crypto.createVerify(algo);
+    verifier.update(canonical, "utf8");
+    const ok = verifier.verify(pem, signature, "base64");
+    return ok ? { valid: true } : { valid: false, reason: "Invalid SNS cryptographic signature" };
+  } catch {
+    return { valid: false, reason: "SNS signature verification error" };
+  }
+}
+
+export function timingSafeSecretMatch(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export function mapSESEvent(message: SESMessage): {

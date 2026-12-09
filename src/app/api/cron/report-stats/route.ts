@@ -3,6 +3,7 @@ import { collectStandardMetrics, reportStats } from "@/lib/stats-reporter";
 import { collectUmamiMetrics, UMAMI_METRIC_DEFINITIONS } from "@/lib/stats-umami";
 import { collectStripeMetrics, STRIPE_METRIC_DEFINITIONS } from "@/lib/stats-stripe";
 import { customMetrics, metricDefinitions } from "@/config/stats";
+import { timingSafeSecretMatch } from "@/lib/ses-events";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 function checkCron(req: Request): boolean {
   const header = req.headers.get("x-cron-secret") ?? "";
   const expected = process.env.CRON_SECRET ?? "";
-  return !!expected && header === expected;
+  return timingSafeSecretMatch(header, expected);
 }
 
 export async function POST(req: Request) {

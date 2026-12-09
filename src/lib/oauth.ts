@@ -18,7 +18,12 @@ export function getEnabledOAuthProviders(): { github: boolean; google: boolean }
 }
 
 function getStateSecret(): string {
-  return process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET || "baobab-oauth-fallback-secret";
+  const secret = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("NEXTAUTH_SECRET or JWT_SECRET must be configured in production");
+  }
+  return "baobab-oauth-dev-secret";
 }
 
 export function createSignedOAuthState(provider: OAuthProvider): string {

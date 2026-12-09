@@ -1,16 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cors } from "@/lib/middleware";
 import { deliverInboundMessage, parseRawMime } from "@/lib/inboxes";
-import { isValidSnsSubscribeUrl } from "@/lib/ses-events";
+import {
+  isValidSnsSubscribeUrl,
+  timingSafeSecretMatch,
+  verifySnsMessageSignature,
+} from "@/lib/ses-events";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
 }
 
+function getAllowedInboundTopicArns(): string[] {
+  return (process.env.AWS_SNS_INBOUND_TOPIC_ARN || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 /**
  * POST /api/webhooks/inbound
  * Receives live incoming email via:
- *  1. Amazon SES Receipt Rule → Amazon SNS HTTPS Notification (auto-confirms SNS SubscriptionConfirmation!)
+ *  1. Amazon SES Receipt Rule → Amazon SNS HTTPS Notification (cryptographically verified via AWS X.509 cert)
  *  2. Cloudflare Email Workers / custom JSON webhook (`Authorization: Bearer <INBOUND_WEBHOOK_SECRET>` or `?token=...`)
  */
 export async function POST(request: NextRequest) {
@@ -23,6 +34,10 @@ export async function POST(request: NextRequest) {
       if (!isValidSnsSubscribeUrl(payload.SubscribeURL)) {
         return cors(NextResponse.json({ error: "Invalid SNS SubscribeURL" }, { status: 400 }));
       }
+      const sigCheck = await verifySnsMessageSignature(payload, getAllowedInboundTopicArns());
+      if (!sigCheck.valid) {
+        return cors(NextResponse.json({ error: sigCheck.reason || "Invalid SNS signature" }, { status: 401 }));
+      }
       const confirmRes = await fetch(payload.SubscribeURL, { signal: AbortSignal.timeout(10000) });
       return cors(
         NextResponse.json({
@@ -34,6 +49,11 @@ export async function POST(request: NextRequest) {
 
     // 2. Amazon SNS Notification wrapping an SES Inbound Receipt event
     if (payload.Type === "Notification" && typeof payload.Message === "string") {
+      const sigCheck = await verifySnsMessageSignature(payload, getAllowedInboundTopicArns());
+      if (!sigCheck.valid) {
+        return cors(NextResponse.json({ error: sigCheck.reason || "Invalid SNS signature" }, { status: 401 }));
+      }
+
       const sesNotification = JSON.parse(payload.Message) as {
         notificationType?: string;
         mail?: {
@@ -84,10 +104,16 @@ export async function POST(request: NextRequest) {
 
     // 3. Direct JSON / Cloudflare Email Worker Webhook
     const expectedSecret = process.env.INBOUND_WEBHOOK_SECRET || process.env.CRON_SECRET || "";
+    if (!expectedSecret && process.env.NODE_ENV === "production") {
+      return cors(NextResponse.json({ error: "Inbound webhook secret is not configured" }, { status: 503 }));
+    }
     if (expectedSecret) {
       const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
       const queryToken = request.nextUrl.searchParams.get("token") || "";
-      if (bearer !== expectedSecret && queryToken !== expectedSecret) {
+      if (
+        !timingSafeSecretMatch(bearer, expectedSecret) &&
+        !timingSafeSecretMatch(queryToken, expectedSecret)
+      ) {
         return cors(NextResponse.json({ error: "Unauthorized inbound webhook token" }, { status: 401 }));
       }
     }

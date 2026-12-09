@@ -32,7 +32,8 @@ export default function LoginForm() {
     const oauthErr = sp.get("oauth_error");
     if (oauthErr) setError(oauthErr);
 
-    const oauthToken = sp.get("oauth_token");
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const oauthToken = hashParams.get("oauth_token") || sp.get("oauth_token");
     if (oauthToken) {
       api.setToken(oauthToken);
       window.history.replaceState({}, "", "/login");

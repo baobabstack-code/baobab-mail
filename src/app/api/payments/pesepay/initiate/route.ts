@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   ensurePesepayTable,
   getPlanUpgradeAmountUsd,
@@ -19,8 +20,12 @@ const initiateSchema = z.object({
   plan: z.enum(["pro", "scale"]).optional(),
   orderId: z.string().uuid().optional(),
   mode: z.enum(["embedded", "seamless"]).default("embedded"),
-  paymentMethodCode: z.string().optional(),
-  phoneNumber: z.string().optional(),
+  paymentMethodCode: z.enum(["PZW211", "PZW212", "PZW216"]).optional(),
+  phoneNumber: z
+    .string()
+    .regex(/^[0-9+\s-]{7,18}$/, "Enter a valid mobile number")
+    .optional()
+    .or(z.literal("")),
 });
 
 export async function OPTIONS() {
@@ -40,6 +45,9 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const limited = enforceRateLimit(request, { bucket: "payments:pesepay:initiate", limit: 15, windowMs: 10 * 60_000 });
+  if (limited) return cors(limited);
+
   const auth = await resolveRequestAuth(request);
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));

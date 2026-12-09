@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   ensurePesepayTable,
   isPesepayTerminalStatus,
@@ -14,6 +15,9 @@ export async function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
+  const limited = enforceRateLimit(request, { bucket: "payments:pesepay:status", limit: 60, windowMs: 5 * 60_000 });
+  if (limited) return cors(limited);
+
   const auth = await resolveRequestAuth(request);
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));

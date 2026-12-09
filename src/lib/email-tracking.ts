@@ -3,7 +3,12 @@ import { query } from "./database";
 import { dispatchOutboundWebhooks } from "./outbound-webhooks";
 
 function getTrackingSecret(): string {
-  return process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET || "baobab-tracking-fallback-secret";
+  const secret = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("NEXTAUTH_SECRET or JWT_SECRET must be configured in production");
+  }
+  return "baobab-tracking-dev-secret";
 }
 
 export function signTrackingToken(kind: "open" | "click", emailLogId: string, url = ""): string {

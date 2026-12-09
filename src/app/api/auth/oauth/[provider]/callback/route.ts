@@ -30,7 +30,7 @@ export async function GET(
   try {
     const profile = await exchangeOAuthCodeForProfile(provider, code, baseUrl);
     const { token } = await findOrCreateOAuthUser(profile.email, profile.name);
-    const response = NextResponse.redirect(`${baseUrl}/login?oauth_token=${encodeURIComponent(token)}`);
+    const response = NextResponse.redirect(`${baseUrl}/login#oauth_token=${encodeURIComponent(token)}`);
     response.cookies.delete(`baobab_oauth_state_${provider}`);
     return response;
   } catch (err: unknown) {
