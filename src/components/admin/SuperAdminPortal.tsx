@@ -87,6 +87,8 @@ interface AdminUserRow {
   plan: "free" | "pro" | "scale" | "enterprise";
   email_verified: boolean;
   is_admin: boolean;
+  custom_monthly_limit?: number | null;
+  is_suspended?: boolean;
   created_at: string;
   domain_count: number;
   inbox_count: number;
@@ -118,10 +120,18 @@ interface PlatformSettings {
   github_oauth_enabled: boolean;
   google_oauth_enabled: boolean;
   free_monthly_limit: number;
+  free_daily_limit: number;
   free_domain_limit: number;
   free_inbox_limit: number;
+  free_contact_limit: number;
   pro_price_usd: number;
+  pro_monthly_limit: number;
+  pro_domain_limit: number;
+  pro_inbox_limit: number;
+  pro_contact_limit: number;
   scale_price_usd: number;
+  scale_monthly_limit: number;
+  scale_contact_limit: number;
 }
 
 interface AuditLogRow {
@@ -242,6 +252,55 @@ export default function SuperAdminPortal() {
       if (!res.ok) throw new Error("Failed to update verification status");
       setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, email_verified: next } : u)));
       notify.success(next ? "Account verified" : "Verification revoked", targetUser.email);
+    } catch (err) {
+      notify.error("Update failed", errorMessage(err));
+    }
+  };
+
+  const handleToggleSuspend = async (targetUser: AdminUserRow) => {
+    const next = !targetUser.is_suspended;
+    try {
+      const res = await fetch(`/api/admin/users/${targetUser.id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ is_suspended: next }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to update suspension status");
+      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, is_suspended: next } : u)));
+      notify.success(next ? "Account suspended" : "Account reactivated", targetUser.email);
+    } catch (err) {
+      notify.error("Update failed", errorMessage(err));
+    }
+  };
+
+  const handleSetCustomLimit = async (targetUser: AdminUserRow) => {
+    const raw = window.prompt(
+      `Set custom monthly email limit for ${targetUser.email} (leave blank to reset to plan default):`,
+      targetUser.custom_monthly_limit ? String(targetUser.custom_monthly_limit) : ""
+    );
+    if (raw === null) return;
+    const trimmed = raw.trim();
+    const customLimit = trimmed === "" ? null : Number(trimmed);
+    if (customLimit !== null && (!Number.isInteger(customLimit) || customLimit < 10)) {
+      notify.error("Invalid limit", "Enter a whole number >= 10, or leave blank for plan default.");
+      return;
+    }
+    try {
+      const res = await fetch(`/api/admin/users/${targetUser.id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ custom_monthly_limit: customLimit }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to set custom limit");
+      setUsers((prev) =>
+        prev.map((u) => (u.id === targetUser.id ? { ...u, custom_monthly_limit: customLimit } : u))
+      );
+      notify.success(
+        customLimit ? `Custom limit: ${customLimit.toLocaleString()}/mo` : "Reset to plan default",
+        targetUser.email
+      );
     } catch (err) {
       notify.error("Update failed", errorMessage(err));
     }
@@ -688,19 +747,31 @@ export default function SuperAdminPortal() {
                                 </div>
                               </td>
                               <td>
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleVerified(u)}
-                                  style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}
-                                  title="Click to toggle verified status"
-                                >
-                                  <Badge tone={u.email_verified ? "success" : "warning"}>
-                                    {u.email_verified ? "Verified" : "Unverified"}
-                                  </Badge>
-                                </button>
+                                <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleVerified(u)}
+                                    style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}
+                                    title="Click to toggle verified status"
+                                  >
+                                    <Badge tone={u.email_verified ? "success" : "warning"}>
+                                      {u.email_verified ? "Verified" : "Unverified"}
+                                    </Badge>
+                                  </button>
+                                  {u.is_suspended ? <Badge tone="danger">Suspended</Badge> : null}
+                                  {u.custom_monthly_limit ? (
+                                    <Badge tone="info">{u.custom_monthly_limit.toLocaleString()}/mo</Badge>
+                                  ) : null}
+                                </div>
                               </td>
                               <td style={{ textAlign: "right" }}>
-                                <div style={{ display: "inline-flex", gap: 6 }}>
+                                <div style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                                  <Button variant="secondary" size="sm" onClick={() => handleSetCustomLimit(u)}>
+                                    Limit
+                                  </Button>
+                                  <Button variant="secondary" size="sm" onClick={() => handleToggleSuspend(u)}>
+                                    {u.is_suspended ? "Unsuspend" : "Suspend"}
+                                  </Button>
                                   <Button variant="secondary" size="sm" onClick={() => openAssignRoles(u)}>
                                     <KeyRound size={12} /> Roles
                                   </Button>
@@ -848,58 +919,155 @@ export default function SuperAdminPortal() {
                   </PanelCard>
 
                   <PanelCard>
-                    <div style={{ marginBottom: 14 }}>
-                      <div style={{ fontWeight: 600, fontSize: 15 }}>Default Plan Quotas &amp; Pricing</div>
+                    <div style={{ marginBottom: 16 }}>
+                      <div style={{ fontWeight: 600, fontSize: 15 }}>Live Plan Pricing &amp; Quotas (Takes Effect Immediately)</div>
                       <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
-                        Adjust default Free plan limits and Pro/Scale USD pricing references.
+                        Changes here immediately update live Pesepay checkout prices and real-time sending/domain/inbox/contact limits across the platform.
                       </div>
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
-                      <Field label="Free Emails / Month">
-                        <input
-                          type="number"
-                          className="rs-input rs-mono"
-                          value={settings.free_monthly_limit}
-                          onChange={(e) => setSettings((s) => (s ? { ...s, free_monthly_limit: Number(e.target.value) } : s))}
-                        />
-                      </Field>
-                      <Field label="Free Domains Limit">
-                        <input
-                          type="number"
-                          className="rs-input rs-mono"
-                          value={settings.free_domain_limit}
-                          onChange={(e) => setSettings((s) => (s ? { ...s, free_domain_limit: Number(e.target.value) } : s))}
-                        />
-                      </Field>
-                      <Field label="Free Inboxes Limit">
-                        <input
-                          type="number"
-                          className="rs-input rs-mono"
-                          value={settings.free_inbox_limit}
-                          onChange={(e) => setSettings((s) => (s ? { ...s, free_inbox_limit: Number(e.target.value) } : s))}
-                        />
-                      </Field>
-                      <Field label="Pro Price (USD/mo)">
-                        <input
-                          type="number"
-                          className="rs-input rs-mono"
-                          value={settings.pro_price_usd}
-                          onChange={(e) => setSettings((s) => (s ? { ...s, pro_price_usd: Number(e.target.value) } : s))}
-                        />
-                      </Field>
-                      <Field label="Scale Price (USD/mo)">
-                        <input
-                          type="number"
-                          className="rs-input rs-mono"
-                          value={settings.scale_price_usd}
-                          onChange={(e) => setSettings((s) => (s ? { ...s, scale_price_usd: Number(e.target.value) } : s))}
-                        />
-                      </Field>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
+                      {/* FREE TIER */}
+                      <div style={{ padding: 14, borderRadius: 12, border: "1px solid var(--border-subtle)", background: "var(--bg-subtle)", display: "flex", flexDirection: "column", gap: 10 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <strong style={{ fontSize: 14 }}>Free Plan</strong>
+                          <Badge tone="neutral">$0 / mo</Badge>
+                        </div>
+                        <Field label="Monthly Emails">
+                          <input
+                            type="number"
+                            className="rs-input rs-mono"
+                            value={settings.free_monthly_limit}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, free_monthly_limit: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                        <Field label="Daily Email Cap">
+                          <input
+                            type="number"
+                            className="rs-input rs-mono"
+                            value={settings.free_daily_limit}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, free_daily_limit: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                          <Field label="Domains">
+                            <input
+                              type="number"
+                              className="rs-input rs-mono"
+                              value={settings.free_domain_limit}
+                              onChange={(e) => setSettings((s) => (s ? { ...s, free_domain_limit: Number(e.target.value) } : s))}
+                            />
+                          </Field>
+                          <Field label="Inboxes">
+                            <input
+                              type="number"
+                              className="rs-input rs-mono"
+                              value={settings.free_inbox_limit}
+                              onChange={(e) => setSettings((s) => (s ? { ...s, free_inbox_limit: Number(e.target.value) } : s))}
+                            />
+                          </Field>
+                        </div>
+                        <Field label="Audience Contacts">
+                          <input
+                            type="number"
+                            className="rs-input rs-mono"
+                            value={settings.free_contact_limit}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, free_contact_limit: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                      </div>
+
+                      {/* PRO TIER */}
+                      <div style={{ padding: 14, borderRadius: 12, border: "1px solid var(--border-subtle)", background: "var(--bg-subtle)", display: "flex", flexDirection: "column", gap: 10 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <strong style={{ fontSize: 14 }}>Pro Plan</strong>
+                          <Badge tone="info">Live Pesepay Price</Badge>
+                        </div>
+                        <Field label="Price (USD / month)">
+                          <input
+                            type="number"
+                            step="0.01"
+                            className="rs-input rs-mono"
+                            value={settings.pro_price_usd}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, pro_price_usd: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                        <Field label="Monthly Emails">
+                          <input
+                            type="number"
+                            className="rs-input rs-mono"
+                            value={settings.pro_monthly_limit}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, pro_monthly_limit: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                          <Field label="Domains">
+                            <input
+                              type="number"
+                              className="rs-input rs-mono"
+                              value={settings.pro_domain_limit}
+                              onChange={(e) => setSettings((s) => (s ? { ...s, pro_domain_limit: Number(e.target.value) } : s))}
+                            />
+                          </Field>
+                          <Field label="Inboxes">
+                            <input
+                              type="number"
+                              className="rs-input rs-mono"
+                              value={settings.pro_inbox_limit}
+                              onChange={(e) => setSettings((s) => (s ? { ...s, pro_inbox_limit: Number(e.target.value) } : s))}
+                            />
+                          </Field>
+                        </div>
+                        <Field label="Audience Contacts">
+                          <input
+                            type="number"
+                            className="rs-input rs-mono"
+                            value={settings.pro_contact_limit}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, pro_contact_limit: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                      </div>
+
+                      {/* SCALE TIER */}
+                      <div style={{ padding: 14, borderRadius: 12, border: "1px solid var(--border-subtle)", background: "var(--bg-subtle)", display: "flex", flexDirection: "column", gap: 10 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <strong style={{ fontSize: 14 }}>Scale Plan</strong>
+                          <Badge tone="success">Live Pesepay Price</Badge>
+                        </div>
+                        <Field label="Price (USD / month)">
+                          <input
+                            type="number"
+                            step="0.01"
+                            className="rs-input rs-mono"
+                            value={settings.scale_price_usd}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, scale_price_usd: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                        <Field label="Monthly Emails">
+                          <input
+                            type="number"
+                            className="rs-input rs-mono"
+                            value={settings.scale_monthly_limit}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, scale_monthly_limit: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                        <Field label="Audience Contacts">
+                          <input
+                            type="number"
+                            className="rs-input rs-mono"
+                            value={settings.scale_contact_limit}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, scale_contact_limit: Number(e.target.value) } : s))}
+                          />
+                        </Field>
+                        <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
+                          Scale includes Unlimited domains &amp; inboxes and 180-day log retention.
+                        </div>
+                      </div>
                     </div>
 
                     <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
                       <Button type="submit" variant="primary" loading={savingSettings}>
-                        <CheckCircle2 size={14} /> Save Live Platform Settings
+                        <CheckCircle2 size={14} /> Save Live Prices, Limits &amp; Flags
                       </Button>
                     </div>
                   </PanelCard>

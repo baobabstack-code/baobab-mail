@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
     }
 
     const res = await query(
-      `SELECT u.id, u.email, u.name, u.plan, u.subscription_status, u.email_verified, u.is_admin, u.created_at,
+      `SELECT u.id, u.email, u.name, u.plan, u.subscription_status, u.email_verified, u.is_admin,
+              u.custom_monthly_limit, COALESCE(u.is_suspended, FALSE) AS is_suspended, u.created_at,
               COALESCE(d.domain_count, 0)::int AS domain_count,
               COALESCE(i.inbox_count, 0)::int AS inbox_count,
               COALESCE(e.emails_30d, 0)::int AS emails_30d,

@@ -12,6 +12,7 @@ import {
   makePesepaySeamlessPayment,
 } from "@/lib/pesepay";
 import { site } from "@/config/site";
+import { getEffectivePlans } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +84,8 @@ export async function POST(request: NextRequest) {
         return cors(NextResponse.json({ error: "Select a plan (pro or scale) to upgrade." }, { status: 400 }));
       }
       targetPlan = body.plan;
-      amount = getPlanUpgradeAmountUsd(body.plan);
+      const effectivePlans = await getEffectivePlans();
+      amount = effectivePlans[body.plan]?.priceMonthly ?? getPlanUpgradeAmountUsd(body.plan);
       reasonForPayment = `${site.name} ${body.plan === "scale" ? "Scale" : "Pro"} Plan Monthly`;
       returnPath = "/dashboard";
     } else {

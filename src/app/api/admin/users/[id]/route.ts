@@ -9,6 +9,8 @@ const patchUserSchema = z.object({
   plan: z.enum(["free", "pro", "scale", "enterprise"]).optional(),
   email_verified: z.boolean().optional(),
   is_admin: z.boolean().optional(),
+  custom_monthly_limit: z.number().int().min(10).max(50_000_000).nullable().optional(),
+  is_suspended: z.boolean().optional(),
   role_ids: z.array(z.string().uuid()).optional(),
 });
 
@@ -30,24 +32,44 @@ export async function PATCH(
   try {
     const body = patchUserSchema.parse(await request.json());
 
-    const existing = await query("SELECT id, email, plan, email_verified, is_admin FROM users WHERE id = $1 LIMIT 1", [id]);
+    const existing = await query(
+      "SELECT id, email, plan, email_verified, is_admin, custom_monthly_limit, COALESCE(is_suspended, FALSE) AS is_suspended FROM users WHERE id = $1 LIMIT 1",
+      [id]
+    );
     if (existing.rows.length === 0) {
       return cors(NextResponse.json({ error: "User not found" }, { status: 404 }));
     }
-    const target = existing.rows[0] as { id: string; email: string; plan: string; email_verified: boolean; is_admin: boolean };
+    const target = existing.rows[0] as {
+      id: string;
+      email: string;
+      plan: string;
+      email_verified: boolean;
+      is_admin: boolean;
+      custom_monthly_limit: number | null;
+      is_suspended: boolean;
+    };
+
+    if (body.is_suspended && isSuperAdminEmail(target.email)) {
+      return cors(NextResponse.json({ error: "Cannot suspend a Super Admin account" }, { status: 400 }));
+    }
 
     const nextPlan = body.plan ?? target.plan;
     const nextVerified = body.email_verified !== undefined ? body.email_verified : target.email_verified;
     const nextAdmin = body.is_admin !== undefined ? body.is_admin : target.is_admin;
+    const nextCustomLimit =
+      body.custom_monthly_limit !== undefined ? body.custom_monthly_limit : target.custom_monthly_limit;
+    const nextSuspended = body.is_suspended !== undefined ? body.is_suspended : target.is_suspended;
 
     await query(
       `UPDATE users
           SET plan = $1,
               email_verified = $2,
               is_admin = $3,
-              subscription_status = CASE WHEN $1 IN ('pro', 'scale', 'enterprise') THEN 'active' ELSE subscription_status END
-        WHERE id = $4`,
-      [nextPlan, nextVerified, nextAdmin, id]
+              custom_monthly_limit = $4,
+              is_suspended = $5,
+              subscription_status = CASE WHEN $5 = TRUE THEN 'suspended' WHEN $1 IN ('pro', 'scale', 'enterprise') THEN 'active' ELSE subscription_status END
+        WHERE id = $6`,
+      [nextPlan, nextVerified, nextAdmin, nextCustomLimit, nextSuspended, id]
     );
 
     if (body.role_ids !== undefined) {

@@ -31,10 +31,18 @@ export interface PlatformSettingsMap {
   github_oauth_enabled: boolean;
   google_oauth_enabled: boolean;
   free_monthly_limit: number;
+  free_daily_limit: number;
   free_domain_limit: number;
   free_inbox_limit: number;
+  free_contact_limit: number;
   pro_price_usd: number;
+  pro_monthly_limit: number;
+  pro_domain_limit: number;
+  pro_inbox_limit: number;
+  pro_contact_limit: number;
   scale_price_usd: number;
+  scale_monthly_limit: number;
+  scale_contact_limit: number;
 }
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsMap = {
@@ -46,16 +54,27 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsMap = {
   github_oauth_enabled: true,
   google_oauth_enabled: true,
   free_monthly_limit: 3500,
+  free_daily_limit: 150,
   free_domain_limit: 5,
   free_inbox_limit: 5,
+  free_contact_limit: 1000,
   pro_price_usd: 15,
+  pro_monthly_limit: 75000,
+  pro_domain_limit: 25,
+  pro_inbox_limit: 25,
+  pro_contact_limit: 25000,
   scale_price_usd: 49,
+  scale_monthly_limit: 250000,
+  scale_contact_limit: 100000,
 };
 
 let tablesReady = false;
 
 export async function ensureAdminPortalTables(): Promise<void> {
   if (tablesReady) return;
+
+  await query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_monthly_limit INTEGER`).catch(() => {});
+  await query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_suspended BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {});
 
   await query(`
     CREATE TABLE IF NOT EXISTS admin_roles (

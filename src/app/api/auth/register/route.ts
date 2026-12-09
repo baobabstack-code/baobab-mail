@@ -7,6 +7,7 @@ import { isSuperAdminEmail } from "@/lib/superadmin";
 import { sendWelcomeAccountEmail } from "@/lib/transactional-auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { isDisposableEmail } from "@/lib/reputation-guard";
+import { getPlatformSettings } from "@/lib/admin-portal";
 import { site } from "@/config/site";
 
 const registerSchema = z.object({
@@ -20,10 +21,18 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   try {
+    const platformSettings = await getPlatformSettings().catch(() => null);
+    if (platformSettings && platformSettings.signups_enabled === false) {
+      return NextResponse.json(
+        { error: "New account registrations are temporarily paused. Please contact support@baobabmail.dev." },
+        { status: 503 }
+      );
+    }
+
     const body = registerSchema.parse(await request.json());
     const email = body.email.trim().toLowerCase();
 
-    if (isDisposableEmail(email)) {
+    if ((!platformSettings || platformSettings.block_disposable_signups !== false) && isDisposableEmail(email)) {
       return NextResponse.json(
         { error: "Disposable or temporary email addresses are not permitted. Please sign up with a permanent email." },
         { status: 400 }

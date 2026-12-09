@@ -8,6 +8,8 @@ import {
   updatePlatformSettings,
 } from "@/lib/admin-portal";
 
+import { invalidateEffectivePlansCache } from "@/lib/plans";
+
 const patchSettingsSchema = z.object({
   signups_enabled: z.boolean().optional(),
   block_disposable_signups: z.boolean().optional(),
@@ -16,11 +18,19 @@ const patchSettingsSchema = z.object({
   pesepay_enabled: z.boolean().optional(),
   github_oauth_enabled: z.boolean().optional(),
   google_oauth_enabled: z.boolean().optional(),
-  free_monthly_limit: z.number().int().min(100).max(1_000_000).optional(),
-  free_domain_limit: z.number().int().min(1).max(100).optional(),
-  free_inbox_limit: z.number().int().min(1).max(100).optional(),
+  free_monthly_limit: z.number().int().min(50).max(1_000_000).optional(),
+  free_daily_limit: z.number().int().min(10).max(100_000).optional(),
+  free_domain_limit: z.number().int().min(1).max(500).optional(),
+  free_inbox_limit: z.number().int().min(1).max(500).optional(),
+  free_contact_limit: z.number().int().min(50).max(1_000_000).optional(),
   pro_price_usd: z.number().min(1).max(999).optional(),
+  pro_monthly_limit: z.number().int().min(1000).max(5_000_000).optional(),
+  pro_domain_limit: z.number().int().min(1).max(1000).optional(),
+  pro_inbox_limit: z.number().int().min(1).max(1000).optional(),
+  pro_contact_limit: z.number().int().min(100).max(5_000_000).optional(),
   scale_price_usd: z.number().min(1).max(9999).optional(),
+  scale_monthly_limit: z.number().int().min(5000).max(20_000_000).optional(),
+  scale_contact_limit: z.number().int().min(1000).max(20_000_000).optional(),
 });
 
 export async function OPTIONS() {
@@ -51,6 +61,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const updates = patchSettingsSchema.parse(await request.json());
     const saved = await updatePlatformSettings(updates, actor.email);
+    invalidateEffectivePlansCache();
 
     await recordAdminAudit({
       actorUserId: actor.userId,

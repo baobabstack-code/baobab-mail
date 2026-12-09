@@ -95,6 +95,63 @@ export function normalizePlanTier(raw: unknown): PlanTier {
   return "free";
 }
 
+let cachedEffectivePlans: { data: Record<PlanTier, PlanSpec>; expiresAt: number } | null = null;
+
+export function invalidateEffectivePlansCache(): void {
+  cachedEffectivePlans = null;
+}
+
+/**
+ * Returns live plan specs merged with any Super Admin price/limit overrides stored in `platform_settings`.
+ * Cached briefly (15s) to keep hot-path sends fast; invalidated immediately on Super Admin save.
+ */
+export async function getEffectivePlans(): Promise<Record<PlanTier, PlanSpec>> {
+  const now = Date.now();
+  if (cachedEffectivePlans && cachedEffectivePlans.expiresAt > now) {
+    return cachedEffectivePlans.data;
+  }
+
+  const next: Record<PlanTier, PlanSpec> = {
+    free: { ...PLANS.free },
+    pro: { ...PLANS.pro },
+    scale: { ...PLANS.scale },
+    enterprise: { ...PLANS.enterprise },
+  };
+
+  try {
+    const res = await query("SELECT key, value FROM platform_settings");
+    const map = new Map<string, unknown>();
+    for (const row of res.rows as Array<{ key: string; value: unknown }>) {
+      map.set(row.key, row.value);
+    }
+    const num = (k: string, fallback: number): number => {
+      const v = Number(map.get(k));
+      return Number.isFinite(v) && v > 0 ? v : fallback;
+    };
+
+    next.free.monthlyEmailLimit = num("free_monthly_limit", next.free.monthlyEmailLimit ?? 3500);
+    next.free.dailyEmailLimit = num("free_daily_limit", next.free.dailyEmailLimit ?? 150);
+    next.free.domainLimit = num("free_domain_limit", next.free.domainLimit ?? 5);
+    next.free.inboxLimit = num("free_inbox_limit", next.free.inboxLimit ?? 5);
+    next.free.contactLimit = num("free_contact_limit", next.free.contactLimit ?? 1000);
+
+    next.pro.priceMonthly = num("pro_price_usd", next.pro.priceMonthly ?? 15);
+    next.pro.monthlyEmailLimit = num("pro_monthly_limit", next.pro.monthlyEmailLimit ?? 75000);
+    next.pro.domainLimit = num("pro_domain_limit", next.pro.domainLimit ?? 25);
+    next.pro.inboxLimit = num("pro_inbox_limit", next.pro.inboxLimit ?? 25);
+    next.pro.contactLimit = num("pro_contact_limit", next.pro.contactLimit ?? 25000);
+
+    next.scale.priceMonthly = num("scale_price_usd", next.scale.priceMonthly ?? 49);
+    next.scale.monthlyEmailLimit = num("scale_monthly_limit", next.scale.monthlyEmailLimit ?? 250000);
+    next.scale.contactLimit = num("scale_contact_limit", next.scale.contactLimit ?? 100000);
+  } catch {
+    // Table may not exist yet in tests or fresh DB — fall back cleanly to static PLANS
+  }
+
+  cachedEffectivePlans = { data: next, expiresAt: now + 15_000 };
+  return next;
+}
+
 export async function getWorkspaceUsage(userId: string): Promise<WorkspaceUsage> {
   const startOfMonth = new Date();
   startOfMonth.setUTCDate(1);
@@ -103,12 +160,20 @@ export async function getWorkspaceUsage(userId: string): Promise<WorkspaceUsage>
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
 
-  const [userRes, monthRes, dayRes, domRes, contactRes] = await Promise.all([
+  const [effectivePlans, userRes, monthRes, dayRes, domRes, contactRes] = await Promise.all([
+    getEffectivePlans(),
     query(
-      `SELECT email, plan, subscription_status, current_period_end, stripe_customer_id
+      `SELECT email, plan, subscription_status, current_period_end, stripe_customer_id,
+              custom_monthly_limit, is_suspended
          FROM users WHERE id = $1 LIMIT 1`,
       [userId]
-    ).catch(() => ({ rows: [{}] })),
+    ).catch(() =>
+      query(
+        `SELECT email, plan, subscription_status, current_period_end, stripe_customer_id
+           FROM users WHERE id = $1 LIMIT 1`,
+        [userId]
+      ).catch(() => ({ rows: [{}] }))
+    ),
     query(
       `SELECT COUNT(*)::int AS count
          FROM email_logs el
@@ -141,11 +206,18 @@ export async function getWorkspaceUsage(userId: string): Promise<WorkspaceUsage>
     subscription_status?: string;
     current_period_end?: string | null;
     stripe_customer_id?: string | null;
+    custom_monthly_limit?: number | null;
+    is_suspended?: boolean;
   };
 
   const superAdmin = isSuperAdminEmail(u.email);
   const tier = superAdmin ? "enterprise" : normalizePlanTier(u.plan);
-  const plan = superAdmin ? SUPER_ADMIN_PLAN : PLANS[tier];
+  const basePlan = superAdmin ? SUPER_ADMIN_PLAN : effectivePlans[tier];
+  const plan: PlanSpec =
+    !superAdmin && u.custom_monthly_limit && Number(u.custom_monthly_limit) > 0
+      ? { ...basePlan, monthlyEmailLimit: Number(u.custom_monthly_limit) }
+      : basePlan;
+
   const emailsThisMonth = Number(monthRes.rows[0]?.count ?? 0);
   const emailsToday = Number(dayRes.rows[0]?.count ?? 0);
   const domainsCount = Number(domRes.rows[0]?.count ?? 0);
@@ -161,7 +233,7 @@ export async function getWorkspaceUsage(userId: string): Promise<WorkspaceUsage>
   return {
     plan,
     isSuperAdmin: superAdmin,
-    subscriptionStatus: superAdmin ? "unlimited" : u.subscription_status || "active",
+    subscriptionStatus: superAdmin ? "unlimited" : u.is_suspended ? "suspended" : u.subscription_status || "active",
     currentPeriodEnd: superAdmin ? null : u.current_period_end || null,
     hasStripeCustomer: Boolean(u.stripe_customer_id),
     emailsThisMonth,
@@ -185,6 +257,14 @@ export async function assertCanSendEmails(userId: string, count = 1): Promise<vo
   if (process.env.ENFORCE_PLAN_QUOTAS === "false") return;
   if (await isSuperAdminUser(userId)) return;
 
+  const usage = await getWorkspaceUsage(userId);
+  if (usage.isSuperAdmin) return;
+  if (usage.subscriptionStatus === "suspended") {
+    throw new QuotaExceededError(
+      "This workspace has been temporarily suspended by platform administration. Please contact support@baobabmail.dev."
+    );
+  }
+
   if (process.env.REQUIRE_EMAIL_VERIFICATION !== "false") {
     const vRes = await query("SELECT email_verified FROM users WHERE id = $1 LIMIT 1", [userId]).catch(() => ({
       rows: [{ email_verified: true }],
@@ -201,8 +281,6 @@ export async function assertCanSendEmails(userId: string, count = 1): Promise<vo
     throw new QuotaExceededError(reputation.reason);
   }
 
-  const usage = await getWorkspaceUsage(userId);
-  if (usage.isSuperAdmin) return;
   const { plan } = usage;
 
   if (plan.dailyEmailLimit !== null && usage.emailsToday + count > plan.dailyEmailLimit) {
