@@ -5,7 +5,7 @@ import { checkDomainVerification, getDomainById, type DNSRecord } from "@/lib/do
 import { autoConfigureDnsRecords, checkLiveDnsRecords, type DnsProviderId } from "@/lib/dns-providers";
 
 const autoDnsSchema = z.object({
-  provider: z.enum(["cloudflare", "vercel", "godaddy", "hostinger", "porkbun"]),
+  provider: z.enum(["cloudflare", "vercel", "godaddy", "hostinger", "porkbun", "namecom"]),
   apiToken: z.string().optional(),
   apiKey: z.string().optional(),
   apiSecret: z.string().optional(),

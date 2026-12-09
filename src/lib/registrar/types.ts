@@ -115,7 +115,7 @@ export interface RegistrarTldCatalogueItem {
 }
 
 export interface RegistrarProvider {
-  readonly name: "mock" | "dna";
+  readonly name: "mock" | "dna" | "namecom";
   readonly mode: RegistrarMode;
 
   checkAvailability(domains: string[]): Promise<DomainAvailabilityResult[]>;

@@ -2,26 +2,35 @@ import { query } from "@/lib/database";
 import { isSuperAdminEmail } from "@/lib/superadmin";
 import { DnaRegistrarProvider } from "./dna-provider";
 import { MockRegistrarProvider } from "./mock-provider";
+import { NameComRegistrarProvider } from "./namecom-provider";
 import type { RegistrarProvider } from "./types";
 
 export * from "./types";
 export { MockRegistrarProvider } from "./mock-provider";
 export { DnaRegistrarProvider } from "./dna-provider";
+export { NameComRegistrarProvider } from "./namecom-provider";
 
 /**
  * Returns the active RegistrarProvider.
- * Uses `DnaRegistrarProvider` (defaulting to OTE test environment) when
- * `REGISTRAR_PROVIDER=dna` and both `DNA_API_KEY` + `DNA_RESELLER_ID` are set;
- * otherwise safely falls back to `MockRegistrarProvider` so Beta testing never spends real money.
+ * Supports `REGISTRAR_PROVIDER=namecom` (name.com Core API v1),
+ * `REGISTRAR_PROVIDER=dna` (DomainNameAPI REST API v1),
+ * and safely falls back to `MockRegistrarProvider` when no live credentials are configured.
  */
 export function getRegistrarProvider(): RegistrarProvider {
   const configured = (process.env.REGISTRAR_PROVIDER || "").trim().toLowerCase();
   const hasDnaCreds = Boolean(process.env.DNA_API_KEY && process.env.DNA_RESELLER_ID);
+  const hasNameComCreds = Boolean(process.env.NAMECOM_USERNAME && process.env.NAMECOM_API_TOKEN);
 
+  if (configured === "namecom" && hasNameComCreds) {
+    return new NameComRegistrarProvider();
+  }
   if (configured === "dna" || (configured === "" && hasDnaCreds)) {
     if (hasDnaCreds) {
       return new DnaRegistrarProvider();
     }
+  }
+  if (configured === "" && hasNameComCreds) {
+    return new NameComRegistrarProvider();
   }
   return new MockRegistrarProvider();
 }

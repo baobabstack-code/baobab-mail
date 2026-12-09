@@ -29,7 +29,9 @@ Production architecture for **Baobab Mail** (`https://baobabmail.dev`) runs on *
 | `PESEPAY_INTEGRATION_KEY` / `PESEPAY_ENCRYPTION_KEY` | Enables embedded Pesepay Checkout (EcoCash, O'mari, InnBucks, Visa, Mastercard, Zimswitch) for Pro/Scale upgrades and domain purchases |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Enables Continue with GitHub OAuth 2.0 login |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Enables Continue with Google OAuth 2.0 login |
-| `REGISTRAR_PROVIDER` | `dna` (DomainNameAPI) or `mock` (default zero-cost sandbox) |
+| `REGISTRAR_PROVIDER` | `namecom` (name.com Core API v1), `dna` (DomainNameAPI), or `mock` (default sandbox) |
+| `NAMECOM_USERNAME` / `NAMECOM_API_TOKEN` | name.com Core API v1 HTTP Basic Auth credentials (append `-test` to username for sandbox) |
+| `NAMECOM_API_BASE_URL` | `https://api.dev.name.com` (sandbox, default) or `https://api.name.com` (live) |
 | `DNA_API_BASE_URL` | `https://ote.domainresellerapi.com` (test) or `https://api.domainresellerapi.com` (live) |
 | `DNA_API_KEY` | DomainNameAPI key matching `DNA_API_BASE_URL` (OTE and Live keys are separate) |
 | `DNA_RESELLER_ID` | DomainNameAPI reseller GUID (`__reseller` header) |

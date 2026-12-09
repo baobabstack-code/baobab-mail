@@ -292,10 +292,27 @@ export function identifyProviderFromNameservers(
 
   if (joined.includes("name.com")) {
     return build("namecom", "Name.com", `https://www.name.com/account/domain/details/${encodeURIComponent(apex)}#dns`, {
-      supportsAutoSync: false,
+      supportsAutoSync: true,
+      tokenHelpUrl: "https://www.name.com/account/settings/api",
+      credentialFields: [
+        {
+          key: "apiKey",
+          label: "Name.com Username",
+          placeholder: "your-namecom-username",
+          required: true,
+          hint: "Your Name.com account username (append -test for sandbox).",
+        },
+        {
+          key: "apiToken",
+          label: "Name.com API Token",
+          placeholder: "Paste your Name.com API token",
+          required: true,
+          hint: "Generate in Account Settings → Security → API Tokens.",
+        },
+      ],
       guideSteps: [
-        "Open Name.com → My Domains → " + apex + " → Manage DNS Records.",
-        "Paste the Short / Relative Host names and click Add Record.",
+        "Open Name.com → Account Settings → Security → API Tokens to copy your Username & API Token for 1-click Auto-DNS.",
+        "Or open My Domains → " + apex + " → Manage DNS Records and paste each Short / Relative Host name manually.",
       ],
     });
   }
@@ -727,6 +744,94 @@ export async function autoConfigureDnsRecords(opts: {
       const json = (await res.json().catch(() => ({}))) as { status?: string; message?: string };
       if (res.ok && json.status === "SUCCESS") {
         result.created++;
+      } else if (/already exists|duplicate/i.test(json.message || "")) {
+        result.skipped++;
+      } else {
+        result.failed.push({
+          name: rel,
+          type,
+          error: json.message || `HTTP ${res.status}`,
+        });
+      }
+    }
+    return result;
+  }
+
+  if (opts.provider === "namecom") {
+    const username = (opts.apiKey || process.env.NAMECOM_USERNAME || "").trim();
+    const token = (opts.apiToken || process.env.NAMECOM_API_TOKEN || "").trim();
+    if (!username || !token) {
+      throw new Error("Name.com Username and API Token are required.");
+    }
+    const baseUrl = (
+      username.endsWith("-test")
+        ? "https://api.dev.name.com"
+        : process.env.NAMECOM_API_BASE_URL || "https://api.name.com"
+    ).replace(/\/+$/, "");
+
+    const headers = {
+      Authorization: `Basic ${Buffer.from(`${username}:${token}`).toString("base64")}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+
+    // Fetch existing records so we skip exact duplicates idempotently
+    const existingRes = await fetch(
+      `${baseUrl}/core/v1/domains/${encodeURIComponent(apex)}/records`,
+      { headers, signal: AbortSignal.timeout(12000) }
+    );
+    const existingJson = (await existingRes.json().catch(() => ({}))) as {
+      records?: Array<{ host?: string; type?: string; answer?: string }>;
+      message?: string;
+    };
+    if (!existingRes.ok) {
+      throw new Error(
+        existingJson.message || `Failed to read Name.com DNS zone for ${apex} (HTTP ${existingRes.status}).`
+      );
+    }
+
+    const existingSet = new Set(
+      (existingJson.records || []).map((r) =>
+        `${(r.type || "").toUpperCase()}|${(r.host || "").toLowerCase()}|${(r.answer || "").replace(/\.$/, "").toLowerCase()}`
+      )
+    );
+
+    for (const rec of opts.records) {
+      const type = rec.type.toUpperCase();
+      const rel = formatRelativeHost(rec.name, apex);
+      const host = rel === "@" ? "" : rel;
+      const body: Record<string, unknown> = {
+        host,
+        type,
+        ttl: Math.max(300, rec.ttl ?? 300),
+      };
+
+      let answer = rec.value;
+      if (type === "MX") {
+        const mx = parseMxValue(rec.value);
+        answer = mx.host;
+        body.priority = mx.priority;
+      } else if (type === "CNAME") {
+        answer = rec.value.replace(/\.$/, "");
+      }
+      body.answer = answer;
+
+      const sig = `${type}|${host.toLowerCase()}|${answer.replace(/\.$/, "").toLowerCase()}`;
+      if (existingSet.has(sig)) {
+        result.skipped++;
+        continue;
+      }
+
+      const res = await fetch(`${baseUrl}/core/v1/domains/${encodeURIComponent(apex)}/records`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10000),
+      });
+      const json = (await res.json().catch(() => ({}))) as { message?: string };
+      if (res.ok) {
+        result.created++;
+        existingSet.add(sig);
       } else if (/already exists|duplicate/i.test(json.message || "")) {
         result.skipped++;
       } else {
