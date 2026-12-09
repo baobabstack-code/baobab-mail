@@ -1,0 +1,216 @@
+import crypto from "crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { query } from "@/lib/database";
+import { resolveRequestAuth, cors } from "@/lib/middleware";
+import {
+  ensurePesepayTable,
+  getPlanUpgradeAmountUsd,
+  initiatePesepayTransaction,
+  isPesepayConfigured,
+  makePesepaySeamlessPayment,
+} from "@/lib/pesepay";
+import { site } from "@/config/site";
+
+export const dynamic = "force-dynamic";
+
+const initiateSchema = z.object({
+  purpose: z.enum(["plan_upgrade", "domain_order"]),
+  plan: z.enum(["pro", "scale"]).optional(),
+  orderId: z.string().uuid().optional(),
+  mode: z.enum(["embedded", "seamless"]).default("embedded"),
+  paymentMethodCode: z.string().optional(),
+  phoneNumber: z.string().optional(),
+});
+
+export async function OPTIONS() {
+  return cors(new NextResponse(null, { status: 200 }));
+}
+
+export async function GET() {
+  return cors(
+    NextResponse.json({
+      success: true,
+      data: {
+        configured: isPesepayConfigured(),
+        sandbox: process.env.PESEPAY_SANDBOX === "true",
+      },
+    })
+  );
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await resolveRequestAuth(request);
+  if (!auth) {
+    return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
+  }
+
+  if (!isPesepayConfigured()) {
+    return cors(
+      NextResponse.json(
+        {
+          error:
+            "Pesepay is not configured yet. Add PESEPAY_INTEGRATION_KEY and PESEPAY_ENCRYPTION_KEY (32 chars) in Vercel environment variables.",
+        },
+        { status: 503 }
+      )
+    );
+  }
+
+  try {
+    const body = initiateSchema.parse(await request.json());
+    await ensurePesepayTable();
+
+    const userRes = await query("SELECT email, name FROM users WHERE id = $1 LIMIT 1", [auth.userId]);
+    const user = (userRes.rows[0] || {}) as { email?: string; name?: string };
+
+    let amount = 0;
+    let reasonForPayment = "";
+    let targetPlan: string | null = null;
+    let orderId: string | null = null;
+    let returnPath = "/";
+
+    if (body.purpose === "plan_upgrade") {
+      if (!body.plan) {
+        return cors(NextResponse.json({ error: "Select a plan (pro or scale) to upgrade." }, { status: 400 }));
+      }
+      targetPlan = body.plan;
+      amount = getPlanUpgradeAmountUsd(body.plan);
+      reasonForPayment = `${site.name} ${body.plan === "scale" ? "Scale" : "Pro"} Plan (1 month)`;
+      returnPath = "/?tab=settings&payment=pesepay";
+    } else {
+      if (!body.orderId) {
+        return cors(NextResponse.json({ error: "orderId is required for domain_order payments." }, { status: 400 }));
+      }
+      const orderRes = await query(
+        "SELECT id, total_amount, payment_status FROM orders WHERE id = $1 AND user_id = $2 LIMIT 1",
+        [body.orderId, auth.userId]
+      );
+      if (orderRes.rows.length === 0) {
+        return cors(NextResponse.json({ error: "Domain order not found." }, { status: 404 }));
+      }
+      const ord = orderRes.rows[0] as { id: string; total_amount: string; payment_status: string };
+      if (ord.payment_status === "paid") {
+        return cors(NextResponse.json({ error: "This order is already paid." }, { status: 409 }));
+      }
+      orderId = ord.id;
+      amount = Number(ord.total_amount);
+      reasonForPayment = `${site.name} Domain Registration Order #${ord.id.slice(0, 8)}`;
+      returnPath = "/domains-beta?payment=pesepay";
+    }
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return cors(NextResponse.json({ error: "Invalid payment amount." }, { status: 400 }));
+    }
+
+    const baseUrl = (process.env.NEXTAUTH_URL || request.nextUrl.origin || site.url).replace(/\/$/, "");
+    const resultUrl = `${baseUrl}/api/webhooks/pesepay`;
+    const returnUrl = `${baseUrl}${returnPath}`;
+    const merchantReference = `BM-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+    if (body.mode === "seamless") {
+      const methodCode = (body.paymentMethodCode || "PZW211").trim().toUpperCase();
+      const phone = (body.phoneNumber || "").trim();
+      const requiredFields: Record<string, string> = {};
+      if (methodCode === "PZW211" || methodCode === "PZW201" || methodCode === "PZW216" || methodCode === "PZW217") {
+        if (!phone) {
+          return cors(NextResponse.json({ error: "Enter your mobile money phone number (e.g. 0771234567)." }, { status: 400 }));
+        }
+        requiredFields.customerPhoneNumber = phone;
+      }
+
+      const tx = await makePesepaySeamlessPayment({
+        amount,
+        currencyCode: "USD",
+        reasonForPayment,
+        resultUrl,
+        returnUrl,
+        merchantReference,
+        paymentMethodCode: methodCode,
+        customer: {
+          email: user.email || "customer@baobabmail.dev",
+          phoneNumber: phone || undefined,
+          name: user.name || undefined,
+        },
+        paymentMethodRequiredFields: requiredFields,
+      });
+
+      await query(
+        `INSERT INTO pesepay_transactions
+          (reference_number, merchant_reference, user_id, purpose, target_plan, order_id, amount, currency, payment_mode, payment_method_code, status, poll_url)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'USD','seamless',$8,$9,$10)`,
+        [
+          tx.referenceNumber,
+          merchantReference,
+          auth.userId,
+          body.purpose,
+          targetPlan,
+          orderId,
+          amount,
+          methodCode,
+          tx.transactionStatus || "PROCESSING",
+          tx.pollUrl || null,
+        ]
+      );
+
+      return cors(
+        NextResponse.json({
+          success: true,
+          data: {
+            mode: "seamless",
+            referenceNumber: tx.referenceNumber,
+            transactionStatus: tx.transactionStatus,
+            description: tx.transactionStatusDescription || "Approve the prompt on your phone to complete payment.",
+            amount,
+            currency: "USD",
+          },
+        })
+      );
+    }
+
+    // Default: Embedded Checkout Elements (supports Cards, EcoCash, InnBucks, O'mari, Zimswitch in-app)
+    const init = await initiatePesepayTransaction({
+      amount,
+      currencyCode: "USD",
+      reasonForPayment,
+      resultUrl,
+      returnUrl,
+      merchantReference,
+    });
+
+    await query(
+      `INSERT INTO pesepay_transactions
+        (reference_number, merchant_reference, user_id, purpose, target_plan, order_id, amount, currency, payment_mode, status, poll_url, redirect_url)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'USD','embedded','INITIATED',$8,$9)`,
+      [
+        init.referenceNumber,
+        merchantReference,
+        auth.userId,
+        body.purpose,
+        targetPlan,
+        orderId,
+        amount,
+        init.pollUrl || null,
+        init.redirectUrl || null,
+      ]
+    );
+
+    return cors(
+      NextResponse.json({
+        success: true,
+        data: {
+          mode: "embedded",
+          referenceNumber: init.referenceNumber,
+          redirectUrl: init.redirectUrl,
+          amount,
+          currency: "USD",
+          sandbox: process.env.PESEPAY_SANDBOX === "true",
+        },
+      })
+    );
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Failed to initiate Pesepay payment";
+    console.error("POST /api/payments/pesepay/initiate error:", error);
+    return cors(NextResponse.json({ error: msg }, { status: 400 }));
+  }
+}

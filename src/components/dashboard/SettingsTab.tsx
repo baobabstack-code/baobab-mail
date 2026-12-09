@@ -8,6 +8,7 @@ import { site } from "@/config/site";
 import type { TeamMember } from "@/lib/database";
 import type { PlanSpec, WorkspaceUsage } from "@/lib/plans";
 import type { ProviderInfo } from "../DomainsTab";
+import PesepayCheckoutModal from "../payments/PesepayCheckoutModal";
 import { PageHeader, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Field, Spinner, Tooltip } from "../ui/primitives";
 import StatusBadge from "../ui/StatusBadge";
@@ -85,6 +86,7 @@ export default function SettingsTab({
   const [billing, setBilling] = useState<BillingPayload | null>(null);
   const [loadingBilling, setLoadingBilling] = useState(false);
   const [checkoutPlan, setCheckoutPlan] = useState<string | null>(null);
+  const [pesepayPlan, setPesepayPlan] = useState<{ id: "pro" | "scale"; name: string; price: number } | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
 
   // Password
@@ -520,19 +522,33 @@ export default function SettingsTab({
                               <Button variant="secondary" disabled>
                                 Active plan
                               </Button>
-                            ) : isSelfServe && billing.stripeConfigured ? (
-                              <Button
-                                variant="primary"
-                                loading={checkoutPlan === plan.id}
-                                onClick={() => handleUpgrade(plan.id as "pro" | "scale")}
-                              >
-                                <Sparkles size={14} /> Upgrade to {plan.name}
-                              </Button>
+                            ) : isSelfServe ? (
+                              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                                <Button
+                                  variant="primary"
+                                  onClick={() =>
+                                    setPesepayPlan({
+                                      id: plan.id as "pro" | "scale",
+                                      name: plan.name,
+                                      price: plan.priceMonthly ?? (plan.id === "scale" ? 49 : 15),
+                                    })
+                                  }
+                                >
+                                  <Sparkles size={14} /> Upgrade via EcoCash / Card
+                                </Button>
+                                {billing.stripeConfigured ? (
+                                  <Button
+                                    variant="secondary"
+                                    loading={checkoutPlan === plan.id}
+                                    onClick={() => handleUpgrade(plan.id as "pro" | "scale")}
+                                  >
+                                    Pay with Stripe
+                                  </Button>
+                                ) : null}
+                              </div>
                             ) : (
                               <a
-                                href={site.contactUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                href={`mailto:${site.salesEmail}`}
                                 className="rs-btn rs-btn-secondary"
                                 style={{ textDecoration: "none", justifyContent: "center" }}
                               >
@@ -544,13 +560,18 @@ export default function SettingsTab({
                       })}
                   </div>
 
-                  {!billing.stripeConfigured ? (
-                    <Alert intent="info" title="Stripe self-serve checkout">
-                      Add <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_WEBHOOK_SECRET</code>,{" "}
-                      <code>STRIPE_PRICE_PRO</code>, and <code>STRIPE_PRICE_SCALE</code> in Vercel environment variables to
-                      enable instant card upgrades.
-                    </Alert>
-                  ) : null}
+                  <PesepayCheckoutModal
+                    open={Boolean(pesepayPlan)}
+                    onClose={() => setPesepayPlan(null)}
+                    title={pesepayPlan ? `Upgrade to Baobab Mail ${pesepayPlan.name}` : "Upgrade Plan"}
+                    amountUsd={pesepayPlan?.price ?? 15}
+                    purpose="plan_upgrade"
+                    plan={pesepayPlan?.id}
+                    onSuccess={() => {
+                      setPesepayPlan(null);
+                      loadBilling();
+                    }}
+                  />
                 </>
               )}
             </>

@@ -23,6 +23,7 @@ import { Container, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, Field, Modal, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
 import { AFRICAN_TLDS, isAfricanTld } from "@/lib/registrar/african-tlds";
+import PesepayCheckoutModal from "../payments/PesepayCheckoutModal";
 
 const CART_STORAGE_KEY = "baobab-domain-cart-v1";
 
@@ -113,6 +114,7 @@ export default function DomainStorefrontBody() {
     providerMode: string;
   } | null>(null);
   const [confirmingSandbox, setConfirmingSandbox] = useState(false);
+  const [pesepayOpen, setPesepayOpen] = useState(false);
   const [provisionResult, setProvisionResult] = useState<ProvisionSummary | null>(null);
 
   const [contact, setContact] = useState<RegistrantForm>({
@@ -769,24 +771,46 @@ export default function DomainStorefrontBody() {
             {pendingOrder.sandboxCheckoutEnabled ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-                  Stripe live keys are not required in Beta sandbox mode. Trigger the idempotent payment webhook now to
-                  simulate payment confirmation and provision your domain(s).
+                  Pay directly in-app via EcoCash, InnBucks, Visa, Mastercard, or Zimswitch — or complete a sandbox test
+                  payment in Beta mode.
                 </p>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
                   <Button variant="secondary" onClick={() => setPendingOrder(null)} disabled={confirmingSandbox}>
                     Back
                   </Button>
-                  <Button variant="primary" loading={confirmingSandbox} onClick={handleSandboxPay}>
-                    Complete Sandbox Test Payment (${pendingOrder.totalAmount.toFixed(2)})
+                  <Button variant="primary" onClick={() => setPesepayOpen(true)}>
+                    Pay with EcoCash / Card (${pendingOrder.totalAmount.toFixed(2)})
+                  </Button>
+                  <Button variant="secondary" loading={confirmingSandbox} onClick={handleSandboxPay}>
+                    Sandbox Test Pay
                   </Button>
                 </div>
               </div>
             ) : (
-              <Alert intent="warning">
-                Configure <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_WEBHOOK_SECRET</code> to process live
-                payments.
-              </Alert>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                <Button variant="secondary" onClick={() => setPendingOrder(null)}>
+                  Back
+                </Button>
+                <Button variant="primary" onClick={() => setPesepayOpen(true)}>
+                  Pay with EcoCash / Card (${pendingOrder.totalAmount.toFixed(2)})
+                </Button>
+              </div>
             )}
+            <PesepayCheckoutModal
+              open={pesepayOpen}
+              onClose={() => setPesepayOpen(false)}
+              title={`Domain Order #${pendingOrder.orderId.slice(0, 8)}`}
+              amountUsd={pendingOrder.totalAmount}
+              purpose="domain_order"
+              orderId={pendingOrder.orderId}
+              onSuccess={() => {
+                setPesepayOpen(false);
+                setPendingOrder(null);
+                setCheckoutOpen(false);
+                setCart([]);
+                notify.success("Order paid!", "Your domains are being provisioned — check My Domains Dashboard.");
+              }}
+            />
           </div>
         ) : loadingContact ? (
           <Spinner label="Loading saved registrant profile…" />

@@ -1649,6 +1649,45 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           },
         },
       },
+      "/api/payments/pesepay/initiate": {
+        get: {
+          tags: ["Team & Billing"],
+          summary: "Check whether Pesepay Embedded & Seamless checkout is configured",
+          responses: {
+            "200": okResponse("Pesepay availability status", { type: "object" }),
+          },
+        },
+        post: {
+          tags: ["Team & Billing"],
+          summary: "Initiate a Pesepay Embedded Checkout or Seamless Mobile Money payment for a plan upgrade or domain order",
+          security: bearerAuth,
+          responses: {
+            "200": okResponse("Pesepay referenceNumber and checkout payload", { type: "object" }),
+          },
+        },
+      },
+      "/api/payments/pesepay/status": {
+        get: {
+          tags: ["Team & Billing"],
+          summary: "Poll Pesepay payment status and reconcile fulfillment server-to-server",
+          security: bearerAuth,
+          parameters: [
+            { name: "referenceNumber", in: "query", required: true, schema: { type: "string" } },
+          ],
+          responses: {
+            "200": okResponse("Verified transaction status", { type: "object" }),
+          },
+        },
+      },
+      "/api/webhooks/pesepay": {
+        post: {
+          tags: ["Webhooks"],
+          summary: "Pesepay resultUrl callback webhook (verifies authorization header and confirms status server-to-server)",
+          responses: {
+            "200": okResponse("Callback reconciled", { type: "object" }),
+          },
+        },
+      },
       "/api/auth/providers": {
         get: {
           tags: ["Authentication"],
