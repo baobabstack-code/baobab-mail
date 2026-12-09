@@ -189,6 +189,43 @@ export default function Dashboard() {
         }
       })
       .catch(() => setUsage(null));
+
+    // Reconcile return from Pesepay 3-D Secure / Mastercard / Zimswitch bank redirect
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const refNum = sp.get("referenceNumber");
+      if (refNum) {
+        const token = window.localStorage.getItem("auth_token") || "";
+        fetch(`/api/payments/pesepay/status?referenceNumber=${encodeURIComponent(refNum)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((json) => {
+            if (json?.data?.fulfilled || json?.data?.status === "SUCCESS") {
+              setSettingsSection("billing");
+              setActive("settings");
+              api
+                .getBilling?.()
+                ?.then((b) => {
+                  const u = b?.data?.usage;
+                  if (u?.plan) {
+                    setUsage({
+                      planName: u.plan.name,
+                      emailsThisMonth: u.emailsThisMonth ?? 0,
+                      monthlyLimit: u.plan.monthlyEmailLimit ?? null,
+                      monthlyPercent: u.monthlyPercent ?? 0,
+                    });
+                  }
+                })
+                .catch(() => {});
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            window.history.replaceState({}, "", "/dashboard");
+          });
+      }
+    }
   }, []);
 
   // Global Cmd+K / Ctrl+K shortcut for Command Palette

@@ -846,8 +846,9 @@ export default function PesepayCheckoutModal({
                     ref={elementContainerRef}
                     style={{
                       minHeight: referenceNumber && !fallbackUrl ? 120 : 0,
-                      borderRadius: 10,
-                      overflow: "hidden",
+                      borderRadius: 12,
+                      overflowY: "auto",
+                      maxHeight: 520,
                     }}
                   />
 

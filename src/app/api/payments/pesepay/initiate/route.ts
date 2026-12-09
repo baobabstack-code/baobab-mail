@@ -84,8 +84,8 @@ export async function POST(request: NextRequest) {
       }
       targetPlan = body.plan;
       amount = getPlanUpgradeAmountUsd(body.plan);
-      reasonForPayment = `${site.name} ${body.plan === "scale" ? "Scale" : "Pro"} Plan (1 month)`;
-      returnPath = "/?tab=settings&payment=pesepay";
+      reasonForPayment = `${site.name} ${body.plan === "scale" ? "Scale" : "Pro"} Plan Monthly`;
+      returnPath = "/dashboard";
     } else {
       if (!body.orderId) {
         return cors(NextResponse.json({ error: "orderId is required for domain_order payments." }, { status: 400 }));
@@ -103,8 +103,8 @@ export async function POST(request: NextRequest) {
       }
       orderId = ord.id;
       amount = Number(ord.total_amount);
-      reasonForPayment = `${site.name} Domain Registration Order #${ord.id.slice(0, 8)}`;
-      returnPath = "/domains-beta?payment=pesepay";
+      reasonForPayment = `${site.name} Domain Order ${ord.id.slice(0, 8)}`;
+      returnPath = "/domains-beta";
     }
 
     if (!Number.isFinite(amount) || amount <= 0) {
