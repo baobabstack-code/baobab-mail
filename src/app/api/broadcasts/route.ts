@@ -27,9 +27,31 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await query(
-      `SELECT b.*, a.name AS audience_name
+      `SELECT b.*,
+              a.name AS audience_name,
+              COALESCE(c_stats.active_contacts, 0)::int AS audience_contact_count,
+              COALESCE(l_stats.delivered_count, 0)::int AS delivered_count,
+              COALESCE(l_stats.opened_count, 0)::int AS opened_count,
+              COALESCE(l_stats.clicked_count, 0)::int AS clicked_count,
+              COALESCE(l_stats.bounced_count, 0)::int AS bounced_count,
+              COALESCE(l_stats.complained_count, 0)::int AS complained_count
          FROM broadcasts b
          LEFT JOIN audiences a ON b.audience_id = a.id
+         LEFT JOIN LATERAL (
+           SELECT COUNT(*)::int AS active_contacts
+             FROM contacts c
+            WHERE c.audience_id = b.audience_id AND c.unsubscribed = FALSE
+         ) c_stats ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT
+             COUNT(*) FILTER (WHERE el.status IN ('delivered', 'opened', 'clicked') OR el.last_event IN ('delivery', 'open', 'click'))::int AS delivered_count,
+             COUNT(*) FILTER (WHERE el.opened_at IS NOT NULL OR el.last_event IN ('open', 'click'))::int AS opened_count,
+             COUNT(*) FILTER (WHERE el.clicked_at IS NOT NULL OR el.last_event = 'click')::int AS clicked_count,
+             COUNT(*) FILTER (WHERE el.status = 'bounced' OR el.last_event = 'bounce')::int AS bounced_count,
+             COUNT(*) FILTER (WHERE el.status = 'complained' OR el.last_event = 'complaint')::int AS complained_count
+             FROM email_logs el
+            WHERE el.broadcast_id = b.id
+         ) l_stats ON TRUE
         WHERE b.user_id = $1
         ORDER BY b.created_at DESC`,
       [auth.userId]

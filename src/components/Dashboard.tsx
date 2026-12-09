@@ -90,8 +90,8 @@ const NAV_ITEMS: Array<{
   },
   {
     key: "broadcasts",
-    label: "Broadcasts",
-    tip: "Send bulk campaigns to Audiences",
+    label: "Campaigns",
+    tip: "Design, schedule & track email campaigns",
     icon: <Radio size={16} />,
   },
   {

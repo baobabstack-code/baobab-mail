@@ -241,6 +241,13 @@ class ApiClient {
     return this.request(`/broadcasts/${id}/send`, { method: "POST" });
   }
 
+  async sendTestBroadcast(id: string, to: string) {
+    return this.request(`/broadcasts/${id}/test`, {
+      method: "POST",
+      body: JSON.stringify({ to }),
+    });
+  }
+
   // Templates
   async getTemplates() {
     return this.request("/templates");

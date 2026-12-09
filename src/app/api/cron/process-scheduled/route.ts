@@ -5,6 +5,7 @@ import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { findSuppressedRecipients } from "@/lib/suppressions";
 import { resolveRequestAuth } from "@/lib/middleware";
 import { timingSafeSecretMatch } from "@/lib/ses-events";
+import { dispatchCampaign } from "@/lib/campaigns";
 
 export const dynamic = "force-dynamic";
 
@@ -121,10 +122,41 @@ async function processDueScheduledEmails(scopeUserId?: string) {
     }
   }
 
-  return { processed: dueRes.rows.length, sent, failed };
+  const campaignsRes = await query(
+    `SELECT id, user_id
+       FROM broadcasts
+      WHERE status = 'scheduled'
+        AND scheduled_at IS NOT NULL
+        AND scheduled_at <= NOW()
+        ${scopeUserId ? "AND user_id = $1" : ""}
+      ORDER BY scheduled_at ASC
+      LIMIT 20`,
+    scopeUserId ? [scopeUserId] : []
+  );
+
+  let campaignsSent = 0;
+  let campaignsFailed = 0;
+  for (const camp of campaignsRes.rows as Array<{ id: string; user_id: string }>) {
+    try {
+      await dispatchCampaign(camp.id, camp.user_id);
+      campaignsSent++;
+    } catch (err) {
+      console.error(`Scheduled campaign ${camp.id} failed:`, err);
+      campaignsFailed++;
+    }
+  }
+
+  return {
+    processed: dueRes.rows.length,
+    sent,
+    failed,
+    campaigns_processed: campaignsRes.rows.length,
+    campaigns_sent: campaignsSent,
+    campaigns_failed: campaignsFailed,
+  };
 }
 
-/** GET /api/cron/process-scheduled — Cron worker dispatching due scheduled emails. */
+/** GET /api/cron/process-scheduled — Cron worker dispatching due scheduled emails & campaigns. */
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET || "";
   if (!cronSecret && process.env.NODE_ENV === "production") {

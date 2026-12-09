@@ -1333,11 +1333,37 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
       "/api/broadcasts/{id}/send": {
         post: {
           tags: ["Broadcasts"],
-          summary: "Send a broadcast to all subscribed contacts in its audience",
+          summary: "Send a campaign / broadcast to all subscribed contacts in its audience",
           description: "Automatically personalizes `{{first_name}}` / `{{email}}`, skips suppressed addresses, and injects RFC 8058 one-click `List-Unsubscribe` headers.",
           security: bearerAuth,
-          parameters: [idParam("id", "Broadcast UUID")],
-          responses: { "200": okResponse("Broadcast dispatch summary", { type: "object" }) },
+          parameters: [idParam("id", "Campaign / Broadcast UUID")],
+          responses: { "200": okResponse("Campaign dispatch summary", { type: "object" }) },
+        },
+      },
+      "/api/broadcasts/{id}/test": {
+        post: {
+          tags: ["Broadcasts"],
+          summary: "Send a preview test email for a campaign",
+          description: "Renders personalization variables with sample values and sends a `[TEST]` email without modifying campaign status.",
+          security: bearerAuth,
+          parameters: [idParam("id", "Campaign / Broadcast UUID")],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["to"],
+                  properties: {
+                    to: { type: "string", format: "email" },
+                    first_name: { type: "string" },
+                    last_name: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": okResponse("Test email sent", { type: "object" }) },
         },
       },
 

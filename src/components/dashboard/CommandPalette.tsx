@@ -99,9 +99,9 @@ export default function CommandPalette({
       },
       {
         id: "broadcasts",
-        label: "Broadcasts",
+        label: "Campaigns",
         group: "Navigate",
-        keywords: "campaigns newsletter bulk",
+        keywords: "campaigns broadcasts newsletter bulk schedule",
         icon: <Radio size={15} />,
         run: () => onNavigate("broadcasts"),
       },

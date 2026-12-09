@@ -76,7 +76,7 @@ describe("Dashboard (Baobab Mail Console)", () => {
       "Dashboard",
       "Emails",
       "Inboxes",
-      "Broadcasts",
+      "Campaigns",
       "Templates",
       "Audiences",
       "Domains",
@@ -104,8 +104,8 @@ describe("Dashboard (Baobab Mail Console)", () => {
     await user.click(screen.getAllByRole("button", { name: "Suppressions" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Suppressions" })).toBeInTheDocument();
 
-    await user.click(screen.getAllByRole("button", { name: "Broadcasts" })[0]);
-    expect(await screen.findByRole("heading", { level: 1, name: "Broadcasts" })).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Campaigns" })[0]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Campaigns" })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: "Templates" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Templates" })).toBeInTheDocument();
