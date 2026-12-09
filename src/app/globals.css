@@ -2038,6 +2038,86 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* Pesepay & OPPWA Card Form Contrast Fixes (Dark & Light Mode) */
+.rs-pesepay-host input,
+.rs-pesepay-host select,
+.rs-pesepay-host textarea,
+.rs-pesepay-host .wpwl-control {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+  border: 1px solid #3f3f46 !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  font-size: 13.5px !important;
+  color-scheme: dark;
+}
+
+.rs-pesepay-host input::placeholder,
+.rs-pesepay-host textarea::placeholder,
+.rs-pesepay-host .wpwl-control::placeholder {
+  color: #a1a1aa !important;
+  opacity: 1 !important;
+}
+
+.rs-pesepay-host select option {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+}
+
+.rs-pesepay-host input:focus,
+.rs-pesepay-host select:focus,
+.rs-pesepay-host .wpwl-control:focus {
+  border-color: #10b981 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22) !important;
+}
+
+/* Cross-origin OPPWA card iframes render dark text on white internally — keep clean crisp pill */
+.rs-pesepay-host .wpwl-control-iframe {
+  background-color: #f4f4f5 !important;
+  color: #09090b !important;
+  border: 1px solid #3f3f46 !important;
+  border-radius: 8px !important;
+}
+
+.rs-pesepay-host .wpwl-label {
+  color: #e4e4e7 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+.rs-pesepay-host .wpwl-button-pay {
+  background-color: #10b981 !important;
+  color: #052e16 !important;
+  border: none !important;
+  border-radius: 8px !important;
+  font-weight: 700 !important;
+}
+
+[data-theme="light"] .rs-pesepay-host input,
+[data-theme="light"] .rs-pesepay-host select,
+[data-theme="light"] .rs-pesepay-host textarea,
+[data-theme="light"] .rs-pesepay-host .wpwl-control {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+  border: 1px solid #d4d4d8 !important;
+  color-scheme: light;
+}
+
+[data-theme="light"] .rs-pesepay-host select option {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+}
+
+[data-theme="light"] .rs-pesepay-host .wpwl-control-iframe {
+  background-color: #ffffff !important;
+  border: 1px solid #d4d4d8 !important;
+}
+
+[data-theme="light"] .rs-pesepay-host .wpwl-label {
+  color: #18181b !important;
+}
+
 @media print {
   .no-print {
     display: none !important;

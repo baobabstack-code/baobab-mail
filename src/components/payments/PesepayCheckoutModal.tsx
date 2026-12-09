@@ -745,6 +745,7 @@ export default function PesepayCheckoutModal({
               {/* Native Pesepay Checkout Element (EcoCash, O'mari, InnBucks, Visa, Mastercard, Zimswitch with official logos & dark theme) */}
               <div
                 ref={elementContainerRef}
+                className="rs-pesepay-host"
                 style={{
                   minHeight: initializing ? 0 : 220,
                   borderRadius: 12,
