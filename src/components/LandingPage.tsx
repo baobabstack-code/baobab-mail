@@ -303,62 +303,30 @@ const PLAN_HIGHLIGHTS = [
 
 function HeroVisual() {
   return (
-    <div className="rs-cube-stage" aria-hidden="true">
+    <div className="rs-cube-stage" aria-hidden="true" style={{ padding: 0 }}>
       <div className="rs-cube-glow" />
-      <svg
-        viewBox="0 0 360 320"
-        width="340"
-        height="300"
-        fill="none"
-        style={{ position: "relative", zIndex: 1, filter: "drop-shadow(0 30px 60px rgba(0,0,0,0.9))" }}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          width: "100%",
+          maxWidth: 480,
+          borderRadius: 18,
+          overflow: "hidden",
+          border: "1px solid var(--border-default)",
+          boxShadow: "0 30px 70px rgba(0,0,0,0.45)",
+          background: "#09090b",
+        }}
       >
-        <defs>
-          <linearGradient id="cubeTop" x1="180" y1="24" x2="180" y2="155" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#2a2a30" />
-            <stop offset="100%" stopColor="#121215" />
-          </linearGradient>
-          <linearGradient id="cubeLeft" x1="64" y1="90" x2="180" y2="275" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#18181b" />
-            <stop offset="100%" stopColor="#070709" />
-          </linearGradient>
-          <linearGradient id="cubeRight" x1="296" y1="90" x2="180" y2="275" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#111114" />
-            <stop offset="100%" stopColor="#040405" />
-          </linearGradient>
-          <linearGradient id="edgeShine" x1="64" y1="30" x2="296" y2="260" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.45)" />
-            <stop offset="50%" stopColor="rgba(255,255,255,0.12)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0.03)" />
-          </linearGradient>
-        </defs>
-
-        <polygon points="180,24 296,90 180,156 64,90" fill="url(#cubeTop)" stroke="url(#edgeShine)" strokeWidth="1.2" />
-        <polygon points="64,90 180,156 180,288 64,222" fill="url(#cubeLeft)" stroke="rgba(255,255,255,0.11)" strokeWidth="1" />
-        <polygon points="296,90 180,156 180,288 296,222" fill="url(#cubeRight)" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-        <polygon points="180,62 254,104 180,146 106,104" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.16)" strokeWidth="0.9" />
-        <line x1="180" y1="156" x2="180" y2="288" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
-        <line x1="106" y1="104" x2="180" y2="146" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
-        <line x1="254" y1="104" x2="180" y2="146" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
-
-        <path
-          d="M148 98 L180 117 L212 98"
-          stroke="#ffffff"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          opacity="0.9"
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/baobab-hero-visual.jpg"
+          alt=""
+          width={1280}
+          height={720}
+          style={{ width: "100%", height: "auto", display: "block", objectFit: "cover" }}
         />
-        <rect
-          x="146"
-          y="88"
-          width="68"
-          height="42"
-          rx="6"
-          stroke="rgba(255,255,255,0.55)"
-          strokeWidth="1.4"
-          fill="rgba(255,255,255,0.04)"
-        />
-      </svg>
+      </div>
 
       <div
         style={{

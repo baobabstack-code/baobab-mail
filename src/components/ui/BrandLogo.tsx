@@ -14,7 +14,7 @@ export default function BrandLogo({
   showByline?: boolean;
   className?: string;
 }) {
-  const iconSize = size === "large" ? 36 : 26;
+  const iconSize = size === "large" ? 38 : 28;
   const content = (
     <>
       <span
@@ -27,13 +27,20 @@ export default function BrandLogo({
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          fontWeight: 700,
-          fontSize: size === "large" ? 17 : 13,
-          letterSpacing: "-0.04em",
+          overflow: "hidden",
           flexShrink: 0,
+          background: "#09090b",
+          border: "1px solid rgba(255, 255, 255, 0.14)",
         }}
       >
-        B
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/baobab-mark.png"
+          alt=""
+          width={iconSize}
+          height={iconSize}
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+        />
       </span>
       <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15, minWidth: 0 }}>
         <span
