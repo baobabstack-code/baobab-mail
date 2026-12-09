@@ -540,11 +540,15 @@ await mail.emails.send({
                   <div className="rs-code-window">
                     <div className="rs-code-head">
                       <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                        Python 3.9+ (packages/baobabmail-python)
+                        Python 3.9+ — pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail
                       </span>
                     </div>
                     <pre className="rs-code-pre">
-                      <code>{`import os
+                      <code>{`# Install directly from Baobab Mail (zero PyPI setup needed):
+# pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail
+# or: pip install https://baobabmail.dev/sdk/baobabmail-1.0.0-py3-none-any.whl
+
+import os
 from baobabmail import BaobabMail
 
 mail = BaobabMail(os.environ["BAOBAB_MAIL_API_KEY"])

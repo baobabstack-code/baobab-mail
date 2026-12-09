@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    return [
+      { source: "/pypi", destination: "/pypi/index.html" },
+      { source: "/pypi/baobabmail", destination: "/pypi/baobabmail/index.html" },
+    ];
+  },
   async headers() {
     return [
       {

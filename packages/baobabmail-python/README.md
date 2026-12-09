@@ -5,7 +5,9 @@ Zero-dependency Python 3.9+ SDK for **[Baobab Mail](https://baobabmail.dev)**.
 ## Install
 
 ```bash
-pip install baobabmail
+pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail
+# or direct wheel URL:
+pip install https://baobabmail.dev/sdk/baobabmail-1.0.0-py3-none-any.whl
 ```
 
 ## Quick Start
