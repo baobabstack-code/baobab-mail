@@ -22,6 +22,7 @@ import { SiteShell } from "../ui/SiteChrome";
 import { Container, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, Field, Modal, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
+import { AFRICAN_TLDS, isAfricanTld } from "@/lib/registrar/african-tlds";
 
 const CART_STORAGE_KEY = "baobab-domain-cart-v1";
 
@@ -93,6 +94,7 @@ export default function DomainStorefrontBody() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [regionFilter, setRegionFilter] = useState<"all" | "africa" | "global">("all");
   const [providerMeta, setProviderMeta] = useState<{ provider: string; mode: string } | null>(null);
 
   // Persistent Shopping Cart
@@ -386,7 +388,7 @@ export default function DomainStorefrontBody() {
               }}
             >
               <span>Try:</span>
-              {["baobabcloud", "acme-hq", "premium-ai.io", "taken-demo.com"].map((sample) => (
+              {["baobabcloud.co.zw", "hararetech.co.za", "afripay.africa", "acme.io"].map((sample) => (
                 <button
                   key={sample}
                   type="button"
@@ -405,6 +407,46 @@ export default function DomainStorefrontBody() {
                   }}
                 >
                   {sample}
+                </button>
+              ))}
+            </div>
+
+            {/* Featured African TLDs Strip */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                gap: 8,
+                flexWrap: "wrap",
+                marginTop: 16,
+              }}
+            >
+              {AFRICAN_TLDS.filter((t) => t.featured).map((t) => (
+                <button
+                  key={t.tld}
+                  type="button"
+                  onClick={() => {
+                    const base = (queryText.trim().split(".")[0] || "mybrand").replace(/[^a-zA-Z0-9-]/g, "") || "mybrand";
+                    const q = `${base}${t.tld}`;
+                    setQueryText(q);
+                    setRegionFilter("africa");
+                    runSearch(q);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "5px 11px",
+                    borderRadius: 999,
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--bg-surface)",
+                    fontSize: 12,
+                    color: "var(--text-primary)",
+                    cursor: "pointer",
+                  }}
+                >
+                  <strong className="rs-mono">{t.tld}</strong>
+                  <span style={{ color: "var(--text-secondary)" }}>${t.retail_register_price.toFixed(2)}/yr</span>
                 </button>
               ))}
             </div>
@@ -444,25 +486,57 @@ export default function DomainStorefrontBody() {
               <Spinner label="Checking live registry availability across active TLDs…" />
             </PanelCard>
           ) : results.length > 0 ? (
-            <div className="rs-card" style={{ overflow: "hidden" }}>
-              <div className="rs-table-wrap">
-                <table className="rs-table" aria-label="Domain availability results">
-                  <thead>
-                    <tr>
-                      <th>Domain</th>
-                      <th>Availability</th>
-                      <th>1st Year</th>
-                      <th>Renewal</th>
-                      <th style={{ textAlign: "right" }}>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.map((r) => {
-                      const added = inCart(r.domainName);
-                      return (
-                        <tr key={r.domainName}>
-                          <td>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <div className="rs-segmented" role="tablist" aria-label="Filter TLD region">
+                  {(
+                    [
+                      ["all", `All (${results.length})`],
+                      ["africa", `African TLDs (${results.filter((r) => isAfricanTld(r.tld)).length})`],
+                      ["global", `Global TLDs (${results.filter((r) => !isAfricanTld(r.tld)).length})`],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={regionFilter === id}
+                      className="rs-seg-btn"
+                      onClick={() => setRegionFilter(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rs-card" style={{ overflow: "hidden" }}>
+                <div className="rs-table-wrap">
+                  <table className="rs-table" aria-label="Domain availability results">
+                    <thead>
+                      <tr>
+                        <th>Domain</th>
+                        <th>Availability</th>
+                        <th>1st Year</th>
+                        <th>Renewal</th>
+                        <th style={{ textAlign: "right" }}>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {results
+                        .filter((r) =>
+                          regionFilter === "africa"
+                            ? isAfricanTld(r.tld)
+                            : regionFilter === "global"
+                            ? !isAfricanTld(r.tld)
+                            : true
+                        )
+                        .map((r) => {
+                          const added = inCart(r.domainName);
+                          return (
+                            <tr key={r.domainName}>
+                              <td>
+                                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                               <span style={{ fontWeight: 600, fontSize: 14.5 }}>{r.domainName}</span>
                               {r.isPremium ? <Badge tone="warning">Premium · 1 yr</Badge> : null}
                               {r.isDocumentRequired ? <Badge tone="info">Docs required</Badge> : null}
@@ -511,16 +585,17 @@ export default function DomainStorefrontBody() {
                   </tbody>
                 </table>
               </div>
+              </div>
             </div>
           ) : (
             <PanelCard style={{ textAlign: "center", padding: "48px 24px" }}>
               <Globe size={28} style={{ color: "var(--text-muted)", marginBottom: 10 }} />
               <h2 className="rs-h3" style={{ marginBottom: 6 }}>
-                Find your domain across 10+ extensions
+                Find your domain across 25+ African &amp; global extensions
               </h2>
               <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-                Enter any name above to check availability across `.com`, `.io`, `.co`, `.net`, `.org`, `.dev`, `.app`,
-                and more with transparent wholesale-to-retail pricing.
+                Enter any name above to check availability across .co.zw, .co.za, .africa, .co.ke, .com.ng, .co.bw,
+                .com, .io, .dev, and more with transparent pricing.
               </p>
             </PanelCard>
           )}

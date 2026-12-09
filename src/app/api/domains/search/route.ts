@@ -57,13 +57,20 @@ export async function GET(request: NextRequest) {
          FROM tld_pricing
         WHERE is_active = TRUE
         ORDER BY CASE tld
-          WHEN '.com' THEN 1
-          WHEN '.io' THEN 2
-          WHEN '.co' THEN 3
-          WHEN '.net' THEN 4
-          WHEN '.org' THEN 5
-          WHEN '.dev' THEN 6
-          WHEN '.app' THEN 7
+          WHEN '.co.zw' THEN 1
+          WHEN '.co.za' THEN 2
+          WHEN '.africa' THEN 3
+          WHEN '.com' THEN 4
+          WHEN '.co.ke' THEN 5
+          WHEN '.com.ng' THEN 6
+          WHEN '.ng' THEN 7
+          WHEN '.co.bw' THEN 8
+          WHEN '.io' THEN 9
+          WHEN '.co' THEN 10
+          WHEN '.dev' THEN 11
+          WHEN '.app' THEN 12
+          WHEN '.net' THEN 13
+          WHEN '.org' THEN 14
           ELSE 50
         END, tld ASC`
     );
