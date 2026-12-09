@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { Container, Eyebrow, PageHeader, Section } from "./ui/Layout";
 import { LinkButton } from "./ui/links";
@@ -255,9 +255,68 @@ const FAQ = [
   },
 ];
 
+interface LivePlanRow {
+  priceMonthly: number;
+  monthlyEmailLimit: number | null;
+  dailyEmailLimit: number | null;
+  domainLimit: number | null;
+  inboxLimit: number | null;
+  contactLimit: number | null;
+  logRetentionDays: number;
+}
+
 export default function PricingPageBody() {
   const [product, setProduct] = useState<"transactional" | "marketing">("transactional");
-  const plans = product === "transactional" ? TRANSACTIONAL_PLANS : MARKETING_PLANS;
+  const [livePlans, setLivePlans] = useState<Record<string, LivePlanRow> | null>(null);
+
+  useEffect(() => {
+    if (typeof fetch !== "function") return;
+    fetch("/api/plans")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.data?.plans) setLivePlans(json.data.plans);
+      })
+      .catch(() => {});
+  }, []);
+
+  const transactionalPlans = TRANSACTIONAL_PLANS.map((card) => {
+    const key = card.name.toLowerCase();
+    const live = livePlans?.[key];
+    if (!live || key === "enterprise") return card;
+    const price = `$${live.priceMonthly}`;
+    const monthly = live.monthlyEmailLimit !== null ? `${live.monthlyEmailLimit.toLocaleString()} emails / mo` : "Custom volume";
+    const daily = live.dailyEmailLimit !== null ? `${live.dailyEmailLimit.toLocaleString()} / day` : "No daily limit";
+    const domains = live.domainLimit === null ? "Unlimited verified domains" : `${live.domainLimit} verified sending domains`;
+    const inboxes = live.inboxLimit === null ? "Unlimited domain inboxes" : `${live.inboxLimit} domain inboxes included`;
+    return {
+      ...card,
+      price,
+      subtitle: `${monthly} · ${daily}`,
+      features: [
+        domains,
+        inboxes,
+        ...card.features.slice(2, -1),
+        `${live.logRetentionDays}-day email & API log retention`,
+      ],
+    };
+  });
+
+  const marketingPlans = MARKETING_PLANS.map((card) => {
+    const key = card.name.toLowerCase();
+    const live = livePlans?.[key];
+    if (!live || key === "enterprise") return card;
+    const contacts = live.contactLimit !== null ? `Up to ${live.contactLimit.toLocaleString()} contacts` : "Unlimited contacts";
+    const sends =
+      key === "free" && live.monthlyEmailLimit !== null
+        ? `${live.monthlyEmailLimit.toLocaleString()} sends / mo`
+        : "Unlimited campaigns";
+    return {
+      ...card,
+      subtitle: `${contacts} · ${sends}`,
+    };
+  });
+
+  const plans = product === "transactional" ? transactionalPlans : marketingPlans;
 
   return (
     <>

@@ -22,7 +22,7 @@ import { SiteShell } from "../ui/SiteChrome";
 import { Container, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, Field, Modal, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
-import { AFRICAN_TLDS, isAfricanTld } from "@/lib/registrar/african-tlds";
+import { isAfricanTld } from "@/lib/registrar/african-tlds";
 import PesepayCheckoutModal from "../payments/PesepayCheckoutModal";
 
 const CART_STORAGE_KEY = "baobab-domain-cart-v1";
@@ -97,6 +97,20 @@ export default function DomainStorefrontBody() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [regionFilter, setRegionFilter] = useState<"all" | "africa" | "global">("all");
   const [providerMeta, setProviderMeta] = useState<{ provider: string; mode: string } | null>(null);
+  const [dbTlds, setDbTlds] = useState<
+    Array<{ tld: string; retail_register_price: number; is_african: boolean }>
+  >([]);
+
+  useEffect(() => {
+    fetch("/api/domains/tlds")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (Array.isArray(json?.data?.tlds)) {
+          setDbTlds(json.data.tlds);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Persistent Shopping Cart
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -378,80 +392,47 @@ export default function DomainStorefrontBody() {
               </Button>
             </form>
 
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                gap: 8,
-                flexWrap: "wrap",
-                marginTop: 14,
-                fontSize: 12.5,
-                color: "var(--text-muted)",
-              }}
-            >
-              <span>Try:</span>
-              {["baobabcloud.co.zw", "hararetech.co.za", "afripay.africa", "acme.io"].map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  onClick={() => {
-                    setQueryText(sample);
-                    runSearch(sample);
-                  }}
-                  style={{
-                    background: "var(--bg-subtle)",
-                    border: "1px solid var(--border-subtle)",
-                    borderRadius: 999,
-                    padding: "2px 10px",
-                    fontSize: 12,
-                    color: "var(--text-secondary)",
-                    cursor: "pointer",
-                  }}
-                >
-                  {sample}
-                </button>
-              ))}
-            </div>
-
-            {/* Featured African TLDs Strip */}
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                gap: 8,
-                flexWrap: "wrap",
-                marginTop: 16,
-              }}
-            >
-              {AFRICAN_TLDS.filter((t) => t.featured).map((t) => (
-                <button
-                  key={t.tld}
-                  type="button"
-                  onClick={() => {
-                    const base = (queryText.trim().split(".")[0] || "mybrand").replace(/[^a-zA-Z0-9-]/g, "") || "mybrand";
-                    const q = `${base}${t.tld}`;
-                    setQueryText(q);
-                    setRegionFilter("africa");
-                    runSearch(q);
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "5px 11px",
-                    borderRadius: 999,
-                    border: "1px solid var(--border-subtle)",
-                    background: "var(--bg-surface)",
-                    fontSize: 12,
-                    color: "var(--text-primary)",
-                    cursor: "pointer",
-                  }}
-                >
-                  <strong className="rs-mono">{t.tld}</strong>
-                  <span style={{ color: "var(--text-secondary)" }}>${t.retail_register_price.toFixed(2)}/yr</span>
-                </button>
-              ))}
-            </div>
+            {/* Live Featured TLDs from PostgreSQL tld_pricing */}
+            {dbTlds.length > 0 ? (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  marginTop: 16,
+                }}
+              >
+                {dbTlds.slice(0, 8).map((t) => (
+                  <button
+                    key={t.tld}
+                    type="button"
+                    onClick={() => {
+                      const base = (queryText.trim().split(".")[0] || "mybrand").replace(/[^a-zA-Z0-9-]/g, "") || "mybrand";
+                      const q = `${base}${t.tld}`;
+                      setQueryText(q);
+                      setRegionFilter(t.is_african ? "africa" : "all");
+                      runSearch(q);
+                    }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "5px 11px",
+                      borderRadius: 999,
+                      border: "1px solid var(--border-subtle)",
+                      background: "var(--bg-surface)",
+                      fontSize: 12,
+                      color: "var(--text-primary)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <strong className="rs-mono">{t.tld}</strong>
+                    <span style={{ color: "var(--text-secondary)" }}>${t.retail_register_price.toFixed(2)}/yr</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         </Container>
       </section>

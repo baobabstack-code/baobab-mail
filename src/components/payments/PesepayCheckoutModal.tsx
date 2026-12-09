@@ -148,6 +148,36 @@ export default function PesepayCheckoutModal({
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const [paid, setPaid] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [livePlanHighlights, setLivePlanHighlights] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    if (!open || purpose !== "plan_upgrade" || !plan) return;
+    fetch("/api/plans")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const def = json?.data?.plans?.[plan];
+        if (!def) return;
+        const lines: string[] = [];
+        if (def.monthlyEmailLimit !== null) {
+          lines.push(`${Number(def.monthlyEmailLimit).toLocaleString()} emails / month`);
+        } else {
+          lines.push("Custom monthly email volume");
+        }
+        lines.push(
+          def.domainLimit === null
+            ? "Unlimited domains & inboxes"
+            : `${def.domainLimit} domains & ${def.inboxLimit ?? def.domainLimit} inboxes`
+        );
+        if (def.contactLimit !== null) {
+          lines.push(`${Number(def.contactLimit).toLocaleString()} audience contacts`);
+        }
+        if (def.logRetentionDays) {
+          lines.push(`${def.logRetentionDays}-day analytics & log retention`);
+        }
+        setLivePlanHighlights(lines);
+      })
+      .catch(() => {});
+  }, [open, purpose, plan]);
 
   const elementContainerRef = useRef<HTMLDivElement | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -360,24 +390,9 @@ export default function PesepayCheckoutModal({
 
   if (!open) return null;
 
-  const planHighlightsMap: Record<"pro" | "scale", string[]> = {
-    pro: [
-      "75,000 emails / month",
-      "25 domains & 25 inboxes",
-      "25,000 audience contacts",
-      "60-day analytics & log retention",
-    ],
-    scale: [
-      "250,000 emails / month",
-      "Unlimited domains & inboxes",
-      "100,000 audience contacts",
-      "180-day analytics & log retention",
-    ],
-  };
-
   const highlights: string[] =
     purpose === "plan_upgrade" && plan
-      ? planHighlightsMap[plan]
+      ? livePlanHighlights || ["Instant workspace plan upgrade", "Official invoice & receipt emailed"]
       : [
           "Instant automated domain provisioning",
           "Auto-configured SPF, DKIM & DMARC ready",

@@ -120,38 +120,17 @@ export async function ensureAdminPortalTables(): Promise<void> {
     )
   `);
 
-  // Seed default system roles idempotently
-  const seedRoles: Array<{ name: string; description: string; permissions: string[] }> = [
-    {
-      name: "Super Admin",
-      description: "Unrestricted platform owner access across all tenants, billing, roles, and impersonation.",
-      permissions: ["*"],
-    },
-    {
-      name: "Support Agent",
-      description: "Inspect customer accounts, view payments, and impersonate workspaces to resolve tickets.",
-      permissions: ["users:read", "users:impersonate", "payments:read"],
-    },
-    {
-      name: "Billing Manager",
-      description: "Manage customer plans, domain TLD pricing, payments, and operating cost margins.",
-      permissions: ["users:read", "users:write", "payments:read", "tlds:manage", "costs:read"],
-    },
-    {
-      name: "Platform Operator",
-      description: "Manage live feature flags, maintenance banners, and review security audit logs.",
-      permissions: ["settings:manage", "audit:read", "users:read"],
-    },
-  ];
-
-  for (const r of seedRoles) {
-    await query(
-      `INSERT INTO admin_roles (name, description, permissions, is_system)
-       VALUES ($1, $2, $3::jsonb, TRUE)
-       ON CONFLICT (name) DO NOTHING`,
-      [r.name, r.description, JSON.stringify(r.permissions)]
-    );
-  }
+  // Ensure the core Super Admin system role exists; all other roles are created directly in the DB via /admin.
+  await query(
+    `INSERT INTO admin_roles (name, description, permissions, is_system)
+     VALUES ($1, $2, $3::jsonb, TRUE)
+     ON CONFLICT (name) DO NOTHING`,
+    [
+      "Super Admin",
+      "Unrestricted platform owner access across all tenants, billing, roles, and impersonation.",
+      JSON.stringify(["*"]),
+    ]
+  );
 
   // Auto-migrate configured Super Admin emails and all existing admin accounts (is_admin = TRUE)
   // so every admin account holds full Super Admin privileges in the portal.

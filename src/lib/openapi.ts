@@ -2098,6 +2098,24 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           },
         },
       },
+      "/api/plans": {
+        get: {
+          tags: ["Billing"],
+          summary: "Get live platform plans, pricing, and limits from PostgreSQL",
+          responses: {
+            "200": okResponse("Live platform plans", { type: "object" }),
+          },
+        },
+      },
+      "/api/domains/tlds": {
+        get: {
+          tags: ["Domain Reseller"],
+          summary: "List active domain TLDs and live retail prices from PostgreSQL",
+          responses: {
+            "200": okResponse("Active TLD catalogue", { type: "object" }),
+          },
+        },
+      },
     },
   };
 }
