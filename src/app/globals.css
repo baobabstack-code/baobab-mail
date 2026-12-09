@@ -1398,8 +1398,8 @@ textarea {
 /* Toast */
 .rs-toast-stack {
   position: fixed;
+  top: 72px;
   right: 20px;
-  bottom: 20px;
   z-index: 100;
   display: flex;
   flex-direction: column;
