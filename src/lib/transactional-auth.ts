@@ -178,3 +178,253 @@ export async function sendTeamInviteEmail(
     return false;
   }
 }
+
+export interface PaymentInvoiceItem {
+  description: string;
+  quantity?: number;
+  unitAmount: number;
+  totalAmount: number;
+}
+
+export interface PaymentInvoiceEmailParams {
+  toEmail: string;
+  customerName?: string | null;
+  invoiceNumber: string;
+  referenceNumber: string;
+  paymentMethod?: string | null;
+  currency: string;
+  totalAmount: number;
+  paidAt: Date | string;
+  purpose: "plan_upgrade" | "domain_order";
+  planName?: string | null;
+  nextBillingDate?: string | null;
+  items: PaymentInvoiceItem[];
+}
+
+function formatMoney(currency: string, amount: number): string {
+  const code = (currency || "USD").toUpperCase();
+  const formatted = Number.isFinite(amount) ? amount.toFixed(2) : "0.00";
+  return code === "USD" ? `$${formatted} USD` : `${code} ${formatted}`;
+}
+
+export function buildPaymentInvoiceEmail(params: PaymentInvoiceEmailParams): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const paidDate = new Date(params.paidAt);
+  const formattedDate = Number.isNaN(paidDate.getTime())
+    ? new Date().toUTCString().slice(0, 16)
+    : paidDate.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        timeZone: "UTC",
+      });
+
+  const baseUrl = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
+  const ctaUrl =
+    params.purpose === "domain_order"
+      ? `${baseUrl}/domains-beta`
+      : `${baseUrl}/dashboard`;
+  const ctaLabel =
+    params.purpose === "domain_order" ? "Manage your domains →" : "Open your dashboard →";
+
+  const greetingName = params.customerName?.trim() || "there";
+  const safeGreetingName = escapeHtml(greetingName);
+  const safeSiteName = escapeHtml(site.name);
+  const safeInvoiceNumber = escapeHtml(params.invoiceNumber);
+  const safeReferenceNumber = escapeHtml(params.referenceNumber);
+  const safePaymentMethod = escapeHtml(params.paymentMethod || "Pesepay");
+  const safeEmail = escapeHtml(params.toEmail);
+  const safeDate = escapeHtml(formattedDate);
+  const safeCtaUrl = escapeHtml(ctaUrl);
+  const safeSupportEmail = escapeHtml(site.supportEmail);
+  const totalFormatted = formatMoney(params.currency, params.totalAmount);
+  const safeTotalFormatted = escapeHtml(totalFormatted);
+
+  const summaryNote =
+    params.purpose === "plan_upgrade"
+      ? `Your ${params.planName || "upgraded"} plan is now active${
+          params.nextBillingDate
+            ? ` through ${new Date(params.nextBillingDate).toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+                timeZone: "UTC",
+              })}`
+            : ""
+        }. You have immediate access to your new sending quotas, domains, and inboxes.`
+      : "Thank you for registering with us! Your domain order has been paid and submitted for automated provisioning. You can monitor DNS and inbox setup right from your account.";
+
+  const itemRowsHtml = params.items
+    .map((item) => {
+      const qty = item.quantity ?? 1;
+      return `
+        <tr>
+          <td style="padding:12px 0;border-bottom:1px solid #e4e4e7;font-size:13.5px;color:#18181b;">
+            ${escapeHtml(item.description)}
+          </td>
+          <td style="padding:12px 8px;border-bottom:1px solid #e4e4e7;font-size:13.5px;color:#52525b;text-align:center;">
+            ${qty}
+          </td>
+          <td style="padding:12px 0;border-bottom:1px solid #e4e4e7;font-size:13.5px;color:#18181b;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;">
+            ${escapeHtml(formatMoney(params.currency, item.totalAmount))}
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const itemLinesText = params.items
+    .map(
+      (item) =>
+        `  - ${item.description} (x${item.quantity ?? 1}): ${formatMoney(params.currency, item.totalAmount)}`
+    )
+    .join("\n");
+
+  const subject = `Payment Receipt & Invoice ${params.invoiceNumber} — ${site.name}`;
+
+  const html = `
+    <div style="background:#f4f4f5;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111113;">
+      <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;">
+        <div style="background:#09090b;color:#ffffff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">${safeSiteName}</div>
+            <div style="font-size:12px;color:#a1a1aa;margin-top:2px;">Official Payment Receipt &amp; Invoice</div>
+          </div>
+          <span style="display:inline-block;background:#16a34a;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:5px 10px;border-radius:999px;text-transform:uppercase;">
+            PAID
+          </span>
+        </div>
+
+        <div style="padding:28px;">
+          <h1 style="font-size:20px;font-weight:600;margin:0 0 10px;letter-spacing:-0.01em;">
+            Thank you for your payment, ${safeGreetingName}!
+          </h1>
+          <p style="font-size:14px;line-height:1.6;color:#3f3f46;margin:0 0 22px;">
+            ${escapeHtml(summaryNote)}
+          </p>
+
+          <table width="100%" cellpadding="0" cellspacing="0" style="background:#fafafa;border:1px solid #e4e4e7;border-radius:8px;margin-bottom:22px;">
+            <tr>
+              <td style="padding:14px 16px;font-size:12.5px;color:#71717a;width:50%;vertical-align:top;">
+                <div style="margin-bottom:8px;">
+                  <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#a1a1aa;">Invoice Number</span>
+                  <strong style="color:#18181b;font-size:13.5px;">${safeInvoiceNumber}</strong>
+                </div>
+                <div>
+                  <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#a1a1aa;">Date Paid</span>
+                  <strong style="color:#18181b;font-size:13.5px;">${safeDate}</strong>
+                </div>
+              </td>
+              <td style="padding:14px 16px;font-size:12.5px;color:#71717a;width:50%;vertical-align:top;">
+                <div style="margin-bottom:8px;">
+                  <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#a1a1aa;">Payment Method</span>
+                  <strong style="color:#18181b;font-size:13.5px;">${safePaymentMethod}</strong>
+                </div>
+                <div>
+                  <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#a1a1aa;">Reference</span>
+                  <strong style="color:#18181b;font-size:13.5px;font-family:monospace;">${safeReferenceNumber}</strong>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="2" style="padding:0 16px 14px;font-size:12.5px;color:#71717a;">
+                <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#a1a1aa;">Billed To</span>
+                <strong style="color:#18181b;font-size:13.5px;">${safeEmail}</strong>
+              </td>
+            </tr>
+          </table>
+
+          <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:16px;">
+            <thead>
+              <tr>
+                <th align="left" style="padding:8px 0;border-bottom:2px solid #18181b;font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;">Description</th>
+                <th align="center" style="padding:8px;border-bottom:2px solid #18181b;font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;">Qty</th>
+                <th align="right" style="padding:8px 0;border-bottom:2px solid #18181b;font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${itemRowsHtml}
+              <tr>
+                <td colspan="2" style="padding:14px 0 4px;font-size:14px;font-weight:700;color:#09090b;text-align:right;padding-right:12px;">
+                  Total Paid
+                </td>
+                <td style="padding:14px 0 4px;font-size:16px;font-weight:700;color:#09090b;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;">
+                  ${safeTotalFormatted}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="margin-top:24px;">
+            <a href="${safeCtaUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">
+              ${escapeHtml(ctaLabel)}
+            </a>
+          </div>
+
+          <p style="font-size:12px;line-height:1.6;color:#71717a;margin-top:28px;border-top:1px solid #f4f4f5;padding-top:16px;">
+            Keep this email as your official receipt for accounting and tax records. Questions about your invoice? Reply directly to this email or contact us at
+            <a href="mailto:${safeSupportEmail}" style="color:#18181b;text-decoration:underline;">${safeSupportEmail}</a>.
+          </p>
+        </div>
+      </div>
+      <div style="max-width:600px;margin:14px auto 0;text-align:center;font-size:11.5px;color:#71717a;">
+        ${safeSiteName} by ${escapeHtml(site.company)} · ${escapeHtml(site.url)}
+      </div>
+    </div>
+  `;
+
+  const text = [
+    `Thank you for your payment, ${greetingName}!`,
+    "",
+    summaryNote,
+    "",
+    `Invoice Number: ${params.invoiceNumber}`,
+    `Date Paid: ${formattedDate}`,
+    `Payment Method: ${params.paymentMethod || "Pesepay"}`,
+    `Reference: ${params.referenceNumber}`,
+    `Billed To: ${params.toEmail}`,
+    `Status: PAID`,
+    "",
+    "Items:",
+    itemLinesText,
+    "",
+    `Total Paid: ${totalFormatted}`,
+    "",
+    `${ctaLabel.replace(" →", "")}: ${ctaUrl}`,
+    "",
+    `Questions? Contact ${site.supportEmail}`,
+    `${site.name} by ${site.company}`,
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export async function sendPaymentInvoiceEmail(
+  params: PaymentInvoiceEmailParams
+): Promise<boolean> {
+  const from = await resolveSystemFromAddress();
+  if (!from) {
+    console.warn("No verified domain or AUTH_FROM_EMAIL configured to send payment invoice email.");
+    return false;
+  }
+
+  const { subject, html, text } = buildPaymentInvoiceEmail(params);
+
+  try {
+    await getEmailProvider().sendEmail({
+      from,
+      to: [params.toEmail],
+      replyTo: [site.supportEmail],
+      subject,
+      html,
+      text,
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to send payment invoice email:", err);
+    return false;
+  }
+}

@@ -5,6 +5,7 @@ import {
   getPlanUpgradeAmountUsd,
   isPesepayTerminalStatus,
 } from "../pesepay";
+import { buildPaymentInvoiceEmail } from "../transactional-auth";
 
 describe("Pesepay AES-256-CBC Client & Helpers", () => {
   const testKey = "12345678901234567890123456789012"; // 32 chars
@@ -38,5 +39,40 @@ describe("Pesepay AES-256-CBC Client & Helpers", () => {
 
     expect(getPlanUpgradeAmountUsd("pro")).toBe(15);
     expect(getPlanUpgradeAmountUsd("scale")).toBe(49);
+  });
+
+  it("builds an itemized HTML and plain-text invoice + thank-you email and escapes user input", () => {
+    const email = buildPaymentInvoiceEmail({
+      toEmail: "nyasha@baobabstack.co.zw",
+      customerName: "Nyasha <script>alert(1)</script>",
+      invoiceNumber: "INV-20261209-ABC123",
+      referenceNumber: "PSP-REF-999",
+      paymentMethod: "EcoCash",
+      currency: "USD",
+      totalAmount: 15,
+      paidAt: "2026-12-09T10:00:00.000Z",
+      purpose: "plan_upgrade",
+      planName: "Pro",
+      nextBillingDate: "2027-01-08T10:00:00.000Z",
+      items: [
+        {
+          description: "Baobab Mail Pro Plan — Monthly Subscription",
+          quantity: 1,
+          unitAmount: 15,
+          totalAmount: 15,
+        },
+      ],
+    });
+
+    expect(email.subject).toContain("INV-20261209-ABC123");
+    expect(email.html).toContain("Thank you for your payment");
+    expect(email.html).toContain("PAID");
+    expect(email.html).toContain("EcoCash");
+    expect(email.html).toContain("$15.00 USD");
+    expect(email.html).toContain("Baobab Mail Pro Plan");
+    expect(email.html).not.toContain("<script>");
+    expect(email.html).toContain("&lt;script&gt;");
+    expect(email.text).toContain("INV-20261209-ABC123");
+    expect(email.text).toContain("Total Paid: $15.00 USD");
   });
 });

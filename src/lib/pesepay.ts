@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { query } from "./database";
 import { PLANS } from "./plans";
 import { processPaidOrder } from "./registrar/provisioning";
+import { sendPaymentInvoiceEmail, type PaymentInvoiceItem } from "./transactional-auth";
 
 export type PesepayPurpose = "plan_upgrade" | "domain_order";
 
@@ -255,6 +256,8 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
     order_id: string | null;
     amount: string;
     currency: string;
+    payment_mode: string | null;
+    payment_method_code: string | null;
     status: string;
     fulfilled_at: string | null;
   };
@@ -318,17 +321,105 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
     };
   }
 
+  let periodEnd: string | null = null;
   if (row.purpose === "plan_upgrade" && (row.target_plan === "pro" || row.target_plan === "scale")) {
-    const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     await query(
       "UPDATE users SET plan = $1, subscription_status = 'active', current_period_end = $2 WHERE id = $3",
       [row.target_plan, periodEnd, row.user_id]
     );
   } else if (row.purpose === "domain_order" && row.order_id) {
-    await query("UPDATE orders SET payment_status = 'paid' WHERE id = $1", [row.order_id]);
+    // Let processPaidOrder atomically transition pending -> paid and run registrar provisioning
     await processPaidOrder(row.order_id, referenceNumber).catch((err) => {
       console.error("Pesepay domain provisioning error:", err);
     });
+  }
+
+  // Send official invoice & thank-you email (fire-and-forget safe; never blocks fulfillment)
+  try {
+    const userRes = await query("SELECT email, name FROM users WHERE id = $1 LIMIT 1", [
+      row.user_id,
+    ]);
+    const customer = userRes.rows[0] as { email?: string; name?: string | null } | undefined;
+
+    if (customer?.email) {
+      const now = new Date();
+      const ymd = now.toISOString().slice(0, 10).replace(/-/g, "");
+      const shortId = String(row.id).replace(/-/g, "").slice(0, 6).toUpperCase();
+      const invoiceNumber = `INV-${ymd}-${shortId}`;
+
+      const methodLabels: Record<string, string> = {
+        PZW211: "EcoCash",
+        PZW212: "OneMoney",
+        PZW216: "InnBucks",
+      };
+      const paymentMethod =
+        (row.payment_method_code && methodLabels[row.payment_method_code]) ||
+        (row.payment_mode === "seamless" ? "Mobile Money (Pesepay)" : "Card / Pesepay");
+
+      const items: PaymentInvoiceItem[] = [];
+      let planName: string | null = null;
+
+      if (row.purpose === "plan_upgrade" && (row.target_plan === "pro" || row.target_plan === "scale")) {
+        planName = PLANS[row.target_plan].name;
+        items.push({
+          description: `Baobab Mail ${planName} Plan — Monthly Subscription`,
+          quantity: 1,
+          unitAmount: expectedAmount,
+          totalAmount: expectedAmount,
+        });
+      } else if (row.purpose === "domain_order" && row.order_id) {
+        const orderItemsRes = await query(
+          "SELECT domain_name, action, years, unit_price, total_price FROM order_items WHERE order_id = $1 ORDER BY created_at ASC",
+          [row.order_id]
+        ).catch(() => ({ rows: [] }));
+
+        for (const oi of orderItemsRes.rows as Array<{
+          domain_name: string;
+          action?: string;
+          years?: number;
+          unit_price?: string | number;
+          total_price?: string | number;
+        }>) {
+          const yrs = Number(oi.years) || 1;
+          const act = oi.action === "renew" ? "Renewal" : oi.action === "transfer" ? "Transfer" : "Registration";
+          const total = Number(oi.total_price ?? oi.unit_price ?? expectedAmount);
+          items.push({
+            description: `${oi.domain_name} — Domain ${act} (${yrs} ${yrs === 1 ? "year" : "years"})`,
+            quantity: 1,
+            unitAmount: total,
+            totalAmount: total,
+          });
+        }
+      }
+
+      if (items.length === 0) {
+        items.push({
+          description:
+            row.purpose === "domain_order" ? "Domain Registration Order" : "Baobab Mail Subscription",
+          quantity: 1,
+          unitAmount: expectedAmount,
+          totalAmount: expectedAmount,
+        });
+      }
+
+      await sendPaymentInvoiceEmail({
+        toEmail: customer.email,
+        customerName: customer.name,
+        invoiceNumber,
+        referenceNumber,
+        paymentMethod,
+        currency: expectedCurrency,
+        totalAmount: expectedAmount,
+        paidAt: now,
+        purpose: row.purpose,
+        planName,
+        nextBillingDate: periodEnd,
+        items,
+      });
+    }
+  } catch (emailErr) {
+    console.error("Failed to dispatch payment invoice email:", emailErr);
   }
 
   return {
