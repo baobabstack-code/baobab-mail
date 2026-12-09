@@ -29,6 +29,36 @@ export const metadata: Metadata = {
 
 const RELEASES = [
   {
+    date: "December 9, 2026",
+    tag: "Super Admin & Governance",
+    title: "Super Admin Control Center, 1-Click User Impersonation, Custom RBAC & Live Pricing Controls",
+    items: [
+      "Launched the full Super Admin Control Center (/admin) to manage users, plans, custom monthly email limits, account suspensions, and live platform settings directly from the UI.",
+      "Added 1-click User Impersonation with a persistent crimson return banner and immutable audit logging for every administrative action.",
+      "Added Custom Roles & Permissions (RBAC) with 9 granular capabilities and live Free/Pro/Scale pricing, quota, and retention overrides.",
+    ],
+  },
+  {
+    date: "December 9, 2026",
+    tag: "Campaigns & Onboarding",
+    title: "Campaigns Studio, Branded Welcome Emails & Custom Brand Identity",
+    items: [
+      "Upgraded Campaigns with a 4-KPI dashboard, split-pane Desktop/Mobile live preview, test sends (/api/broadcasts/[id]/test), scheduled Cron dispatch, duplicate, and a Campaign Analytics funnel.",
+      "Added automated branded Welcome & Quickstart onboarding emails for both password and GitHub/Google OAuth signups.",
+      "Shipped the custom Baobab Mail geometric brand mark, hero artwork, favicon set, and dynamic OpenGraph + Twitter social share cards.",
+    ],
+  },
+  {
+    date: "December 9, 2026",
+    tag: "Payments & Security",
+    title: "Embedded Pesepay Checkout, Automated Payment Invoices & AWS SNS X.509 Hardening",
+    items: [
+      "Redesigned checkout into a two-column high-contrast dark/light modal with embedded Pesepay support for EcoCash, O'mari, InnBucks, Visa, Mastercard, and Zimswitch.",
+      "Added automated itemized HTML + plain-text payment invoice and thank-you emails sent upon verified payment completion.",
+      "Completed a full defensive security audit: added AWS SNS X.509 certificate signature + pinned topic ARN verification, hash-fragment OAuth token delivery, and fail-closed cron authentication.",
+    ],
+  },
+  {
     date: "December 8, 2026",
     tag: "SDKs, Auth & Safety",
     title: "Official JS/TS & Python SDKs, GitHub/Google OAuth, Interactive Playground & SES Reputation Guardrails",

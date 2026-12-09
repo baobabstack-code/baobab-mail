@@ -1,16 +1,17 @@
 # Baobab Mail — Engineering Guide
 
-Developer and AI-agent reference for the **Baobab Mail** SaaS platform (`https://mail.baobabstack.co.zw`).
+Developer and AI-agent reference for the **Baobab Mail** SaaS platform (`https://baobabmail.dev`).
 
 ## Stack & Conventions
 
 - **Framework:** Next.js 15 (App Router) + React 19 + TypeScript (strict)
 - **Typography & UI:** Native OS system font stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, ...`) — never add Google `Inter`. Custom Obsidian Dark & Crisp Light design system in `src/app/globals.css`, reusable primitives in `src/components/ui/primitives.tsx`, icons from `lucide-react`.
-- **Database:** PostgreSQL (`pg` Pool exported as `db`, `query`, and `transaction` from `src/lib/database.ts` — note: export is `db`, not `pool`). Schema in `database.sql` + ordered SQL migrations in `migrations/`.
+- **Client vs. Server Imports:** Never import `src/lib/plans.ts` or `src/lib/database.ts` into `"use client"` components (they import `pg`). Keep client plan metadata self-contained or fetch via `/api/billing`.
+- **Database:** PostgreSQL (`pg` Pool exported as `db`, `query`, and `transaction` from `src/lib/database.ts` — note: export is `db`, not `pool`). Schema in `database.sql` + ordered SQL migrations in `migrations/`. Runtime-bootstrapped tables for Super Admin RBAC/settings live in `src/lib/admin-portal.ts`.
 - **Mail Transport:** Amazon SES v3 (`src/lib/ses.ts` — exports `sendEmail(options): Promise<string>`, `createConfigurationSet()` auto-attaches SNS tracking from `AWS_SES_EVENTS_SNS_TOPIC_ARN`) + provider abstraction (`src/lib/email-provider/`).
 - **Auth & Permissions:**
-  - Workspace JWT sessions (`src/lib/auth.ts`) + bcrypt-hashed API keys (`bm_...`, `src/lib/api-keys.ts`) resolved by `resolveRequestAuth()` in `src/lib/middleware.ts` (returns `{ userId, ... }` — query `users` if email is needed).
-  - Super Admin bypass (`src/lib/superadmin.ts`): exempts platform super admins from all plan quotas and grants full `/admin` access.
+  - Workspace JWT sessions (`src/lib/auth.ts`) + GitHub/Google OAuth (`src/lib/oauth.ts`) + SHA-256 hashed API keys (`bm_...`, `src/lib/api-keys.ts`) resolved by `resolveRequestAuth()` in `src/lib/middleware.ts`.
+  - Super Admin bypass (`src/lib/superadmin.ts`): exempts platform super admins from all plan quotas, reputation guards, and log pruning, and grants full `/admin` access (including impersonation, custom RBAC roles, and live pricing/quota overrides via `src/lib/admin-portal.ts`).
 - **OpenAPI / Swagger:** Single source of truth in `src/lib/openapi.ts`, served at `GET /api/openapi.json` and rendered via Swagger UI 5 at `/docs/swagger` (redirected from `/swagger`). Guarded by `src/lib/__tests__/openapi.test.ts` — **whenever you add a new `src/app/api/**/route.ts`, add its path to `src/lib/openapi.ts`**.
 
 ## Key Commands
@@ -18,32 +19,36 @@ Developer and AI-agent reference for the **Baobab Mail** SaaS platform (`https:/
 ```bash
 npm run dev      # Start development server with Turbopack
 npm run lint     # ESLint
-npm test         # Full Jest suite (includes OpenAPI route coverage test)
+npm test         # Full Jest suite (includes 100% OpenAPI route coverage test)
 npm run build    # Production Next.js build & typecheck
 ```
 
 ## Module Map
 
-- **API Routes (`src/app/api/`, 74 route files):**
+- **API Routes (`src/app/api/`, 102 route files):**
   - **Emails:** `/api/emails`, `/api/emails/batch`, `/api/emails/logs`, `/api/emails/[id]`, `/api/emails/[id]/cancel`
   - **Inboxes:** `/api/inboxes`, `/api/inboxes/[id]`, `/api/inboxes/messages`, `/api/inboxes/messages/[id]`, `/api/inboxes/messages/[id]/reply`
-  - **Domains & DNS:** `/api/domains`, `/api/domains/[id]`, `/api/domains/[id]/verify`, `/api/domains/[id]/dns-status`, `/api/domains/[id]/auto-dns`, `/api/domains/[id]/retry-dns`, `/api/domains/[id]/entri-token`, `/api/domains/[id]/smtp`
-  - **Domain Reseller (Beta):** `/api/domains/search`, `/api/reseller/contacts`, `/api/reseller/orders`, `/api/reseller/domains`, `/api/reseller/domains/[id]`, `/api/reseller/domains/[id]/renew`, `/api/admin/tlds`, `/api/admin/tlds/[id]`
-  - **Templates / Audiences / Broadcasts:** `/api/templates/**`, `/api/audiences/**`, `/api/broadcasts/**`
-  - **Suppressions / Unsubscribe:** `/api/suppressions/**`, `/api/unsubscribe`
-  - **Webhooks:** `/api/webhooks/**`, `/api/webhooks/ses`, `/api/webhooks/brevo`, `/api/webhooks/inbound`, `/api/webhooks/stripe`, `/api/webhooks/payment`
-  - **Auth / Billing / Team / API Keys:** `/api/auth/**`, `/api/billing/**`, `/api/api-keys/**`, `/api/team/**`
+  - **Domains & DNS:** `/api/domains`, `/api/domains/[id]`, `/api/domains/[id]/verify`, `/api/domains/[id]/dns-status`, `/api/domains/[id]/auto-dns`, `/api/domains/[id]/retry-dns`, `/api/domains/[id]/entri-token`, `/api/domains/[id]/smtp`, `/api/domains/[id]/brand-kit`
+  - **Domain Storefront:** `/api/domains/search`, `/api/reseller/contacts`, `/api/reseller/orders`, `/api/reseller/domains`, `/api/reseller/domains/[id]`, `/api/reseller/domains/[id]/renew`
+  - **Payments (Pesepay & Billing):** `/api/payments/pesepay/initiate`, `/api/payments/pesepay/status`, `/api/webhooks/pesepay`, `/api/billing/**`
+  - **Templates / Audiences / Campaigns:** `/api/templates/**`, `/api/audiences/**`, `/api/broadcasts/**` (including `/api/broadcasts/[id]/test`)
+  - **Super Admin Portal:** `/api/admin/overview`, `/api/admin/users`, `/api/admin/users/[id]`, `/api/admin/impersonate`, `/api/admin/roles`, `/api/admin/roles/[id]`, `/api/admin/settings`, `/api/admin/audit`, `/api/admin/costs`, `/api/admin/tlds/**`
+  - **MCP Server:** `/api/mcp`
+  - **Suppressions / Unsubscribe / Tracking:** `/api/suppressions/**`, `/api/unsubscribe`, `/api/t/open`, `/api/t/click`
+  - **Webhooks:** `/api/webhooks/**`, `/api/webhooks/ses`, `/api/webhooks/brevo`, `/api/webhooks/inbound`, `/api/webhooks/pesepay`, `/api/webhooks/stripe`, `/api/webhooks/payment`
+  - **Auth / Team / API Keys:** `/api/auth/**` (including `/api/auth/oauth/[provider]`, `/api/auth/providers`), `/api/api-keys/**`, `/api/team/**`
   - **Analytics / System / Docs:** `/api/logs`, `/api/metrics`, `/api/stats`, `/api/health`, `/api/provider`, `/api/setup`, `/api/tools/email-dns-checker`, `/api/cron/**`, `/api/openapi.json`
 - **Core Libraries (`src/lib/`):**
-  - `ses.ts`, `smtp.ts`, `email-provider/`, `inboxes.ts`, `dns-providers.ts`, `plans.ts`, `superadmin.ts`, `unsubscribe.ts`, `webhooks.ts`, `openapi.ts`
+  - `ses.ts`, `ses-events.ts`, `smtp.ts`, `email-provider/`, `inboxes.ts`, `campaigns.ts`, `dns-providers.ts`, `plans.ts`, `superadmin.ts`, `admin-portal.ts`, `pesepay.ts`, `oauth.ts`, `transactional-auth.ts`, `unsubscribe.ts`, `webhooks.ts`, `openapi.ts`, `mcp/`
   - `registrar/`: `types.ts`, `mock-provider.ts`, `dna-provider.ts`, `provisioning.ts`, `index.ts`
 - **Dashboard (`src/components/Dashboard.tsx` + `src/components/dashboard/`):**
-  - Overview, Emails, Inboxes, Broadcasts, Templates, Audiences, Domains, Suppressions, Logs, Metrics, Webhooks, API Keys, Settings
-- **Public & Reseller Pages:**
-  - `/`, `/docs`, `/docs/swagger`, `/swagger`, `/pricing`, `/login`, `/verify-email`, `/reset-password`, `/unsubscribe/[token]`, `/tools/email-dns-checker`, `/domains-beta`, `/dashboard`, `/admin`
+  - Overview, Emails, Inboxes, Campaigns, Templates, Audiences, Domains, Suppressions, Logs, Metrics, Webhooks, API Keys, Settings
+- **Public & Admin Pages:**
+  - `/`, `/docs`, `/docs/swagger`, `/swagger`, `/pricing`, `/security`, `/changelog`, `/status`, `/login`, `/verify-email`, `/reset-password`, `/unsubscribe/[token]`, `/tools/email-dns-checker`, `/domains-beta`, `/dashboard`, `/admin`
 
 ## Operational Rules
 
 - **Cron Scheduling:** Managed natively via `vercel.json` (`/api/cron/process-scheduled`, `/api/cron/verify-domains`). Do not add `.github/workflows/*.yml` cron jobs.
-- **DomainNameAPI Safety:** Never execute paid registration/renewal calls against `https://api.domainresellerapi.com` without verified Stripe payment or explicit user approval. Never retry the 5 DNA never-retry error codes (`isNeverRetryErrorCode` in `src/lib/registrar/types.ts`).
-- **Detailed Docs:** See `docs/ARCHITECTURE.md`, `docs/API_REFERENCE.md`, `docs/INBOXES_AND_DOMAINS.md`, `docs/DOMAIN_RESELLER.md`, and `docs/DEPLOYMENT.md`.
+- **Security:** AWS SNS webhooks (`/api/webhooks/ses`, `/api/webhooks/inbound`) verify X.509 cryptographic signatures and pinned topic ARNs (`AWS_SNS_SES_TOPIC_ARN`, `AWS_SNS_INBOUND_TOPIC_ARN`). All `/api/cron/*` routes fail closed without `CRON_SECRET`.
+- **DomainNameAPI Safety:** Never execute paid registration/renewal calls against `https://api.domainresellerapi.com` without verified payment or explicit user approval. Never retry the 5 DNA never-retry error codes (`isNeverRetryErrorCode` in `src/lib/registrar/types.ts`).
+- **Detailed Docs:** See `docs/ARCHITECTURE.md`, `docs/API_REFERENCE.md`, `docs/INBOXES_AND_DOMAINS.md`, `docs/DOMAIN_RESELLER.md`, `docs/OPERATING_COSTS.md`, and `docs/DEPLOYMENT.md`.

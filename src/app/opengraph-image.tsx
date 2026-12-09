@@ -60,7 +60,6 @@ export default function OpenGraphImage() {
                   background: "#09090b",
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={logoSrc} alt="" width={60} height={60} style={{ width: 60, height: 60 }} />
               </div>
             ) : (

@@ -45,8 +45,8 @@ const PILLARS = [
   },
   {
     icon: ShieldCheck,
-    title: "HMAC-SHA256 Signed Webhooks",
-    body: "Every outbound delivery, bounce, open, click, and complaint webhook is signed with your per-endpoint signing secret (whsec_...) so your backend can verify authenticity before processing.",
+    title: "HMAC-SHA256 Webhooks & X.509 SNS Verification",
+    body: "Outbound delivery, bounce, open, click, and complaint webhooks are signed with your per-endpoint secret (whsec_...). Inbound AWS SNS event and email webhooks verify X.509 certificates and pinned topic ARNs before processing.",
   },
   {
     icon: Activity,
@@ -55,8 +55,8 @@ const PILLARS = [
   },
   {
     icon: Server,
-    title: "RFC 8058 One-Click Unsubscribe & Retention Controls",
-    body: "Broadcasts automatically inject List-Unsubscribe and List-Unsubscribe-Post headers. Email and API logs follow clear plan retention windows (30 days on Free, 60 days on Pro, 180 days on Scale, 365 days on Enterprise).",
+    title: "RFC 8058 One-Click Unsubscribe, RBAC & Audit Trails",
+    body: "Campaigns automatically inject List-Unsubscribe and List-Unsubscribe-Post headers. Administrative actions, custom roles, and impersonation sessions are recorded in an immutable audit log alongside clear plan retention windows (30 to 365 days).",
   },
 ];
 

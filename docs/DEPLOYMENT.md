@@ -18,21 +18,26 @@ Production architecture for **Baobab Mail** (`https://baobabmail.dev`) runs on *
 | `AWS_ACCESS_KEY_ID` | `AKIA...` | IAM user with SES + SNS permissions |
 | `AWS_SECRET_ACCESS_KEY` | `...` | IAM secret key |
 | `AWS_SES_EVENTS_SNS_TOPIC_ARN` | `arn:aws:sns:us-east-1:ACCOUNT:baobab-ses-events` | Auto-attached to every new domain's SES configuration set for delivery/bounce/open/click tracking |
-| `CRON_SECRET` | 32-byte random hex | Authorizes Vercel Cron calls to `/api/cron/*` |
+| `AWS_SNS_SES_TOPIC_ARN` | `arn:aws:sns:us-east-1:ACCOUNT:baobab-ses-events` | Pinned SNS topic ARN enforced by X.509 verification on `POST /api/webhooks/ses` |
+| `AWS_SNS_INBOUND_TOPIC_ARN` | `arn:aws:sns:us-east-1:ACCOUNT:baobab-mail-inbound` | Pinned SNS topic ARN enforced by X.509 verification on `POST /api/webhooks/inbound` |
+| `CRON_SECRET` | 32-byte random hex | Authorizes Vercel Cron calls to `/api/cron/*` (fail-closed) |
 
 ### Optional Integrations
 
 | Variable | Purpose |
 | --- | --- |
+| `PESEPAY_INTEGRATION_KEY` / `PESEPAY_ENCRYPTION_KEY` | Enables embedded Pesepay Checkout (EcoCash, O'mari, InnBucks, Visa, Mastercard, Zimswitch) for Pro/Scale upgrades and domain purchases |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Enables Continue with GitHub OAuth 2.0 login |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Enables Continue with Google OAuth 2.0 login |
 | `REGISTRAR_PROVIDER` | `dna` (DomainNameAPI) or `mock` (default zero-cost sandbox) |
 | `DNA_API_BASE_URL` | `https://ote.domainresellerapi.com` (test) or `https://api.domainresellerapi.com` (live) |
 | `DNA_API_KEY` | DomainNameAPI key matching `DNA_API_BASE_URL` (OTE and Live keys are separate) |
 | `DNA_RESELLER_ID` | DomainNameAPI reseller GUID (`__reseller` header) |
 | `ADMIN_EMAIL` | Additional admin email granted access to `/admin` (Super Admins in `src/lib/superadmin.ts` always have access) |
-| `STRIPE_SECRET_KEY` | Enables SaaS plan upgrades (`/api/billing/*`) and live domain checkout (`/api/reseller/orders`) |
+| `STRIPE_SECRET_KEY` | Optional Stripe SaaS billing & live reseller checkout |
 | `STRIPE_WEBHOOK_SECRET` | Verifies Stripe subscription events at `POST /api/webhooks/stripe` |
 | `PAYMENT_WEBHOOK_SECRET` | Verifies Stripe domain payment events at `POST /api/webhooks/payment` (falls back to `STRIPE_WEBHOOK_SECRET`) |
-| `STRIPE_PRICE_PRO` / `STRIPE_PRICE_SCALE` | Stripe recurring Price IDs for Pro (\$20/mo) and Scale (\$90/mo) plans |
+| `STRIPE_PRICE_PRO` / `STRIPE_PRICE_SCALE` | Stripe recurring Price IDs for Pro (\$15/mo) and Scale (\$49/mo) plans |
 | `ENTRI_APPLICATION_ID` / `ENTRI_SECRET` | Enables optional Entri Connect 1-click OAuth DNS popup in Domains tab |
 | `BREVO_API_KEY` | Required only if `EMAIL_PROVIDER=brevo` |
 
@@ -49,9 +54,10 @@ psql "$DATABASE_URL" -f migrations/2026-12-04-suppressions.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-saas-billing-auth.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-domain-reseller-beta.sql
 psql "$DATABASE_URL" -f migrations/2026-12-04-inboxes.sql
+psql "$DATABASE_URL" -f migrations/2026-12-04-brand-kits-and-domain-templates.sql
 ```
 
-All migrations use `IF NOT EXISTS` / idempotent DDL and are safe to re-run.
+All migrations use `IF NOT EXISTS` / idempotent DDL and are safe to re-run. Super Admin RBAC, platform settings, and audit log tables are also auto-bootstrapped on first access by `src/lib/admin-portal.ts`.
 
 ---
 

@@ -39,14 +39,14 @@ flowchart LR
 - **Workspace Dashboard (`/`)**: Authenticated single-page shell (`src/components/Dashboard.tsx`) hosting modular tabs under `src/components/dashboard/`:
   - `EmailsTab`, `InboxesTab`, `BroadcastsTab`, `TemplatesTab`, `AudiencesTab`, `DomainsTab`, `SuppressionsTab`, `LogsTab`, `MetricsTab`, `WebhooksTab`, `ApiKeysTab`, `SettingsTab`.
 - **Public Marketing & Docs**:
-  - `/` (landing when logged out), `/pricing`, `/docs`, `/docs/swagger` (Swagger UI 5), `/swagger` (redirect), `/tools/email-dns-checker`.
+  - `/` (landing when logged out), `/pricing`, `/docs`, `/docs/swagger` (Swagger UI 5), `/swagger` (redirect), `/security`, `/changelog`, `/status`, `/tools/email-dns-checker`.
 - **Auth & Unsubscribe Flows**:
-  - `/login`, `/verify-email`, `/reset-password`, `/unsubscribe/[token]`.
-- **Domain Reseller (Beta)**:
-  - `/domains-beta` (storefront + cart + ICANN checkout), `/dashboard` (customer registered domain manager), `/admin` (wholesale/retail TLD pricing console).
+  - `/login` (Email/Password + GitHub & Google OAuth 2.0), `/verify-email`, `/reset-password`, `/unsubscribe/[token]`.
+- **Domain Storefront & Super Admin**:
+  - `/domains-beta` (African & global domain storefront + cart + Pesepay checkout), `/dashboard` (customer registered domain manager), `/admin` (Super Admin Control Center: users, 1-click impersonation, custom RBAC roles, live pricing & quota controls, operating costs, TLD pricing, and immutable audit logs).
 
 ### 2. API Layer (`src/app/api/`)
-All 74 route handlers follow consistent conventions:
+All 102 route handlers follow consistent conventions:
 - CORS headers applied via `cors()` in `src/lib/middleware.ts` with explicit `OPTIONS` handlers.
 - Dual authentication via `resolveRequestAuth(request)`:
   - Workspace JWT (`Authorization: Bearer <jwt>`)
@@ -60,22 +60,25 @@ All 74 route handlers follow consistent conventions:
 | `database.sql` | Core tables: `users`, `domains`, `api_keys`, `emails`, `email_events`, `email_logs`, `smtp_credentials` |
 | `migrations/2026-12-03-platform-core.sql` | `templates`, `audiences`, `contacts`, `broadcasts`, `webhooks`, `webhook_deliveries`, `api_logs`, `team_members`, `scheduled_at` / `idempotency_key` columns |
 | `migrations/2026-12-04-suppressions.sql` | `suppressions` (hard bounces, complaints, unsubscribes, manual blocks) |
-| `migrations/2026-12-04-saas-billing-auth.sql` | `users` plan/Stripe columns (`plan`, `stripe_customer_id`, `stripe_subscription_id`), email verification & password reset tokens |
+| `migrations/2026-12-04-saas-billing-auth.sql` | `users` plan/billing columns, email verification & password reset tokens |
 | `migrations/2026-12-04-domain-reseller-beta.sql` | `registrant_contacts`, `tld_pricing`, `orders`, `order_items`, `registered_domains`, `users.is_admin` |
 | `migrations/2026-12-04-inboxes.sql` | `inboxes`, `inbound_messages` (catch-all & dedicated mailboxes, forwarding, auto-reply, threading) |
+| `migrations/2026-12-04-brand-kits-and-domain-templates.sql` | Domain brand-kit extraction cache & domain-linked template metadata |
+| `src/lib/admin-portal.ts` (auto-bootstrapped) | `admin_roles`, `user_admin_roles`, `platform_settings`, `admin_audit_logs`, `users.custom_monthly_limit`, `users.is_suspended` |
 
 ---
 
 ## Security & Reliability Model
 
-1. **API Key Storage:** Plaintext keys (`bm_...`) are shown only once at creation and stored as salted bcrypt hashes alongside a non-secret prefix for fast lookup.
+1. **API Key Storage:** Plaintext keys (`bm_...`) are shown only once at creation and stored as salted hashes alongside a non-secret prefix for fast lookup.
 2. **Webhook Verification:**
    - Outbound webhooks are signed with HMAC-SHA256 (`svix-id`, `svix-timestamp`, `svix-signature`) using per-endpoint `whsec_...` secrets.
-   - Stripe webhooks verify `stripe-signature` using constant-time `crypto.timingSafeEqual`.
+   - Inbound AWS SNS webhooks (`/api/webhooks/ses`, `/api/webhooks/inbound`) verify X.509 cryptographic certificates and pinned topic ARNs (`AWS_SNS_SES_TOPIC_ARN`, `AWS_SNS_INBOUND_TOPIC_ARN`).
+   - Pesepay webhooks & polling reconcile server-side with strict currency + amount verification and idempotent invoice emailing.
    - Live domain reseller provisioning (`provider.mode === "live"`) strictly rejects unsigned/sandbox payment triggers (`HTTP 403`).
-3. **Plan Quotas & Super Admin:**
-   - `src/lib/plans.ts` enforces monthly/daily send limits, domain limits, and feature gates per workspace tier (`free`, `pro`, `scale`, `enterprise`).
-   - Platform super admins (`src/lib/superadmin.ts`) bypass all quota limits and receive full `/admin` access.
+3. **Plan Quotas, Live Overrides & Super Admin:**
+   - `src/lib/plans.ts` (`getEffectivePlans()`) enforces monthly/daily send limits, domain/inbox/contact limits, per-user custom monthly overrides, and suspension gates per workspace tier (`free`, `pro`, `scale`, `enterprise`).
+   - Platform super admins (`src/lib/superadmin.ts`) bypass all quota limits and receive full `/admin` access with 1-click impersonation and immutable audit logging.
 4. **Loop Prevention for Inbound Email:**
    - `src/lib/inboxes.ts` checks `Auto-Submitted`, `Precedence: bulk/list/junk`, and `X-Baobab-Loop` headers before forwarding or auto-replying to eliminate mail loops.
 5. **Idempotency:**
