@@ -152,7 +152,7 @@ const NAV_ITEMS: Array<{
 ];
 
 export default function Dashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const [active, setActive] = useState<NavKey>("overview");
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
@@ -164,11 +164,35 @@ export default function Dashboard() {
     monthlyPercent: number;
   } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [impersonatingEmail, setImpersonatingEmail] = useState<string | null>(null);
 
   // Command palette & guided product tour
   const [cmdOpen, setCmdOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const savedAdminToken = window.sessionStorage.getItem("baobab_superadmin_token");
+      const impEmail = window.sessionStorage.getItem("baobab_impersonating_email");
+      if (savedAdminToken && impEmail) {
+        setImpersonatingEmail(impEmail);
+      }
+    }
+  }, []);
+
+  const exitImpersonation = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    const savedAdminToken = window.sessionStorage.getItem("baobab_superadmin_token");
+    if (savedAdminToken) {
+      window.localStorage.setItem("auth_token", savedAdminToken);
+    }
+    window.sessionStorage.removeItem("baobab_superadmin_token");
+    window.sessionStorage.removeItem("baobab_impersonating_email");
+    setImpersonatingEmail(null);
+    await refreshUser?.();
+    window.location.assign("/admin");
+  }, [refreshUser]);
 
   useEffect(() => {
     api
@@ -428,6 +452,17 @@ export default function Dashboard() {
           <span>API Docs</span>
         </Link>
 
+        {user?.is_super_admin || user?.is_admin ? (
+          <Link
+            href="/admin"
+            className="rs-nav-item"
+            style={{ textDecoration: "none", fontSize: 12.5, color: "var(--accent-emerald, #10b981)", fontWeight: 600 }}
+          >
+            <ExternalLink size={14} />
+            <span>Super Admin Portal</span>
+          </Link>
+        ) : null}
+
         <Link
           href="/tools/email-dns-checker"
           className="rs-nav-item"
@@ -496,6 +531,46 @@ export default function Dashboard() {
 
       {/* Main Content Area */}
       <div className="rs-dash-main">
+        {impersonatingEmail ? (
+          <div
+            role="status"
+            style={{
+              background: "#991b1b",
+              color: "#ffffff",
+              padding: "9px 18px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+              fontSize: 13,
+            }}
+          >
+            <div>
+              <strong>Super Admin Impersonation Active:</strong> Viewing workspace as{" "}
+              <code style={{ background: "rgba(255,255,255,0.16)", padding: "2px 6px", borderRadius: 4 }}>
+                {impersonatingEmail}
+              </code>
+            </div>
+            <button
+              type="button"
+              onClick={exitImpersonation}
+              style={{
+                background: "#ffffff",
+                color: "#991b1b",
+                border: "none",
+                borderRadius: 7,
+                padding: "5px 12px",
+                fontWeight: 600,
+                fontSize: 12.5,
+                cursor: "pointer",
+              }}
+            >
+              Return to Super Admin
+            </button>
+          </div>
+        ) : null}
+
         <header className="rs-dash-topbar">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Button

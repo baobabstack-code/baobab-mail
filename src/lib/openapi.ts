@@ -1098,6 +1098,98 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           },
         },
       },
+      "/api/admin/overview": {
+        get: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: platform-wide KPIs, recent signups, and recent Pesepay payments",
+          security: bearerAuth,
+          responses: { "200": okResponse("Admin overview", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/users": {
+        get: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: search and list all platform users, usage, plans, and assigned admin roles",
+          security: bearerAuth,
+          responses: { "200": okResponse("User directory", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/users/{id}": {
+        patch: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: update user plan, verification status, or assigned admin roles",
+          security: bearerAuth,
+          parameters: [idParam("id", "User UUID")],
+          responses: { "200": okResponse("User updated", { type: "object" }), "403": errRef("Forbidden") },
+        },
+        delete: {
+          tags: ["System & Metrics"],
+          summary: "Owner Super Admin: permanently delete a non-super-admin user account",
+          security: bearerAuth,
+          parameters: [idParam("id", "User UUID")],
+          responses: { "200": okResponse("User deleted", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/impersonate": {
+        post: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: issue a session token to impersonate a target user workspace (audit-logged)",
+          security: bearerAuth,
+          responses: { "200": okResponse("Impersonation token issued", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/roles": {
+        get: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: list all system and custom RBAC roles and available permissions",
+          security: bearerAuth,
+          responses: { "200": okResponse("Roles list", { type: "object" }), "403": errRef("Forbidden") },
+        },
+        post: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: create a custom RBAC role with granular permissions",
+          security: bearerAuth,
+          responses: { "201": okResponse("Role created", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/roles/{id}": {
+        patch: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: update a custom role name, description, or permissions",
+          security: bearerAuth,
+          parameters: [idParam("id", "Role UUID")],
+          responses: { "200": okResponse("Role updated", { type: "object" }), "403": errRef("Forbidden") },
+        },
+        delete: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: delete a custom RBAC role",
+          security: bearerAuth,
+          parameters: [idParam("id", "Role UUID")],
+          responses: { "200": okResponse("Role deleted", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/settings": {
+        get: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: read live platform feature flags and runtime settings",
+          security: bearerAuth,
+          responses: { "200": okResponse("Platform settings", { type: "object" }), "403": errRef("Forbidden") },
+        },
+        patch: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: update live platform feature flags, maintenance banner, and quota defaults",
+          security: bearerAuth,
+          responses: { "200": okResponse("Platform settings saved", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/audit": {
+        get: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: view immutable security audit log of all admin actions",
+          security: bearerAuth,
+          responses: { "200": okResponse("Audit logs", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
       "/api/admin/tlds": {
         get: {
           tags: ["Domain Reseller (Beta)"],

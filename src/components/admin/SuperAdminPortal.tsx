@@ -1,0 +1,1146 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Activity,
+  ArrowLeft,
+  CheckCircle2,
+  CreditCard,
+  DollarSign,
+  Globe,
+  History,
+  Inbox,
+  KeyRound,
+  Mail,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Shield,
+  ShieldAlert,
+  Sliders,
+  Trash2,
+  UserCheck,
+  Users,
+} from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { SiteShell } from "../ui/SiteChrome";
+import { Container, PanelCard } from "../ui/Layout";
+import { Alert, Badge, Button, Field, Modal, Spinner } from "../ui/primitives";
+import { errorMessage, useNotify } from "../ui/toast";
+import AdminPricingPanel from "../reseller/AdminPricingPanel";
+
+type AdminTab = "overview" | "users" | "roles" | "settings" | "payments" | "pricing" | "audit";
+
+interface AdminOverviewData {
+  actor: {
+    userId: string;
+    email: string;
+    name: string;
+    isOwnerSuperAdmin: boolean;
+    permissions: string[];
+  };
+  stats: {
+    total_users: number;
+    verified_users: number;
+    paid_users: number;
+    new_users_7d: number;
+    total_domains: number;
+    verified_domains: number;
+    total_inboxes: number;
+    emails_30d: number;
+    delivered_30d: number;
+    bounced_30d: number;
+    total_campaigns: number;
+    total_transactions: number;
+    successful_transactions: number;
+    total_revenue_usd: string;
+  };
+  recentUsers: Array<{
+    id: string;
+    email: string;
+    name?: string | null;
+    plan: string;
+    email_verified: boolean;
+    created_at: string;
+  }>;
+  recentPayments: Array<{
+    id: string;
+    reference_number: string;
+    purpose: string;
+    target_plan?: string | null;
+    amount: string;
+    currency: string;
+    status: string;
+    payment_mode: string;
+    created_at: string;
+    user_email?: string | null;
+  }>;
+}
+
+interface AdminUserRow {
+  id: string;
+  email: string;
+  name?: string | null;
+  plan: "free" | "pro" | "scale" | "enterprise";
+  email_verified: boolean;
+  is_admin: boolean;
+  created_at: string;
+  domain_count: number;
+  inbox_count: number;
+  emails_30d: number;
+  roles: Array<{ id: string; name: string }>;
+}
+
+interface AdminRoleRow {
+  id: string;
+  name: string;
+  description: string;
+  permissions: string[];
+  is_system: boolean;
+  member_count: number;
+}
+
+interface PermissionDef {
+  key: string;
+  label: string;
+  description: string;
+}
+
+interface PlatformSettings {
+  signups_enabled: boolean;
+  block_disposable_signups: boolean;
+  maintenance_mode: boolean;
+  maintenance_banner: string;
+  pesepay_enabled: boolean;
+  github_oauth_enabled: boolean;
+  google_oauth_enabled: boolean;
+  free_monthly_limit: number;
+  free_domain_limit: number;
+  free_inbox_limit: number;
+  pro_price_usd: number;
+  scale_price_usd: number;
+}
+
+interface AuditLogRow {
+  id: string;
+  actor_email: string;
+  action: string;
+  target_type?: string | null;
+  target_id?: string | null;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+}
+
+function authHeaders(): Record<string, string> {
+  const token = typeof window !== "undefined" ? window.localStorage.getItem("auth_token") || "" : "";
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+export default function SuperAdminPortal() {
+  const { user, refreshUser } = useAuth();
+  const router = useRouter();
+  const notify = useNotify();
+
+  const [tab, setTab] = useState<AdminTab>("overview");
+  const [loading, setLoading] = useState(true);
+  const [forbidden, setForbidden] = useState(false);
+
+  const [overview, setOverview] = useState<AdminOverviewData | null>(null);
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [userSearch, setUserSearch] = useState("");
+  const [roles, setRoles] = useState<AdminRoleRow[]>([]);
+  const [permissions, setPermissions] = useState<PermissionDef[]>([]);
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
+
+  // Role modal state
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const [editingRole, setEditingRole] = useState<AdminRoleRow | null>(null);
+  const [roleForm, setRoleForm] = useState<{ name: string; description: string; permissions: string[] }>({
+    name: "",
+    description: "",
+    permissions: [],
+  });
+  const [savingRole, setSavingRole] = useState(false);
+
+  // User role assignment modal
+  const [assignUser, setAssignUser] = useState<AdminUserRow | null>(null);
+  const [assignRoleIds, setAssignRoleIds] = useState<string[]>([]);
+  const [savingUser, setSavingUser] = useState(false);
+
+  const [impersonatingId, setImpersonatingId] = useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setForbidden(false);
+    try {
+      const ovRes = await fetch("/api/admin/overview", { headers: authHeaders() });
+      if (ovRes.status === 401 || ovRes.status === 403) {
+        setForbidden(true);
+        setLoading(false);
+        return;
+      }
+      const ovJson = await ovRes.json();
+      if (!ovRes.ok) throw new Error(ovJson?.error || "Failed to load Super Admin portal");
+      setOverview(ovJson.data);
+
+      const [uRes, rRes, sRes, aRes] = await Promise.all([
+        fetch("/api/admin/users", { headers: authHeaders() }).then((r) => (r.ok ? r.json() : { data: [] })),
+        fetch("/api/admin/roles", { headers: authHeaders() }).then((r) => (r.ok ? r.json() : { data: { roles: [], availablePermissions: [] } })),
+        fetch("/api/admin/settings", { headers: authHeaders() }).then((r) => (r.ok ? r.json() : { data: null })),
+        fetch("/api/admin/audit", { headers: authHeaders() }).then((r) => (r.ok ? r.json() : { data: [] })),
+      ]);
+
+      setUsers(Array.isArray(uRes?.data) ? uRes.data : []);
+      setRoles(Array.isArray(rRes?.data?.roles) ? rRes.data.roles : []);
+      setPermissions(Array.isArray(rRes?.data?.availablePermissions) ? rRes.data.availablePermissions : []);
+      setSettings(sRes?.data || null);
+      setAuditLogs(Array.isArray(aRes?.data) ? aRes.data : []);
+    } catch (err) {
+      notify.error("Failed to load Super Admin data", errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handlePlanChange = async (targetUser: AdminUserRow, nextPlan: AdminUserRow["plan"]) => {
+    try {
+      const res = await fetch(`/api/admin/users/${targetUser.id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ plan: nextPlan }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to update plan");
+      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, plan: nextPlan } : u)));
+      notify.success("Plan updated", `${targetUser.email} is now on ${nextPlan.toUpperCase()}.`);
+    } catch (err) {
+      notify.error("Plan update failed", errorMessage(err));
+    }
+  };
+
+  const handleToggleVerified = async (targetUser: AdminUserRow) => {
+    const next = !targetUser.email_verified;
+    try {
+      const res = await fetch(`/api/admin/users/${targetUser.id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ email_verified: next }),
+      });
+      if (!res.ok) throw new Error("Failed to update verification status");
+      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, email_verified: next } : u)));
+      notify.success(next ? "Account verified" : "Verification revoked", targetUser.email);
+    } catch (err) {
+      notify.error("Update failed", errorMessage(err));
+    }
+  };
+
+  const handleImpersonate = async (targetUser: AdminUserRow) => {
+    setImpersonatingId(targetUser.id);
+    try {
+      const res = await fetch("/api/admin/impersonate", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ userId: targetUser.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Impersonation failed");
+
+      const currentToken = window.localStorage.getItem("auth_token") || "";
+      if (currentToken && !window.sessionStorage.getItem("baobab_superadmin_token")) {
+        window.sessionStorage.setItem("baobab_superadmin_token", currentToken);
+      }
+      window.sessionStorage.setItem("baobab_impersonating_email", targetUser.email);
+      window.localStorage.setItem("auth_token", json.data.token);
+      await refreshUser();
+      notify.success(`Now impersonating ${targetUser.email}`, "Click Return to Super Admin anytime.");
+      router.push("/dashboard");
+    } catch (err) {
+      notify.error("Could not impersonate user", errorMessage(err));
+    } finally {
+      setImpersonatingId(null);
+    }
+  };
+
+  const openAssignRoles = (targetUser: AdminUserRow) => {
+    setAssignUser(targetUser);
+    setAssignRoleIds((targetUser.roles || []).map((r) => r.id));
+  };
+
+  const handleSaveUserRoles = async () => {
+    if (!assignUser) return;
+    setSavingUser(true);
+    try {
+      const res = await fetch(`/api/admin/users/${assignUser.id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ role_ids: assignRoleIds }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to assign roles");
+      notify.success("Roles updated", `Updated admin roles for ${assignUser.email}.`);
+      setAssignUser(null);
+      void loadAll();
+    } catch (err) {
+      notify.error("Failed to assign roles", errorMessage(err));
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const openCreateRole = () => {
+    setEditingRole(null);
+    setRoleForm({ name: "", description: "", permissions: ["users:read"] });
+    setRoleModalOpen(true);
+  };
+
+  const openEditRole = (role: AdminRoleRow) => {
+    setEditingRole(role);
+    setRoleForm({
+      name: role.name,
+      description: role.description || "",
+      permissions: Array.isArray(role.permissions) ? role.permissions : [],
+    });
+    setRoleModalOpen(true);
+  };
+
+  const handleSaveRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingRole(true);
+    try {
+      const url = editingRole ? `/api/admin/roles/${editingRole.id}` : "/api/admin/roles";
+      const method = editingRole ? "PATCH" : "POST";
+      const res = await fetch(url, {
+        method,
+        headers: authHeaders(),
+        body: JSON.stringify(roleForm),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to save role");
+      notify.success(editingRole ? "Role updated" : "Role created", roleForm.name);
+      setRoleModalOpen(false);
+      void loadAll();
+    } catch (err) {
+      notify.error("Could not save role", errorMessage(err));
+    } finally {
+      setSavingRole(false);
+    }
+  };
+
+  const handleDeleteRole = async (role: AdminRoleRow) => {
+    try {
+      const res = await fetch(`/api/admin/roles/${role.id}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to delete role");
+      notify.success("Role deleted", role.name);
+      void loadAll();
+    } catch (err) {
+      notify.error("Could not delete role", errorMessage(err));
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settings) return;
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify(settings),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to save settings");
+      setSettings(json.data);
+      notify.success("Platform settings saved", "Live configuration updated immediately — no redeploy needed.");
+      void loadAll();
+    } catch (err) {
+      notify.error("Failed to save settings", errorMessage(err));
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.email.toLowerCase().includes(q) ||
+      (u.name || "").toLowerCase().includes(q) ||
+      u.plan.toLowerCase().includes(q)
+    );
+  });
+
+  if (tab === "pricing") {
+    return (
+      <div>
+        <div
+          style={{
+            background: "var(--bg-subtle)",
+            borderBottom: "1px solid var(--border-subtle)",
+            padding: "10px 20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Button variant="secondary" size="sm" onClick={() => setTab("overview")}>
+            <ArrowLeft size={14} /> Back to Super Admin Control Center
+          </Button>
+          <Badge tone="info">Operating Costs &amp; TLD Pricing</Badge>
+        </div>
+        <AdminPricingPanel />
+      </div>
+    );
+  }
+
+  return (
+    <SiteShell>
+      <Container>
+        <div style={{ padding: "32px 0 64px", display: "flex", flexDirection: "column", gap: 22 }}>
+          {/* Header */}
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                <Badge tone="success">
+                  <Shield size={11} style={{ marginRight: 4 }} /> Super Admin Portal
+                </Badge>
+                {overview?.actor ? (
+                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    Signed in as <strong style={{ color: "var(--text-primary)" }}>{overview.actor.email}</strong>
+                  </span>
+                ) : null}
+              </div>
+              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" }}>
+                Platform Control Center
+              </h1>
+              <p style={{ margin: "4px 0 0", fontSize: 14, color: "var(--text-secondary)" }}>
+                Manage users, impersonate workspaces, create RBAC roles, toggle live settings, and monitor revenue without opening a PR.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Link href="/dashboard" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
+                <ArrowLeft size={14} /> Workspace
+              </Link>
+              <Button variant="secondary" onClick={loadAll} loading={loading}>
+                <RefreshCw size={14} /> Refresh
+              </Button>
+            </div>
+          </div>
+
+          {forbidden ? (
+            <Alert intent="error" title="Super Admin Access Required">
+              You are signed in as {user?.email || "a guest"}. This control center is restricted to platform Super Admins and authorized RBAC roles.
+            </Alert>
+          ) : loading && !overview ? (
+            <div className="rs-card">
+              <Spinner label="Loading Super Admin Control Center…" />
+            </div>
+          ) : (
+            <>
+              {/* Navigation Tabs */}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, borderBottom: "1px solid var(--border-subtle)", paddingBottom: 12 }}>
+                {(
+                  [
+                    ["overview", "Overview", <Activity key="o" size={14} />],
+                    ["users", `Users & Impersonate (${users.length})`, <Users key="u" size={14} />],
+                    ["roles", `Roles & RBAC (${roles.length})`, <KeyRound key="r" size={14} />],
+                    ["settings", "Live Settings & Flags", <Sliders key="s" size={14} />],
+                    ["payments", "Payments & Revenue", <CreditCard key="p" size={14} />],
+                    ["pricing", "Costs & TLD Pricing", <DollarSign key="c" size={14} />],
+                    ["audit", `Audit Log (${auditLogs.length})`, <History key="a" size={14} />],
+                  ] as const
+                ).map(([key, label, icon]) => (
+                  <Button
+                    key={key}
+                    variant={tab === key ? "primary" : "secondary"}
+                    size="sm"
+                    onClick={() => setTab(key)}
+                  >
+                    {icon} {label}
+                  </Button>
+                ))}
+              </div>
+
+              {/* TAB 1: OVERVIEW */}
+              {tab === "overview" && overview ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
+                    {[
+                      {
+                        label: "Total Users",
+                        value: overview.stats.total_users.toLocaleString(),
+                        sub: `${overview.stats.paid_users} paid · +${overview.stats.new_users_7d} this week`,
+                        icon: <Users size={15} />,
+                      },
+                      {
+                        label: "Verified Domains",
+                        value: `${overview.stats.verified_domains} / ${overview.stats.total_domains}`,
+                        sub: "Active sending domains",
+                        icon: <Globe size={15} />,
+                      },
+                      {
+                        label: "Custom Inboxes",
+                        value: overview.stats.total_inboxes.toLocaleString(),
+                        sub: `${overview.stats.total_campaigns} campaigns created`,
+                        icon: <Inbox size={15} />,
+                      },
+                      {
+                        label: "Emails (30d)",
+                        value: overview.stats.emails_30d.toLocaleString(),
+                        sub: `${overview.stats.delivered_30d} delivered · ${overview.stats.bounced_30d} bounced`,
+                        icon: <Mail size={15} />,
+                      },
+                      {
+                        label: "Pesepay Revenue",
+                        value: `$${Number(overview.stats.total_revenue_usd || 0).toFixed(2)}`,
+                        sub: `${overview.stats.successful_transactions} paid orders`,
+                        icon: <DollarSign size={15} />,
+                      },
+                    ].map((card) => (
+                      <div key={card.label} className="rs-card" style={{ padding: "16px 18px" }}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "var(--text-muted)" }}>
+                          <span>{card.label}</span>
+                          {card.icon}
+                        </div>
+                        <div style={{ fontSize: 25, fontWeight: 700, marginTop: 6, fontVariantNumeric: "tabular-nums" }}>
+                          {card.value}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 3 }}>{card.sub}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+                    <PanelCard>
+                      <div style={{ marginBottom: 14 }}>
+                        <div style={{ fontWeight: 600, fontSize: 15 }}>Newest Accounts</div>
+                        <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                          Most recent signups across Baobab Mail.
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                        {overview.recentUsers.map((u) => (
+                          <div
+                            key={u.id}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 8,
+                              paddingBottom: 8,
+                              borderBottom: "1px solid var(--border-subtle)",
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 13, fontWeight: 600 }}>{u.email}</div>
+                              <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                                {u.name || "—"} · {new Date(u.created_at).toLocaleDateString()}
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                              <Badge tone={u.plan === "free" ? "neutral" : "success"}>{u.plan}</Badge>
+                              <Badge tone={u.email_verified ? "info" : "warning"}>
+                                {u.email_verified ? "Verified" : "Pending"}
+                              </Badge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </PanelCard>
+
+                    <PanelCard>
+                      <div style={{ marginBottom: 14 }}>
+                        <div style={{ fontWeight: 600, fontSize: 15 }}>Recent Pesepay Transactions</div>
+                        <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                          Live EcoCash, InnBucks &amp; Card payments.
+                        </div>
+                      </div>
+                      {overview.recentPayments.length === 0 ? (
+                        <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>No transactions yet.</p>
+                      ) : (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                          {overview.recentPayments.slice(0, 8).map((p) => (
+                            <div
+                              key={p.id}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 8,
+                                paddingBottom: 8,
+                                borderBottom: "1px solid var(--border-subtle)",
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: 13, fontWeight: 600 }}>{p.user_email || "Customer"}</div>
+                                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                                  {p.purpose === "plan_upgrade" ? `Plan: ${p.target_plan}` : "Domain Order"} ·{" "}
+                                  <code className="rs-mono">{p.reference_number.slice(0, 14)}</code>
+                                </div>
+                              </div>
+                              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                                <span className="rs-mono" style={{ fontSize: 13, fontWeight: 600 }}>
+                                  ${Number(p.amount).toFixed(2)}
+                                </span>
+                                <Badge tone={p.status === "SUCCESS" ? "success" : p.status === "INITIATED" ? "info" : "danger"}>
+                                  {p.status}
+                                </Badge>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </PanelCard>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* TAB 2: USERS & IMPERSONATION */}
+              {tab === "users" ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                    <div style={{ position: "relative", minWidth: 260, flex: "0 1 360px" }}>
+                      <Search
+                        size={14}
+                        style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }}
+                      />
+                      <input
+                        className="rs-input"
+                        placeholder="Search by email, name, or plan…"
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                        style={{ paddingLeft: 32 }}
+                      />
+                    </div>
+                    <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                      Showing {filteredUsers.length} of {users.length} accounts
+                    </span>
+                  </div>
+
+                  <div className="rs-card" style={{ overflow: "hidden" }}>
+                    <div style={{ overflowX: "auto" }}>
+                      <table className="rs-table" aria-label="Platform users">
+                        <thead>
+                          <tr>
+                            <th>User</th>
+                            <th>Plan</th>
+                            <th>Usage (30d)</th>
+                            <th>Admin Roles</th>
+                            <th>Status</th>
+                            <th style={{ textAlign: "right" }}>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredUsers.map((u) => (
+                            <tr key={u.id}>
+                              <td>
+                                <div style={{ fontWeight: 600, fontSize: 13.5 }}>{u.email}</div>
+                                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                                  {u.name || "—"} · Joined {new Date(u.created_at).toLocaleDateString()}
+                                </div>
+                              </td>
+                              <td>
+                                <select
+                                  className="rs-select"
+                                  value={u.plan || "free"}
+                                  onChange={(e) => handlePlanChange(u, e.target.value as AdminUserRow["plan"])}
+                                  style={{ height: 30, fontSize: 12, minWidth: 110 }}
+                                >
+                                  <option value="free">Free</option>
+                                  <option value="pro">Pro ($15)</option>
+                                  <option value="scale">Scale ($49)</option>
+                                  <option value="enterprise">Enterprise</option>
+                                </select>
+                              </td>
+                              <td style={{ fontSize: 12.5, fontVariantNumeric: "tabular-nums" }}>
+                                <div>{u.emails_30d.toLocaleString()} emails</div>
+                                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                                  {u.domain_count} domains · {u.inbox_count} inboxes
+                                </div>
+                              </td>
+                              <td>
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                  {(u.roles || []).length === 0 ? (
+                                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Customer</span>
+                                  ) : (
+                                    u.roles.map((r) => (
+                                      <Badge key={r.id} tone="info">
+                                        {r.name}
+                                      </Badge>
+                                    ))
+                                  )}
+                                </div>
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleVerified(u)}
+                                  style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}
+                                  title="Click to toggle verified status"
+                                >
+                                  <Badge tone={u.email_verified ? "success" : "warning"}>
+                                    {u.email_verified ? "Verified" : "Unverified"}
+                                  </Badge>
+                                </button>
+                              </td>
+                              <td style={{ textAlign: "right" }}>
+                                <div style={{ display: "inline-flex", gap: 6 }}>
+                                  <Button variant="secondary" size="sm" onClick={() => openAssignRoles(u)}>
+                                    <KeyRound size={12} /> Roles
+                                  </Button>
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
+                                    loading={impersonatingId === u.id}
+                                    onClick={() => handleImpersonate(u)}
+                                  >
+                                    <UserCheck size={12} /> Impersonate
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* TAB 3: ROLES & RBAC */}
+              {tab === "roles" ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                    <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
+                      Create custom RBAC roles with granular permissions and assign them to any team member under <strong>Users</strong>.
+                    </p>
+                    <Button variant="primary" size="sm" onClick={openCreateRole}>
+                      <Plus size={14} /> Create Role
+                    </Button>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14 }}>
+                    {roles.map((role) => (
+                      <div key={role.id} className="rs-card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: 15, display: "flex", alignItems: "center", gap: 6 }}>
+                              {role.name}
+                              {role.is_system ? <Badge tone="neutral">System</Badge> : <Badge tone="info">Custom</Badge>}
+                            </div>
+                            <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 4 }}>
+                              {role.description || "No description"}
+                            </div>
+                          </div>
+                          <Badge tone="neutral">{role.member_count} assigned</Badge>
+                        </div>
+
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                          {(role.permissions || []).map((p) => (
+                            <code
+                              key={p}
+                              className="rs-mono"
+                              style={{
+                                fontSize: 11,
+                                padding: "2px 7px",
+                                borderRadius: 6,
+                                background: "var(--bg-subtle)",
+                                border: "1px solid var(--border-subtle)",
+                              }}
+                            >
+                              {p}
+                            </code>
+                          ))}
+                        </div>
+
+                        {role.name !== "Super Admin" ? (
+                          <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
+                            <Button variant="secondary" size="sm" onClick={() => openEditRole(role)}>
+                              <Settings size={12} /> Edit Permissions
+                            </Button>
+                            {!role.is_system ? (
+                              <Button variant="ghost" size="sm" onClick={() => handleDeleteRole(role)}>
+                                <Trash2 size={13} style={{ color: "var(--accent-rose)" }} /> Delete
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* TAB 4: LIVE PLATFORM SETTINGS & FEATURE FLAGS */}
+              {tab === "settings" && settings ? (
+                <form onSubmit={handleSaveSettings} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  <PanelCard>
+                    <div style={{ marginBottom: 14 }}>
+                      <div style={{ fontWeight: 600, fontSize: 15 }}>Feature Flags &amp; Access Controls</div>
+                      <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                        Toggle platform-wide features live in PostgreSQL without opening a PR or redeploying.
+                      </div>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+                      {(
+                        [
+                          ["signups_enabled", "Allow New Signups", "Enable or pause public account registration"],
+                          ["block_disposable_signups", "Block Disposable Emails", "Reject temporary/throwaway email domains"],
+                          ["maintenance_mode", "Maintenance Mode", "Display maintenance notice across the platform"],
+                          ["pesepay_enabled", "Pesepay Checkout Active", "Enable EcoCash, InnBucks & Card billing"],
+                          ["github_oauth_enabled", "GitHub OAuth Login", "Show Continue with GitHub on login"],
+                          ["google_oauth_enabled", "Google OAuth Login", "Show Continue with Google on login"],
+                        ] as const
+                      ).map(([key, label, hint]) => (
+                        <label
+                          key={key}
+                          style={{
+                            display: "flex",
+                            alignItems: "flex-start",
+                            gap: 10,
+                            padding: 12,
+                            borderRadius: 10,
+                            border: "1px solid var(--border-subtle)",
+                            background: "var(--bg-subtle)",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(settings[key])}
+                            onChange={(e) => setSettings((s) => (s ? { ...s, [key]: e.target.checked } : s))}
+                            style={{ marginTop: 3 }}
+                          />
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: 13.5 }}>{label}</div>
+                            <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{hint}</div>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+
+                    <div style={{ marginTop: 14 }}>
+                      <Field label="Global Announcement / Maintenance Banner (optional)">
+                        <input
+                          className="rs-input"
+                          placeholder="e.g. Scheduled maintenance Sunday 02:00 UTC — all API sends unaffected."
+                          value={settings.maintenance_banner}
+                          onChange={(e) => setSettings((s) => (s ? { ...s, maintenance_banner: e.target.value } : s))}
+                        />
+                      </Field>
+                    </div>
+                  </PanelCard>
+
+                  <PanelCard>
+                    <div style={{ marginBottom: 14 }}>
+                      <div style={{ fontWeight: 600, fontSize: 15 }}>Default Plan Quotas &amp; Pricing</div>
+                      <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                        Adjust default Free plan limits and Pro/Scale USD pricing references.
+                      </div>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
+                      <Field label="Free Emails / Month">
+                        <input
+                          type="number"
+                          className="rs-input rs-mono"
+                          value={settings.free_monthly_limit}
+                          onChange={(e) => setSettings((s) => (s ? { ...s, free_monthly_limit: Number(e.target.value) } : s))}
+                        />
+                      </Field>
+                      <Field label="Free Domains Limit">
+                        <input
+                          type="number"
+                          className="rs-input rs-mono"
+                          value={settings.free_domain_limit}
+                          onChange={(e) => setSettings((s) => (s ? { ...s, free_domain_limit: Number(e.target.value) } : s))}
+                        />
+                      </Field>
+                      <Field label="Free Inboxes Limit">
+                        <input
+                          type="number"
+                          className="rs-input rs-mono"
+                          value={settings.free_inbox_limit}
+                          onChange={(e) => setSettings((s) => (s ? { ...s, free_inbox_limit: Number(e.target.value) } : s))}
+                        />
+                      </Field>
+                      <Field label="Pro Price (USD/mo)">
+                        <input
+                          type="number"
+                          className="rs-input rs-mono"
+                          value={settings.pro_price_usd}
+                          onChange={(e) => setSettings((s) => (s ? { ...s, pro_price_usd: Number(e.target.value) } : s))}
+                        />
+                      </Field>
+                      <Field label="Scale Price (USD/mo)">
+                        <input
+                          type="number"
+                          className="rs-input rs-mono"
+                          value={settings.scale_price_usd}
+                          onChange={(e) => setSettings((s) => (s ? { ...s, scale_price_usd: Number(e.target.value) } : s))}
+                        />
+                      </Field>
+                    </div>
+
+                    <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
+                      <Button type="submit" variant="primary" loading={savingSettings}>
+                        <CheckCircle2 size={14} /> Save Live Platform Settings
+                      </Button>
+                    </div>
+                  </PanelCard>
+                </form>
+              ) : null}
+
+              {/* TAB 5: PAYMENTS */}
+              {tab === "payments" && overview ? (
+                <div className="rs-card" style={{ overflow: "hidden" }}>
+                  <div style={{ overflowX: "auto" }}>
+                    <table className="rs-table" aria-label="Pesepay transactions">
+                      <thead>
+                        <tr>
+                          <th>Reference</th>
+                          <th>Customer</th>
+                          <th>Purpose</th>
+                          <th>Amount</th>
+                          <th>Status</th>
+                          <th>Date</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {overview.recentPayments.map((p) => (
+                          <tr key={p.id}>
+                            <td>
+                              <code className="rs-mono" style={{ fontSize: 12 }}>{p.reference_number}</code>
+                            </td>
+                            <td>{p.user_email || "—"}</td>
+                            <td>{p.purpose === "plan_upgrade" ? `Plan Upgrade (${p.target_plan})` : "Domain Order"}</td>
+                            <td className="rs-mono" style={{ fontWeight: 600 }}>
+                              ${Number(p.amount).toFixed(2)} {p.currency}
+                            </td>
+                            <td>
+                              <Badge tone={p.status === "SUCCESS" ? "success" : p.status === "INITIATED" ? "info" : "danger"}>
+                                {p.status}
+                              </Badge>
+                            </td>
+                            <td style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                              {new Date(p.created_at).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* TAB 7: AUDIT LOG */}
+              {tab === "audit" ? (
+                <div className="rs-card" style={{ overflow: "hidden" }}>
+                  <div style={{ overflowX: "auto" }}>
+                    <table className="rs-table" aria-label="Admin audit logs">
+                      <thead>
+                        <tr>
+                          <th>Time</th>
+                          <th>Actor</th>
+                          <th>Action</th>
+                          <th>Target</th>
+                          <th>Details</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {auditLogs.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} style={{ textAlign: "center", padding: 28, color: "var(--text-muted)" }}>
+                              No admin actions logged yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          auditLogs.map((log) => (
+                            <tr key={log.id}>
+                              <td style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                                {new Date(log.created_at).toLocaleString()}
+                              </td>
+                              <td style={{ fontSize: 12.5, fontWeight: 500 }}>{log.actor_email}</td>
+                              <td>
+                                <Badge tone={log.action.includes("impersonate") ? "warning" : log.action.includes("delete") ? "danger" : "info"}>
+                                  {log.action}
+                                </Badge>
+                              </td>
+                              <td style={{ fontSize: 12 }}>
+                                <code className="rs-mono">{log.target_type || "—"}:{(log.target_id || "").slice(0, 8)}</code>
+                              </td>
+                              <td style={{ fontSize: 11.5, color: "var(--text-secondary)", maxWidth: 320 }}>
+                                <code className="rs-mono">{JSON.stringify(log.metadata || {})}</code>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+      </Container>
+
+      {/* Create / Edit Role Modal */}
+      <Modal
+        open={roleModalOpen}
+        onClose={() => setRoleModalOpen(false)}
+        title={editingRole ? `Edit Role — ${editingRole.name}` : "Create Custom Role"}
+        subtitle="Define granular permissions for support, billing, or operations team members."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRoleModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={savingRole} onClick={handleSaveRole}>
+              {editingRole ? "Save Role" : "Create Role"}
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleSaveRole} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <Field label="Role Name" required>
+            <input
+              className="rs-input"
+              placeholder="e.g. Support Lead"
+              value={roleForm.name}
+              onChange={(e) => setRoleForm((f) => ({ ...f, name: e.target.value }))}
+              required
+            />
+          </Field>
+          <Field label="Description">
+            <input
+              className="rs-input"
+              placeholder="What can members of this role do?"
+              value={roleForm.description}
+              onChange={(e) => setRoleForm((f) => ({ ...f, description: e.target.value }))}
+            />
+          </Field>
+          <div>
+            <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>Permissions</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {permissions.map((perm) => {
+                const checked = roleForm.permissions.includes(perm.key);
+                return (
+                  <label
+                    key={perm.key}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 10,
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      border: "1px solid var(--border-subtle)",
+                      background: checked ? "var(--bg-subtle)" : "transparent",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        setRoleForm((f) => ({
+                          ...f,
+                          permissions: e.target.checked
+                            ? [...f.permissions, perm.key]
+                            : f.permissions.filter((k) => k !== perm.key),
+                        }));
+                      }}
+                      style={{ marginTop: 3 }}
+                    />
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>
+                        {perm.label} <code className="rs-mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>({perm.key})</code>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>{perm.description}</div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Assign Roles to User Modal */}
+      <Modal
+        open={Boolean(assignUser)}
+        onClose={() => setAssignUser(null)}
+        title={assignUser ? `Assign Roles — ${assignUser.email}` : "Assign Roles"}
+        subtitle="Select which admin roles this account should hold."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAssignUser(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={savingUser} onClick={handleSaveUserRoles}>
+              Save Role Assignments
+            </Button>
+          </>
+        }
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {roles.map((r) => {
+            const checked = assignRoleIds.includes(r.id);
+            return (
+              <label
+                key={r.id}
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 10,
+                  padding: "10px 12px",
+                  borderRadius: 8,
+                  border: "1px solid var(--border-subtle)",
+                  background: checked ? "var(--bg-subtle)" : "transparent",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => {
+                    setAssignRoleIds((ids) =>
+                      e.target.checked ? [...ids, r.id] : ids.filter((x) => x !== r.id)
+                    );
+                  }}
+                  style={{ marginTop: 3 }}
+                />
+                <div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>{r.name}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{r.description}</div>
+                </div>
+              </label>
+            );
+          })}
+          {roles.length === 0 ? (
+            <Alert intent="warning" title="No roles found">
+              <ShieldAlert size={14} /> Create a role first in the Roles tab.
+            </Alert>
+          ) : null}
+        </div>
+      </Modal>
+    </SiteShell>
+  );
+}
