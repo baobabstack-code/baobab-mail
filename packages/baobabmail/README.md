@@ -5,7 +5,7 @@ Zero-dependency TypeScript SDK for **[Baobab Mail](https://baobabmail.dev)** (`N
 ## Install
 
 ```bash
-npm install baobabmail
+npm install https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz
 ```
 
 ## Quick Start

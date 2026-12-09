@@ -520,11 +520,14 @@ export default function DocsPageBody() {
                   <div className="rs-code-window">
                     <div className="rs-code-head">
                       <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                        TypeScript / Node.js (packages/baobabmail)
+                        TypeScript / Node.js — npm i https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz
                       </span>
                     </div>
                     <pre className="rs-code-pre">
-                      <code>{`import { BaobabMail } from "baobabmail";
+                      <code>{`// Install directly from Baobab Mail (zero npm account needed):
+// npm install https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz
+
+import { BaobabMail } from "baobabmail";
 
 const mail = new BaobabMail(process.env.BAOBAB_MAIL_API_KEY!);
 
