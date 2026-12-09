@@ -156,7 +156,7 @@ function authHeaders(): Record<string, string> {
 }
 
 export default function SuperAdminPortal() {
-  const { user, refreshUser, logout } = useAuth();
+  const { user, loading: authLoading, refreshUser, logout } = useAuth();
   const router = useRouter();
   const notify = useNotify();
 
@@ -196,7 +196,11 @@ export default function SuperAdminPortal() {
     setForbidden(false);
     try {
       const ovRes = await fetch("/api/admin/overview", { headers: authHeaders() });
-      if (ovRes.status === 401 || ovRes.status === 403) {
+      if (ovRes.status === 401) {
+        router.replace("/login?next=/admin");
+        return;
+      }
+      if (ovRes.status === 403) {
         setForbidden(true);
         setLoading(false);
         return;
@@ -223,11 +227,16 @@ export default function SuperAdminPortal() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [router]);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      router.replace("/login?next=/admin");
+      return;
+    }
     void loadAll();
-  }, [loadAll]);
+  }, [authLoading, user, router, loadAll]);
 
   const handlePlanChange = async (targetUser: AdminUserRow, nextPlan: AdminUserRow["plan"]) => {
     try {

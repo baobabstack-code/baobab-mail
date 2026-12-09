@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { query } from "./database";
 import { resolveRequestAuth } from "./middleware";
-import { isSuperAdminEmail } from "./superadmin";
+import { getConfiguredSuperAdminEmails, isSuperAdminEmail } from "./superadmin";
 
 export interface AdminPermissionDef {
   key: string;
@@ -153,6 +153,30 @@ export async function ensureAdminPortalTables(): Promise<void> {
     );
   }
 
+  // Auto-migrate configured Super Admin emails and all existing admin accounts (is_admin = TRUE)
+  // so every admin account holds full Super Admin privileges in the portal.
+  const configuredEmails = getConfiguredSuperAdminEmails();
+  if (configuredEmails.length > 0) {
+    await query(
+      `UPDATE users
+          SET is_admin = TRUE,
+              plan = 'enterprise',
+              email_verified = TRUE
+        WHERE LOWER(email) = ANY($1::text[])
+          AND (is_admin IS DISTINCT FROM TRUE OR plan IS DISTINCT FROM 'enterprise' OR email_verified IS DISTINCT FROM TRUE)`,
+      [configuredEmails]
+    );
+  }
+
+  await query(
+    `INSERT INTO user_admin_roles (user_id, role_id)
+     SELECT u.id, r.id
+       FROM users u
+       JOIN admin_roles r ON r.name = 'Super Admin'
+      WHERE u.is_admin = TRUE
+     ON CONFLICT (user_id, role_id) DO NOTHING`
+  );
+
   tablesReady = true;
 }
 
@@ -173,11 +197,11 @@ export async function requireAdminActor(
 
   await ensureAdminPortalTables();
 
-  const uRes = await query("SELECT id, email, name FROM users WHERE id = $1 LIMIT 1", [auth.userId]);
-  const user = uRes.rows[0] as { id: string; email?: string; name?: string } | undefined;
+  const uRes = await query("SELECT id, email, name, is_admin FROM users WHERE id = $1 LIMIT 1", [auth.userId]);
+  const user = uRes.rows[0] as { id: string; email?: string; name?: string; is_admin?: boolean } | undefined;
   if (!user?.email) return null;
 
-  const isOwner = isSuperAdminEmail(user.email);
+  const isOwner = isSuperAdminEmail(user.email) || Boolean(user.is_admin);
   if (isOwner) {
     return {
       userId: user.id,

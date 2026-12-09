@@ -53,13 +53,14 @@ export async function GET(request: NextRequest) {
           plan?: string;
           is_admin?: boolean;
         };
+        const effectiveSuperAdmin = superAdmin || Boolean(row.is_admin);
         enriched = {
           ...user,
           name: row.name ?? user.name,
-          email_verified: superAdmin ? true : Boolean(row.email_verified),
-          plan: superAdmin ? "enterprise" : row.plan || "free",
-          is_admin: superAdmin || Boolean(row.is_admin),
-          is_super_admin: superAdmin,
+          email_verified: effectiveSuperAdmin ? true : Boolean(row.email_verified),
+          plan: effectiveSuperAdmin ? "enterprise" : row.plan || "free",
+          is_admin: effectiveSuperAdmin,
+          is_super_admin: effectiveSuperAdmin,
         };
       }
     } catch {
