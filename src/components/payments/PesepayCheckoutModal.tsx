@@ -320,6 +320,21 @@ export default function PesepayCheckoutModal({
   }, [notify, onSuccess, orderId, plan, purpose, startPollingStatus, stopPolling, title]);
 
   useEffect(() => {
+    if (!open || !elementContainerRef.current) return;
+    const host = elementContainerRef.current;
+    const observer = new MutationObserver(() => {
+      const txt = host.textContent || "";
+      if (/could not reach pesepay|connection and try again|failed to load/i.test(txt)) {
+        setStatusMessage(
+          "Pesepay's card gateway had a temporary connection hiccup. Click Reload Form below to retry, or use Hosted Checkout."
+        );
+      }
+    });
+    observer.observe(host, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [open, referenceNumber]);
+
+  useEffect(() => {
     if (!open) {
       initiatedForOpenRef.current = false;
       stopPolling();
@@ -734,7 +749,31 @@ export default function PesepayCheckoutModal({
                 </Alert>
               ) : null}
 
-              {statusMessage ? <Alert intent="info">{statusMessage}</Alert> : null}
+              {statusMessage ? (
+                <Alert
+                  intent="warning"
+                  action={
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <Button variant="secondary" size="sm" onClick={initCheckoutSession}>
+                        <RefreshCw size={12} /> Reload Form
+                      </Button>
+                      {fallbackUrl ? (
+                        <a
+                          href={fallbackUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rs-btn rs-btn-primary rs-btn-sm"
+                          style={{ textDecoration: "none" }}
+                        >
+                          Open Hosted Checkout <ExternalLink size={12} />
+                        </a>
+                      ) : null}
+                    </div>
+                  }
+                >
+                  {statusMessage}
+                </Alert>
+              ) : null}
 
               {initializing ? (
                 <div style={{ padding: "36px 0" }}>
@@ -785,9 +824,14 @@ export default function PesepayCheckoutModal({
                   ) : (
                     <span />
                   )}
-                  <Button variant="secondary" size="sm" loading={verifying} onClick={handleManualVerify}>
-                    Verify Payment Status
-                  </Button>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <Button variant="ghost" size="sm" onClick={initCheckoutSession}>
+                      <RefreshCw size={12} /> Reload Form
+                    </Button>
+                    <Button variant="secondary" size="sm" loading={verifying} onClick={handleManualVerify}>
+                      Verify Payment Status
+                    </Button>
+                  </div>
                 </div>
               ) : null}
             </div>
