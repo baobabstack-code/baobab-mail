@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { query } from "./database";
 import { getEmailProvider } from "./email-provider";
 import { site } from "@/config/site";
+import { getConfiguredSuperAdminEmails } from "./superadmin";
 
 /**
  * Resolve a verified sender address for system auth emails (password reset,
@@ -572,6 +573,146 @@ export async function sendWelcomeAccountEmail(
     return true;
   } catch (err) {
     console.error("Failed to send welcome account email:", err);
+    return false;
+  }
+}
+
+export interface AdminPaymentNotificationParams {
+  customerEmail: string;
+  customerName?: string | null;
+  invoiceNumber: string;
+  referenceNumber: string;
+  paymentMethod: string;
+  currency: string;
+  totalAmount: number;
+  paidAt: Date;
+  purpose: "plan_upgrade" | "domain_order";
+  planName?: string | null;
+  items: PaymentInvoiceItem[];
+}
+
+export function buildAdminPaymentNotificationEmail(params: AdminPaymentNotificationParams): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const baseUrl = (process.env.NEXTAUTH_URL || site.url).replace(/\/+$/, "");
+  const adminUrl = `${baseUrl}/admin`;
+  const amountFormatted = `$${params.totalAmount.toFixed(2)} ${params.currency}`;
+  const purposeLabel =
+    params.purpose === "plan_upgrade"
+      ? `Plan Upgrade${params.planName ? ` (${params.planName})` : ""}`
+      : "Domain Order";
+  const paidDateStr = params.paidAt.toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+
+  const subject = `New Payment Received: ${amountFormatted} — ${purposeLabel} (${params.invoiceNumber})`;
+
+  const itemRowsHtml = params.items
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;font-size:13px;color:#18181b;">${escapeHtml(item.description)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;font-size:13px;color:#52525b;text-align:center;">${item.quantity}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;font-size:13px;color:#18181b;text-align:right;font-weight:600;">$${item.totalAmount.toFixed(2)}</td>
+      </tr>`
+    )
+    .join("");
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:24px;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#18181b;">
+  <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;">
+    <div style="background:#09090b;color:#fafafa;padding:20px 24px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#34d399;font-weight:700;">Payment Alert</div>
+        <h1 style="margin:4px 0 0;font-size:22px;font-weight:700;color:#ffffff;">${escapeHtml(amountFormatted)} Received</h1>
+      </div>
+    </div>
+    <div style="padding:24px;">
+      <p style="margin:0 0 16px;font-size:14px;color:#3f3f46;line-height:1.6;">
+        A verified payment has just been completed on <strong>${escapeHtml(site.name)}</strong>.
+      </p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px;">
+        <tr><td style="padding:5px 0;color:#71717a;">Customer</td><td style="padding:5px 0;text-align:right;font-weight:600;">${escapeHtml(params.customerName ? `${params.customerName} (${params.customerEmail})` : params.customerEmail)}</td></tr>
+        <tr><td style="padding:5px 0;color:#71717a;">Purpose</td><td style="padding:5px 0;text-align:right;font-weight:600;">${escapeHtml(purposeLabel)}</td></tr>
+        <tr><td style="padding:5px 0;color:#71717a;">Payment Method</td><td style="padding:5px 0;text-align:right;">${escapeHtml(params.paymentMethod)}</td></tr>
+        <tr><td style="padding:5px 0;color:#71717a;">Invoice #</td><td style="padding:5px 0;text-align:right;font-family:monospace;">${escapeHtml(params.invoiceNumber)}</td></tr>
+        <tr><td style="padding:5px 0;color:#71717a;">Reference</td><td style="padding:5px 0;text-align:right;font-family:monospace;">${escapeHtml(params.referenceNumber)}</td></tr>
+        <tr><td style="padding:5px 0;color:#71717a;">Paid At</td><td style="padding:5px 0;text-align:right;">${escapeHtml(paidDateStr)}</td></tr>
+      </table>
+
+      <table style="width:100%;border-collapse:collapse;margin-bottom:20px;">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding:6px 0;border-bottom:2px solid #18181b;font-size:12px;color:#52525b;">Item</th>
+            <th style="text-align:center;padding:6px 0;border-bottom:2px solid #18181b;font-size:12px;color:#52525b;">Qty</th>
+            <th style="text-align:right;padding:6px 0;border-bottom:2px solid #18181b;font-size:12px;color:#52525b;">Total</th>
+          </tr>
+        </thead>
+        <tbody>${itemRowsHtml}</tbody>
+      </table>
+
+      <a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#09090b;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13.5px;font-weight:600;">
+        View in Super Admin Portal →
+      </a>
+    </div>
+  </div>
+</body>
+</html>`.trim();
+
+  const text = [
+    `New Payment Received on ${site.name}`,
+    `Amount: ${amountFormatted}`,
+    `Customer: ${params.customerName ? `${params.customerName} (${params.customerEmail})` : params.customerEmail}`,
+    `Purpose: ${purposeLabel}`,
+    `Payment Method: ${params.paymentMethod}`,
+    `Invoice #: ${params.invoiceNumber}`,
+    `Reference: ${params.referenceNumber}`,
+    `Paid At: ${paidDateStr}`,
+    "",
+    "Items:",
+    ...params.items.map((i) => `- ${i.description} (x${i.quantity}): $${i.totalAmount.toFixed(2)}`),
+    "",
+    `Super Admin Portal: ${adminUrl}`,
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export async function sendAdminPaymentNotificationEmail(
+  params: AdminPaymentNotificationParams
+): Promise<boolean> {
+  const recipients = getConfiguredSuperAdminEmails();
+  if (recipients.length === 0) return false;
+
+  const from = await resolveSystemFromAddress();
+  if (!from) {
+    console.warn("No verified domain or AUTH_FROM_EMAIL configured to send admin payment alert.");
+    return false;
+  }
+
+  const { subject, html, text } = buildAdminPaymentNotificationEmail(params);
+
+  try {
+    await getEmailProvider().sendEmail({
+      from,
+      to: recipients,
+      replyTo: [params.customerEmail],
+      subject,
+      html,
+      text,
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to send admin payment notification email:", err);
     return false;
   }
 }

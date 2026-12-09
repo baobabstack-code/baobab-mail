@@ -2,7 +2,11 @@ import crypto from "crypto";
 import { query } from "./database";
 import { PLANS } from "./plans";
 import { processPaidOrder } from "./registrar/provisioning";
-import { sendPaymentInvoiceEmail, type PaymentInvoiceItem } from "./transactional-auth";
+import {
+  sendAdminPaymentNotificationEmail,
+  sendPaymentInvoiceEmail,
+  type PaymentInvoiceItem,
+} from "./transactional-auth";
 
 export type PesepayPurpose = "plan_upgrade" | "domain_order";
 
@@ -403,20 +407,35 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
         });
       }
 
-      await sendPaymentInvoiceEmail({
-        toEmail: customer.email,
-        customerName: customer.name,
-        invoiceNumber,
-        referenceNumber,
-        paymentMethod,
-        currency: expectedCurrency,
-        totalAmount: expectedAmount,
-        paidAt: now,
-        purpose: row.purpose,
-        planName,
-        nextBillingDate: periodEnd,
-        items,
-      });
+      await Promise.allSettled([
+        sendPaymentInvoiceEmail({
+          toEmail: customer.email,
+          customerName: customer.name,
+          invoiceNumber,
+          referenceNumber,
+          paymentMethod,
+          currency: expectedCurrency,
+          totalAmount: expectedAmount,
+          paidAt: now,
+          purpose: row.purpose,
+          planName,
+          nextBillingDate: periodEnd,
+          items,
+        }),
+        sendAdminPaymentNotificationEmail({
+          customerEmail: customer.email,
+          customerName: customer.name,
+          invoiceNumber,
+          referenceNumber,
+          paymentMethod,
+          currency: expectedCurrency,
+          totalAmount: expectedAmount,
+          paidAt: now,
+          purpose: row.purpose,
+          planName,
+          items,
+        }),
+      ]);
     }
   } catch (emailErr) {
     console.error("Failed to dispatch payment invoice email:", emailErr);
