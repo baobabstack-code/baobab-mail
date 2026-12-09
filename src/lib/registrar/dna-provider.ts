@@ -414,6 +414,15 @@ export class DnaRegistrarProvider implements RegistrarProvider {
       }
     }
 
+    // Probe any domains silently omitted by DNA bulk-search (e.g. regional African ccTLDs like .co.zw)
+    const omitted = clean.filter((d) => !resultMap.has(d));
+    if (omitted.length > 0 && process.env.NODE_ENV !== "test") {
+      const probed = await Promise.all(omitted.map((d) => probeDomainViaDns(d)));
+      for (const item of probed) {
+        resultMap.set(item.domainName, item);
+      }
+    }
+
     // Match back by domainName; omitted items are treated as UNKNOWN, never AVAILABLE
     return clean.map((domainName) => {
       const hit = resultMap.get(domainName);
