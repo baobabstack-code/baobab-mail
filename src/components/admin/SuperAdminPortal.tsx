@@ -13,7 +13,9 @@ import {
   History,
   Inbox,
   KeyRound,
+  LogOut,
   Mail,
+  Menu,
   Plus,
   RefreshCw,
   Search,
@@ -26,9 +28,10 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { SiteShell } from "../ui/SiteChrome";
-import { Container, PanelCard } from "../ui/Layout";
-import { Alert, Badge, Button, Field, Modal, Spinner } from "../ui/primitives";
+import BrandLogo from "../ui/BrandLogo";
+import ThemeToggle from "../ui/ThemeToggle";
+import { PanelCard } from "../ui/Layout";
+import { Alert, Badge, Button, Drawer, Field, Modal, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
 import AdminPricingPanel from "../reseller/AdminPricingPanel";
 
@@ -153,11 +156,12 @@ function authHeaders(): Record<string, string> {
 }
 
 export default function SuperAdminPortal() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logout } = useAuth();
   const router = useRouter();
   const notify = useNotify();
 
   const [tab, setTab] = useState<AdminTab>("overview");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
 
@@ -445,98 +449,252 @@ export default function SuperAdminPortal() {
     );
   });
 
-  if (tab === "pricing") {
-    return (
-      <div>
+  const navItems: Array<{
+    key: AdminTab;
+    label: string;
+    subtitle: string;
+    icon: React.ReactNode;
+    group?: string;
+    badge?: number;
+  }> = [
+    {
+      key: "overview",
+      label: "Overview",
+      subtitle: "Platform KPIs, recent signups, and recent Pesepay transactions.",
+      icon: <Activity size={15} />,
+      group: "Platform",
+    },
+    {
+      key: "users",
+      label: "Users & Impersonate",
+      subtitle: "Manage accounts, plans, custom email quotas, suspensions, and 1-click impersonation.",
+      icon: <Users size={15} />,
+      group: "Accounts & Access",
+      badge: users.length,
+    },
+    {
+      key: "roles",
+      label: "Roles & RBAC",
+      subtitle: "Create custom admin roles and assign granular platform permissions.",
+      icon: <KeyRound size={15} />,
+      badge: roles.length,
+    },
+    {
+      key: "settings",
+      label: "Live Settings & Flags",
+      subtitle: "Edit plan prices, quotas, retention limits, and signup/feature flags live without a PR.",
+      icon: <Sliders size={15} />,
+      group: "Pricing & Controls",
+    },
+    {
+      key: "payments",
+      label: "Payments & Revenue",
+      subtitle: "Monitor Pesepay EcoCash, InnBucks, O'mari, Visa, Mastercard & Zimswitch transactions.",
+      icon: <CreditCard size={15} />,
+    },
+    {
+      key: "pricing",
+      label: "Costs & TLD Pricing",
+      subtitle: "Live AWS SES operating costs, gross margins, and African & global TLD retail pricing.",
+      icon: <DollarSign size={15} />,
+    },
+    {
+      key: "audit",
+      label: "Audit Log",
+      subtitle: "Immutable trail of every Super Admin action, role change, and impersonation session.",
+      icon: <History size={15} />,
+      group: "Governance",
+      badge: auditLogs.length,
+    },
+  ];
+
+  const activeNav = navItems.find((item) => item.key === tab) || navItems[0];
+  const actorEmail = overview?.actor?.email || user?.email || "";
+  const actorInitial = (actorEmail[0] || "A").toUpperCase();
+
+  const renderSidebar = (onSelect?: () => void) => (
+    <>
+      <div className="rs-sidebar-head" style={{ justifyContent: "space-between", gap: 8 }}>
+        <BrandLogo href="/admin" />
+        <Badge tone="success">Admin</Badge>
+      </div>
+
+      <nav className="rs-sidebar-nav" aria-label="Super Admin navigation">
+        {navItems.map((item) => (
+          <div key={item.key}>
+            {item.group ? <div className="rs-nav-group-label">{item.group}</div> : null}
+            <button
+              type="button"
+              className="rs-nav-item"
+              aria-current={tab === item.key ? "page" : undefined}
+              onClick={() => {
+                setTab(item.key);
+                onSelect?.();
+              }}
+              style={{ justifyContent: "space-between" }}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
+                {item.icon}
+                <span>{item.label}</span>
+              </span>
+              {typeof item.badge === "number" && item.badge > 0 ? (
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    padding: "1px 6px",
+                    borderRadius: 999,
+                    background: "var(--bg-subtle)",
+                    border: "1px solid var(--border-subtle)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  {item.badge}
+                </span>
+              ) : null}
+            </button>
+          </div>
+        ))}
+      </nav>
+
+      <div className="rs-sidebar-foot" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <Link
+          href="/"
+          className="rs-btn rs-btn-secondary rs-btn-sm"
+          style={{ textDecoration: "none", justifyContent: "center", width: "100%" }}
+          onClick={onSelect}
+        >
+          <ArrowLeft size={13} /> Back to Workspace
+        </Link>
+
         <div
           style={{
-            background: "var(--bg-subtle)",
-            borderBottom: "1px solid var(--border-subtle)",
-            padding: "10px 20px",
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
+            gap: 9,
+            padding: "8px 10px",
+            borderRadius: 8,
+            background: "var(--bg-subtle)",
+            border: "1px solid var(--border-subtle)",
           }}
         >
-          <Button variant="secondary" size="sm" onClick={() => setTab("overview")}>
-            <ArrowLeft size={14} /> Back to Super Admin Control Center
-          </Button>
-          <Badge tone="info">Operating Costs &amp; TLD Pricing</Badge>
-        </div>
-        <AdminPricingPanel />
-      </div>
-    );
-  }
-
-  return (
-    <SiteShell>
-      <Container>
-        <div style={{ padding: "32px 0 64px", display: "flex", flexDirection: "column", gap: 22 }}>
-          {/* Header */}
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                <Badge tone="success">
-                  <Shield size={11} style={{ marginRight: 4 }} /> Super Admin Portal
-                </Badge>
-                {overview?.actor ? (
-                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    Signed in as <strong style={{ color: "var(--text-primary)" }}>{overview.actor.email}</strong>
-                  </span>
-                ) : null}
-              </div>
-              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em" }}>
-                Platform Control Center
-              </h1>
-              <p style={{ margin: "4px 0 0", fontSize: 14, color: "var(--text-secondary)" }}>
-                Manage users, impersonate workspaces, create RBAC roles, toggle live settings, and monitor revenue without opening a PR.
-              </p>
+          <div
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 7,
+              background: "var(--accent)",
+              color: "var(--accent-fg)",
+              display: "grid",
+              placeItems: "center",
+              fontSize: 12,
+              fontWeight: 700,
+              flexShrink: 0,
+            }}
+          >
+            {actorInitial}
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: "var(--text-primary)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+              title={actorEmail}
+            >
+              {actorEmail || "Super Admin"}
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link href="/dashboard" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
-                <ArrowLeft size={14} /> Workspace
-              </Link>
-              <Button variant="secondary" onClick={loadAll} loading={loading}>
-                <RefreshCw size={14} /> Refresh
-              </Button>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4 }}>
+              <Shield size={10} /> Platform Super Admin
             </div>
           </div>
+        </div>
+      </div>
+    </>
+  );
 
-          {forbidden ? (
-            <Alert intent="error" title="Super Admin Access Required">
-              You are signed in as {user?.email || "a guest"}. This control center is restricted to platform Super Admins and authorized RBAC roles.
-            </Alert>
-          ) : loading && !overview ? (
-            <div className="rs-card">
-              <Spinner label="Loading Super Admin Control Center…" />
+  return (
+    <div className="rs-dash">
+      {/* Desktop Persistent Sidebar */}
+      <aside className="rs-sidebar">{renderSidebar()}</aside>
+
+      {/* Mobile Sidebar Drawer */}
+      <Drawer open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} title="Super Admin Portal" size="sm">
+        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+          {renderSidebar(() => setMobileNavOpen(false))}
+        </div>
+      </Drawer>
+
+      {/* Main Portal Area */}
+      <div className="rs-dash-main">
+        <header className="rs-dash-topbar">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              className="rs-mobile-only"
+              aria-label="Open admin navigation"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <Menu size={18} />
+            </Button>
+            <Badge tone="success">
+              <Shield size={11} style={{ marginRight: 4 }} /> Super Admin
+            </Badge>
+            <span
+              style={{
+                fontSize: 14,
+                fontWeight: 600,
+                color: "var(--text-primary)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {activeNav.label}
+            </span>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Button variant="secondary" size="sm" onClick={loadAll} loading={loading}>
+              <RefreshCw size={13} /> Refresh
+            </Button>
+            <ThemeToggle />
+            <Button variant="ghost" size="sm" onClick={logout}>
+              <LogOut size={14} /> Sign out
+            </Button>
+          </div>
+        </header>
+
+        <main className="rs-dash-content">
+          <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <div>
+              <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>
+                {activeNav.label}
+              </h1>
+              <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--text-secondary)" }}>
+                {activeNav.subtitle}
+              </p>
             </div>
-          ) : (
-            <>
-              {/* Navigation Tabs */}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, borderBottom: "1px solid var(--border-subtle)", paddingBottom: 12 }}>
-                {(
-                  [
-                    ["overview", "Overview", <Activity key="o" size={14} />],
-                    ["users", `Users & Impersonate (${users.length})`, <Users key="u" size={14} />],
-                    ["roles", `Roles & RBAC (${roles.length})`, <KeyRound key="r" size={14} />],
-                    ["settings", "Live Settings & Flags", <Sliders key="s" size={14} />],
-                    ["payments", "Payments & Revenue", <CreditCard key="p" size={14} />],
-                    ["pricing", "Costs & TLD Pricing", <DollarSign key="c" size={14} />],
-                    ["audit", `Audit Log (${auditLogs.length})`, <History key="a" size={14} />],
-                  ] as const
-                ).map(([key, label, icon]) => (
-                  <Button
-                    key={key}
-                    variant={tab === key ? "primary" : "secondary"}
-                    size="sm"
-                    onClick={() => setTab(key)}
-                  >
-                    {icon} {label}
-                  </Button>
-                ))}
-              </div>
 
-              {/* TAB 1: OVERVIEW */}
+            {forbidden ? (
+              <Alert intent="error" title="Super Admin Access Required">
+                You are signed in as {user?.email || "a guest"}. This control center is restricted to platform Super Admins and authorized RBAC roles.
+              </Alert>
+            ) : loading && !overview && tab !== "pricing" ? (
+              <div className="rs-card">
+                <Spinner label="Loading Super Admin Control Center…" />
+              </div>
+            ) : (
+              <>
+                {tab === "pricing" ? <AdminPricingPanel embedded /> : null}
+
+                {/* TAB 1: OVERVIEW */}
               {tab === "overview" && overview ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
@@ -1163,10 +1321,11 @@ export default function SuperAdminPortal() {
                   </div>
                 </div>
               ) : null}
-            </>
-          )}
-        </div>
-      </Container>
+              </>
+            )}
+          </div>
+        </main>
+      </div>
 
       {/* Create / Edit Role Modal */}
       <Modal
@@ -1309,6 +1468,6 @@ export default function SuperAdminPortal() {
           ) : null}
         </div>
       </Modal>
-    </SiteShell>
+    </div>
   );
 }

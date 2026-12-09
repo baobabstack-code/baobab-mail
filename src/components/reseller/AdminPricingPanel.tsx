@@ -46,7 +46,7 @@ function fmtUsd(value: number | null, digits = 2): string {
   return `$${value.toFixed(digits)}`;
 }
 
-export default function AdminPricingPanel() {
+export default function AdminPricingPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const { user, loading: authLoading } = useAuth();
   const notify = useNotify();
 
@@ -163,9 +163,8 @@ export default function AdminPricingPanel() {
     }
   };
 
-  return (
-    <SiteShell>
-      <section style={{ padding: "40px 0 72px" }}>
+  const content = (
+      <section style={{ padding: embedded ? "0 0 24px" : "40px 0 72px" }}>
         <Container fluid>
           <div
             style={{
@@ -616,6 +615,7 @@ export default function AdminPricingPanel() {
           )}
         </Container>
       </section>
-    </SiteShell>
   );
+
+  return embedded ? content : <SiteShell>{content}</SiteShell>;
 }
