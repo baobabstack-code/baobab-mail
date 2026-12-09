@@ -7,7 +7,7 @@ import {
   timingSafeSecretMatch,
   verifySnsMessageSignature,
 } from "@/lib/ses-events";
-import { escapeHtml } from "@/lib/transactional-auth";
+import { buildWelcomeAccountEmail, escapeHtml } from "@/lib/transactional-auth";
 
 describe("Security hardening helpers", () => {
   describe("escapeHtml", () => {
@@ -16,6 +16,22 @@ describe("Security hardening helpers", () => {
       expect(escapeHtml(payload)).toBe(
         "&lt;img src=x onerror=&quot;alert(&#39;xss&#39;)&quot;&gt;&amp;&quot;"
       );
+    });
+  });
+
+  describe("buildWelcomeAccountEmail", () => {
+    it("renders branded welcome + verification email and escapes user name", () => {
+      const mail = buildWelcomeAccountEmail({
+        toEmail: "founder@example.com",
+        name: "<b>Nyasha</b>",
+        verifyUrl: "https://baobabmail.dev/verify-email?token=abc",
+      });
+      expect(mail.subject).toContain("Welcome to Baobab Mail");
+      expect(mail.html).toContain("3,500 emails/month");
+      expect(mail.html).toContain("Verify email &amp; open dashboard");
+      expect(mail.html).not.toContain("<b>Nyasha</b>");
+      expect(mail.html).toContain("&lt;b&gt;Nyasha&lt;/b&gt;");
+      expect(mail.text).toContain("https://baobabmail.dev/verify-email?token=abc");
     });
   });
 

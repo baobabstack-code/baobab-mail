@@ -3,6 +3,7 @@ import { createUser, generateJWT } from "./auth";
 import { query } from "./database";
 import { isSuperAdminEmail } from "./superadmin";
 import { isDisposableEmail } from "./reputation-guard";
+import { sendWelcomeAccountEmail } from "./transactional-auth";
 
 export type OAuthProvider = "github" | "google";
 
@@ -196,6 +197,8 @@ export async function findOrCreateOAuthUser(
       : "UPDATE users SET email_verified = TRUE WHERE id = $1",
     [created.id]
   ).catch(() => {});
+
+  void sendWelcomeAccountEmail({ toEmail: created.email, name: created.name });
 
   const token = generateJWT({ id: created.id, email: created.email, name: created.name });
   return { token, userId: created.id };

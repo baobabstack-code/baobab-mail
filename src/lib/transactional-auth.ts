@@ -428,3 +428,150 @@ export async function sendPaymentInvoiceEmail(
     return false;
   }
 }
+
+export interface WelcomeAccountEmailParams {
+  toEmail: string;
+  name?: string | null;
+  verifyUrl?: string | null;
+}
+
+export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const baseUrl = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
+  const dashboardUrl = `${baseUrl}/dashboard`;
+  const docsUrl = `${baseUrl}/docs`;
+  const primaryUrl = params.verifyUrl || dashboardUrl;
+  const primaryLabel = params.verifyUrl
+    ? "Verify email & open dashboard →"
+    : "Open your dashboard →";
+
+  const firstName = params.name?.trim().split(/\s+/)[0] || "there";
+  const safeFirstName = escapeHtml(firstName);
+  const safeSiteName = escapeHtml(site.name);
+  const safePrimaryUrl = escapeHtml(primaryUrl);
+  const safeDocsUrl = escapeHtml(docsUrl);
+  const safeSupportEmail = escapeHtml(site.supportEmail);
+
+  const subject = `Welcome to ${site.name} — let's send your first email`;
+
+  const html = `
+    <div style="background:#f4f4f5;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111113;">
+      <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:14px;overflow:hidden;">
+        <div style="background:#09090b;color:#ffffff;padding:26px 28px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:19px;font-weight:700;letter-spacing:-0.02em;">${safeSiteName}</div>
+            <div style="font-size:12px;color:#a1a1aa;margin-top:2px;">Modern Email Infrastructure &amp; Inboxes</div>
+          </div>
+          <span style="display:inline-block;background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(52,211,153,0.35);font-size:11px;font-weight:700;letter-spacing:0.06em;padding:5px 10px;border-radius:999px;text-transform:uppercase;">
+            WELCOME
+          </span>
+        </div>
+
+        <div style="padding:28px;">
+          <h1 style="font-size:22px;font-weight:600;margin:0 0 10px;letter-spacing:-0.02em;">
+            Welcome to ${safeSiteName}, ${safeFirstName}!
+          </h1>
+          <p style="font-size:14.5px;line-height:1.65;color:#3f3f46;margin:0 0 22px;">
+            Your workspace is live and ready. You&apos;re starting on our generous <strong>Free plan</strong> with
+            <strong>3,500 emails/month</strong>, <strong>5 custom sending domains</strong>, <strong>5 custom inboxes</strong>,
+            and <strong>1,000 audience contacts</strong> — no credit card required.
+          </p>
+
+          <div style="margin:0 0 24px;">
+            <a href="${safePrimaryUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:12px 22px;border-radius:9px;text-decoration:none;font-weight:600;font-size:14px;">
+              ${escapeHtml(primaryLabel)}
+            </a>
+          </div>
+
+          <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;padding:18px 20px;margin-bottom:22px;">
+            <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#71717a;margin-bottom:12px;">
+              3 Steps to Get Started
+            </div>
+            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+              <tr>
+                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#10b981;font-size:13.5px;">1.</td>
+                <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
+                  <strong>Add or register a domain</strong> — verify SPF, DKIM &amp; DMARC in minutes (including African TLDs like <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.zw</code> &amp; <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.za</code>).
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#10b981;font-size:13.5px;">2.</td>
+                <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
+                  <strong>Create an API key or custom inbox</strong> — send via REST API, Node/Python SDKs, SMTP, or receive mail directly in your workspace.
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#10b981;font-size:13.5px;">3.</td>
+                <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
+                  <strong>Launch emails &amp; campaigns</strong> — track live deliveries, opens, clicks, and webhooks in real time.
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <p style="font-size:13px;line-height:1.6;color:#52525b;margin:0 0 20px;">
+            Explore our <a href="${safeDocsUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">API Docs &amp; Interactive Playground</a> to test your first API call in seconds.
+          </p>
+
+          <p style="font-size:12px;line-height:1.6;color:#71717a;margin:0;border-top:1px solid #f4f4f5;padding-top:16px;">
+            Need a hand setting up DNS or migrating? Just reply to this email or write to
+            <a href="mailto:${safeSupportEmail}" style="color:#18181b;text-decoration:underline;">${safeSupportEmail}</a> — we&apos;re happy to help.
+          </p>
+        </div>
+      </div>
+      <div style="max-width:600px;margin:14px auto 0;text-align:center;font-size:11.5px;color:#71717a;">
+        ${safeSiteName} by ${escapeHtml(site.company)} · ${escapeHtml(site.url)}
+      </div>
+    </div>
+  `;
+
+  const text = [
+    `Welcome to ${site.name}, ${firstName}!`,
+    "",
+    "Your workspace is live on our generous Free plan: 3,500 emails/month, 5 sending domains, 5 custom inboxes, and 1,000 audience contacts.",
+    "",
+    `${primaryLabel.replace(" →", "")}: ${primaryUrl}`,
+    "",
+    "3 Steps to Get Started:",
+    "1. Add or register a domain (with automated SPF/DKIM/DMARC).",
+    "2. Create an API key or custom inbox (REST API, Node/Python SDKs, SMTP, or MCP).",
+    "3. Launch transactional emails or marketing campaigns with live tracking.",
+    "",
+    `Docs & API Playground: ${docsUrl}`,
+    `Need help? Reply to this email or contact ${site.supportEmail}.`,
+    "",
+    `${site.name} by ${site.company}`,
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export async function sendWelcomeAccountEmail(
+  params: WelcomeAccountEmailParams
+): Promise<boolean> {
+  const from = await resolveSystemFromAddress();
+  if (!from) {
+    console.warn("No verified domain or AUTH_FROM_EMAIL configured to send welcome email.");
+    return false;
+  }
+
+  const { subject, html, text } = buildWelcomeAccountEmail(params);
+
+  try {
+    await getEmailProvider().sendEmail({
+      from,
+      to: [params.toEmail],
+      replyTo: [site.supportEmail],
+      subject,
+      html,
+      text,
+    });
+    return true;
+  } catch (err) {
+    console.error("Failed to send welcome account email:", err);
+    return false;
+  }
+}
