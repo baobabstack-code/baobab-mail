@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   ArrowLeft,
@@ -191,6 +191,12 @@ export default function InboxesTab({
   const [replyVars, setReplyVars] = useState<Record<string, string>>({});
   const [replyEditHtml, setReplyEditHtml] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
+
+  // Gmail/Outlook bulk selection & keyboard refs
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const replyInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Compose Email modal (with instant template support)
   const [composeOpen, setComposeOpen] = useState(false);
@@ -702,6 +708,116 @@ export default function InboxesTab({
     return m ? m[1].toLowerCase() : activeInbox?.domain_name || "";
   }, [composeForm.from, activeInbox]);
 
+  const toggleSelectMessage = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === messages.length && messages.length > 0) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(messages.map((m) => m.id));
+    }
+  };
+
+  const handleBulkMessageAction = async (
+    patch: { is_read?: boolean; is_starred?: boolean; folder?: "inbox" | "sent" | "archived" | "trash" },
+    label: string
+  ) => {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      await Promise.all(selectedIds.map((id) => api.updateInboxMessage(id, patch)));
+      notify.success(`${label} (${selectedIds.length})`);
+      setSelectedIds([]);
+      await Promise.all([loadMessages(), loadBase()]);
+    } catch (err) {
+      notify.error("Bulk action failed", errorMessage(err));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleForwardMessage = (msg: FullMessage) => {
+    const defaultFrom =
+      msg.inbox_address && !msg.inbox_address.startsWith("*@")
+        ? msg.inbox_address
+        : senderOptions[0]?.from || "";
+    const fwdSubject = msg.subject.toLowerCase().startsWith("fwd:")
+      ? msg.subject
+      : `Fwd: ${msg.subject}`;
+    const bodyText =
+      msg.text_content || (msg.html_content ? stripHtmlToText(msg.html_content) : "");
+    const quoted = [
+      "",
+      "---------- Forwarded message ----------",
+      `From: ${msg.from_name ? `${msg.from_name} <${msg.from_email}>` : msg.from_email}`,
+      `Date: ${new Date(msg.received_at).toLocaleString()}`,
+      `Subject: ${msg.subject}`,
+      `To: ${msg.inbox_address}`,
+      "",
+      bodyText,
+    ].join("\n");
+
+    setComposeForm({
+      from: defaultFrom,
+      inbox_id: msg.inbox_id || "",
+      to: "",
+      subject: fwdSubject,
+      text: quoted,
+      html: "",
+      template_id: "",
+    });
+    setComposeVars({});
+    setComposeMode("write");
+    setComposeOpen(true);
+  };
+
+  // Gmail / Outlook keyboard shortcuts (active when not typing in an input)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || (e.target as HTMLElement | null)?.isContentEditable) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (composeOpen || manageOpen || createOpen || bulkOpen || setupOpen || connectOpen) return;
+
+      if (e.key === "c") {
+        e.preventDefault();
+        openComposeModal();
+      } else if (e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "j" && messages.length > 0) {
+        e.preventDefault();
+        const idx = messages.findIndex((m) => m.id === selectedId);
+        const next = messages[Math.min(messages.length - 1, idx + 1)];
+        if (next) void openMessage(next);
+      } else if (e.key === "k" && messages.length > 0) {
+        e.preventDefault();
+        const idx = messages.findIndex((m) => m.id === selectedId);
+        const prev = messages[Math.max(0, idx <= 0 ? 0 : idx - 1)];
+        if (prev) void openMessage(prev);
+      } else if (e.key === "e" && selectedMsg) {
+        e.preventDefault();
+        void handleMessageAction(selectedMsg.id, { folder: "archived" });
+      } else if (e.key === "s" && selectedMsg) {
+        e.preventDefault();
+        void handleMessageAction(selectedMsg.id, { is_starred: !selectedMsg.is_starred });
+      } else if (e.key === "#" && selectedMsg) {
+        e.preventDefault();
+        void handleMessageAction(selectedMsg.id, { folder: "trash" });
+      } else if (e.key === "r" && selectedMsg) {
+        e.preventDefault();
+        replyInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, selectedId, selectedMsg, composeOpen, manageOpen, createOpen, bulkOpen, setupOpen, connectOpen]);
+
   return (
     <>
       <PageHeader
@@ -767,246 +883,427 @@ export default function InboxesTab({
         </PanelCard>
       ) : (
         <div className="rs-inbox-shell">
-          {/* Row 1: Horizontal Domain Mailbox Switcher */}
-          <div className="rs-inbox-strip" role="tablist" aria-label="Domain mailboxes">
-            <button
-              type="button"
-              role="tab"
-              className="rs-mailbox-pill"
-              data-active={selectedInboxId === ""}
-              onClick={() => setSelectedInboxId("")}
-            >
-              <InboxIcon size={13} />
-              <span>All Mailboxes</span>
-              {totalUnread > 0 ? <span className="rs-mailbox-count">{totalUnread}</span> : null}
-            </button>
-
-            {inboxes.map((inb) => (
-              <button
-                key={inb.id}
-                type="button"
-                role="tab"
-                className="rs-mailbox-pill"
-                data-active={selectedInboxId === inb.id}
-                onClick={() => {
-                  setSelectedInboxId(selectedInboxId === inb.id ? "" : inb.id);
-                  if (folder !== "inbox" && folder !== "starred") setFolder("inbox");
-                }}
-              >
-                <AtSign size={12} />
-                <span>{inb.address}</span>
-                {inb.unread_count > 0 ? <span className="rs-mailbox-count">{inb.unread_count}</span> : null}
-              </button>
-            ))}
-
-            {activeInbox ? (
-              <Tooltip content={`Configure forwarding & auto-reply for ${activeInbox.address}`}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => openEditModal(activeInbox)}
-                  style={{ marginLeft: "auto", flexShrink: 0 }}
-                >
-                  <Settings2 size={13} /> Settings
-                </Button>
-              </Tooltip>
-            ) : null}
-          </div>
-
-          {/* Row 2: Folders + Search + Unread Filter */}
-          <div className="rs-inbox-toolbar">
-            <div className="rs-inbox-folders" role="group" aria-label="Folders">
-              {(
-                [
-                  ["inbox", "Inbox", <InboxIcon key="i" size={13} />],
-                  ["starred", "Starred", <Star key="st" size={13} />],
-                  ["sent", "Sent", <Send key="s" size={13} />],
-                  ["archived", "Archived", <Archive key="a" size={13} />],
-                  ["trash", "Trash", <Trash2 key="t" size={13} />],
-                ] as const
-              ).map(([key, label, icon]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className="rs-inbox-folder-btn"
-                  aria-pressed={folder === key}
-                  onClick={() => setFolder(key)}
-                >
-                  {icon}
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, maxWidth: 380, minWidth: 220 }}>
-              <div className="rs-input-wrap" style={{ flex: 1 }}>
-                <span className="rs-input-icon-left">
-                  <Search size={13} />
-                </span>
-                <input
-                  type="search"
-                  className="rs-input rs-input-with-left"
-                  style={{ height: 34, fontSize: 13 }}
-                  placeholder="Search sender, subject, or message…"
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                />
-              </div>
+          {/* Gmail / Outlook 3-Pane Desktop Mail Client */}
+          <div className="rs-mail-3pane" data-has-selection={Boolean(selectedId)}>
+            {/* PANE 1: Left Mail Sidebar (Compose + Folders + Mailboxes) */}
+            <aside className="rs-mail-rail" aria-label="Mail folders and mailboxes">
               <Button
-                size="sm"
-                variant={unreadOnly ? "primary" : "secondary"}
-                onClick={() => setUnreadOnly((u) => !u)}
+                variant="primary"
+                onClick={() => openComposeModal()}
+                disabled={domains.length === 0}
+                style={{ width: "100%", justifyContent: "center", height: 38, borderRadius: 10 }}
               >
-                Unread
+                <PenSquare size={14} /> Compose
               </Button>
-            </div>
-          </div>
 
-          {/* Row 3: Spacious 2-Pane Split View */}
-          <div className="rs-inbox-split" data-has-selection={Boolean(selectedId)}>
-            {/* Left Pane: Message List */}
-            <div className="rs-inbox-list">
-              {loadingMessages ? (
-                <Spinner label="Loading messages…" />
-              ) : messages.length === 0 ? (
-                <div style={{ padding: "56px 24px", textAlign: "center", color: "var(--text-muted)", fontSize: 13.5 }}>
-                  <Mail size={26} style={{ marginBottom: 10, opacity: 0.7 }} />
-                  <div style={{ fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>
-                    {folder === "inbox" ? "Your inbox is all caught up" : `No messages in ${folder}`}
-                  </div>
-                  <p style={{ margin: "0 0 16px", fontSize: 12.5 }}>
-                    {inboxes.length > 0
-                      ? `Send a real email to ${activeInbox?.address || inboxes[0].address} or test delivery below.`
-                      : "Create your first mailbox to receive emails."}
-                  </p>
-                  {inboxes.length > 0 && folder === "inbox" ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      loading={simulatingId === (activeInbox?.id || inboxes[0].id)}
+              <div className="rs-mail-rail-section" role="group" aria-label="Folders">
+                <div className="rs-mail-rail-heading">Folders</div>
+                {(
+                  [
+                    ["inbox", "Inbox", <InboxIcon key="i" size={14} />, totalUnread],
+                    ["starred", "Starred", <Star key="st" size={14} />, 0],
+                    ["sent", "Sent", <Send key="s" size={14} />, 0],
+                    ["archived", "Archive", <Archive key="a" size={14} />, 0],
+                    ["trash", "Trash", <Trash2 key="t" size={14} />, 0],
+                  ] as const
+                ).map(([key, label, icon, count]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="rs-mail-rail-btn"
+                    data-active={folder === key}
+                    onClick={() => {
+                      setFolder(key);
+                      setSelectedIds([]);
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
+                      {icon}
+                      <span>{label}</span>
+                    </span>
+                    {count > 0 ? <span className="rs-mailbox-count">{count}</span> : null}
+                  </button>
+                ))}
+              </div>
+
+              <div className="rs-mail-rail-section" role="tablist" aria-label="Domain mailboxes">
+                <div className="rs-mail-rail-heading">
+                  <span>Mailboxes</span>
+                  <button
+                    type="button"
+                    onClick={openCreateModal}
+                    title="Add new domain inbox"
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "var(--text-secondary)",
+                      cursor: "pointer",
+                      padding: 2,
+                      display: "inline-flex",
+                    }}
+                  >
+                    <Plus size={13} />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  role="tab"
+                  className="rs-mail-rail-btn"
+                  data-active={selectedInboxId === ""}
+                  onClick={() => setSelectedInboxId("")}
+                >
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                    <InboxIcon size={13} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      All Mailboxes
+                    </span>
+                  </span>
+                  {totalUnread > 0 ? <span className="rs-mailbox-count">{totalUnread}</span> : null}
+                </button>
+
+                {inboxes.map((inb) => (
+                  <div key={inb.id} style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    <button
+                      type="button"
+                      role="tab"
+                      className="rs-mail-rail-btn"
+                      data-active={selectedInboxId === inb.id}
                       onClick={() => {
-                        const target = activeInbox || inboxes[0];
-                        handleSimulateInbound(target.id, target.address);
+                        setSelectedInboxId(selectedInboxId === inb.id ? "" : inb.id);
+                        if (folder !== "inbox" && folder !== "starred") setFolder("inbox");
+                      }}
+                      style={{ flex: 1, minWidth: 0 }}
+                      title={inb.address}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                        <AtSign size={12} style={{ flexShrink: 0 }} />
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12.5 }}>
+                          {inb.address}
+                        </span>
+                      </span>
+                      {inb.unread_count > 0 ? <span className="rs-mailbox-count">{inb.unread_count}</span> : null}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(inb)}
+                      title={`Settings for ${inb.address}`}
+                      aria-label={`Settings for ${inb.address}`}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "var(--text-muted)",
+                        cursor: "pointer",
+                        padding: 4,
+                        flexShrink: 0,
                       }}
                     >
-                      <Sparkles size={13} /> Send test email
-                    </Button>
-                  ) : null}
-                </div>
-              ) : (
-                messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className="rs-inbox-row"
-                    data-unread={!m.is_read}
-                    data-selected={selectedId === m.id}
-                    onClick={() => openMessage(m)}
-                  >
-                    <div
-                      className="rs-inbox-avatar"
-                      style={{ background: avatarColor(m.from_email) }}
-                      aria-hidden="true"
-                    >
-                      {getInitials(m.from_name, m.from_email)}
-                    </div>
+                      <Settings2 size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
 
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                          {!m.is_read ? (
-                            <span
-                              style={{
-                                width: 7,
-                                height: 7,
-                                borderRadius: "50%",
-                                background: "var(--accent)",
-                                flexShrink: 0,
-                              }}
-                            />
-                          ) : null}
-                          <span
+              <div
+                style={{
+                  marginTop: "auto",
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border-subtle)",
+                  fontSize: 11,
+                  color: "var(--text-muted)",
+                  lineHeight: 1.5,
+                }}
+              >
+                <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: 2 }}>Shortcuts</div>
+                <code>C</code> Compose · <code>J/K</code> Nav · <code>E</code> Archive · <code>R</code> Reply · <code>/</code> Search
+              </div>
+            </aside>
+
+            {/* PANE 2: Message List Column (Bulk Select + Search + Hover Quick Actions) */}
+            <div className="rs-mail-list-col">
+              <div className="rs-mail-list-head">
+                <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all messages"
+                    checked={messages.length > 0 && selectedIds.length === messages.length}
+                    onChange={toggleSelectAll}
+                    style={{ cursor: "pointer", flexShrink: 0 }}
+                  />
+
+                  {selectedIds.length > 0 ? (
+                    <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, flexWrap: "wrap" }}>
+                      <Badge tone="info">{selectedIds.length} selected</Badge>
+                      <Tooltip content="Mark as read">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          iconOnly
+                          disabled={bulkBusy}
+                          aria-label="Mark selected as read"
+                          onClick={() => handleBulkMessageAction({ is_read: true }, "Marked as read")}
+                        >
+                          <MailOpen size={14} />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip content="Mark as unread">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          iconOnly
+                          disabled={bulkBusy}
+                          aria-label="Mark selected as unread"
+                          onClick={() => handleBulkMessageAction({ is_read: false }, "Marked as unread")}
+                        >
+                          <Mail size={14} />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip content="Archive selected">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          iconOnly
+                          disabled={bulkBusy}
+                          aria-label="Archive selected"
+                          onClick={() => handleBulkMessageAction({ folder: "archived" }, "Archived")}
+                        >
+                          <Archive size={14} />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip content="Move selected to trash">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          iconOnly
+                          disabled={bulkBusy}
+                          aria-label="Delete selected"
+                          onClick={() => handleBulkMessageAction({ folder: "trash" }, "Moved to trash")}
+                        >
+                          <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                        </Button>
+                      </Tooltip>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="rs-input-wrap" style={{ flex: 1, minWidth: 0 }}>
+                        <span className="rs-input-icon-left">
+                          <Search size={13} />
+                        </span>
+                        <input
+                          ref={searchInputRef}
+                          type="search"
+                          className="rs-input rs-input-with-left"
+                          style={{ height: 32, fontSize: 12.5 }}
+                          placeholder="Search mail (/)…"
+                          value={searchText}
+                          onChange={(e) => setSearchText(e.target.value)}
+                        />
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={unreadOnly ? "primary" : "secondary"}
+                        onClick={() => setUnreadOnly((u) => !u)}
+                        style={{ height: 32, padding: "0 9px", fontSize: 12 }}
+                      >
+                        Unread
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="rs-inbox-list">
+                {loadingMessages ? (
+                  <Spinner label="Loading messages…" />
+                ) : messages.length === 0 ? (
+                  <div style={{ padding: "56px 24px", textAlign: "center", color: "var(--text-muted)", fontSize: 13.5 }}>
+                    <Mail size={26} style={{ marginBottom: 10, opacity: 0.7 }} />
+                    <div style={{ fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>
+                      {folder === "inbox" ? "Your inbox is all caught up" : `No messages in ${folder}`}
+                    </div>
+                    <p style={{ margin: "0 0 16px", fontSize: 12.5 }}>
+                      {inboxes.length > 0
+                        ? `Send a real email to ${activeInbox?.address || inboxes[0].address} or test delivery below.`
+                        : "Create your first mailbox to receive emails."}
+                    </p>
+                    {inboxes.length > 0 && folder === "inbox" ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        loading={simulatingId === (activeInbox?.id || inboxes[0].id)}
+                        onClick={() => {
+                          const target = activeInbox || inboxes[0];
+                          handleSimulateInbound(target.id, target.address);
+                        }}
+                      >
+                        <Sparkles size={13} /> Send test email
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : (
+                  messages.map((m) => {
+                    const isChecked = selectedIds.includes(m.id);
+                    return (
+                      <div
+                        key={m.id}
+                        className="rs-inbox-row"
+                        data-unread={!m.is_read}
+                        data-selected={selectedId === m.id || isChecked}
+                        onClick={() => openMessage(m)}
+                      >
+                        <div
+                          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, paddingTop: 2 }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${m.subject}`}
+                            checked={isChecked}
+                            onChange={() => toggleSelectMessage(m.id)}
+                            style={{ cursor: "pointer" }}
+                          />
+                          <div
+                            className="rs-inbox-avatar"
+                            style={{ background: avatarColor(m.from_email), width: 28, height: 28, fontSize: 11 }}
+                            aria-hidden="true"
+                          >
+                            {getInitials(m.from_name, m.from_email)}
+                          </div>
+                        </div>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                              {!m.is_read ? (
+                                <span
+                                  style={{
+                                    width: 7,
+                                    height: 7,
+                                    borderRadius: "50%",
+                                    background: "var(--accent)",
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              ) : null}
+                              <span
+                                style={{
+                                  fontSize: 13.5,
+                                  fontWeight: m.is_read ? 500 : 700,
+                                  color: "var(--text-primary)",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {m.from_name || m.from_email}
+                              </span>
+                            </div>
+
+                            <span className="rs-mail-row-date" style={{ fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                              {formatShortDate(m.received_at)}
+                            </span>
+
+                            {/* Gmail / Outlook Hover Quick Actions */}
+                            <div className="rs-mail-row-actions" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                title={m.is_read ? "Mark unread" : "Mark read"}
+                                aria-label={m.is_read ? "Mark unread" : "Mark read"}
+                                onClick={() => handleMessageAction(m.id, { is_read: !m.is_read })}
+                                style={{ background: "none", border: "none", padding: 3, cursor: "pointer", color: "var(--text-secondary)", display: "inline-flex" }}
+                              >
+                                {m.is_read ? <Mail size={12} /> : <MailOpen size={12} />}
+                              </button>
+                              <button
+                                type="button"
+                                title="Archive"
+                                aria-label="Archive"
+                                onClick={() => handleMessageAction(m.id, { folder: "archived" })}
+                                style={{ background: "none", border: "none", padding: 3, cursor: "pointer", color: "var(--text-secondary)", display: "inline-flex" }}
+                              >
+                                <Archive size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                title="Move to trash"
+                                aria-label="Move to trash"
+                                onClick={() => handleMessageAction(m.id, { folder: "trash" })}
+                                style={{ background: "none", border: "none", padding: 3, cursor: "pointer", color: "var(--accent-rose)", display: "inline-flex" }}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div
                             style={{
-                              fontSize: 13.5,
-                              fontWeight: m.is_read ? 500 : 700,
+                              fontSize: 13,
+                              fontWeight: m.is_read ? 450 : 600,
                               color: "var(--text-primary)",
+                              marginTop: 2,
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "nowrap",
                             }}
                           >
-                            {m.from_name || m.from_email}
-                          </span>
-                        </div>
-                        <span style={{ fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
-                          {formatShortDate(m.received_at)}
-                        </span>
-                      </div>
+                            {m.subject}
+                          </div>
 
-                      <div
-                        style={{
-                          fontSize: 13,
-                          fontWeight: m.is_read ? 450 : 600,
-                          color: "var(--text-primary)",
-                          marginTop: 2,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {m.subject}
-                      </div>
-
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--text-muted)",
-                          marginTop: 2,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {m.snippet || m.from_email}
-                      </div>
-
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: "var(--text-muted)",
-                            padding: "1px 7px",
-                            borderRadius: 999,
-                            background: "var(--bg-subtle)",
-                            border: "1px solid var(--border-subtle)",
-                          }}
-                        >
-                          {m.inbox_address}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={m.is_starred ? "Unstar message" : "Star message"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMessageAction(m.id, { is_starred: !m.is_starred });
-                          }}
-                          style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}
-                        >
-                          <Star
-                            size={13}
+                          <div
                             style={{
-                              color: m.is_starred ? "var(--accent-amber)" : "var(--text-muted)",
-                              fill: m.is_starred ? "var(--accent-amber)" : "none",
+                              fontSize: 12,
+                              color: "var(--text-muted)",
+                              marginTop: 2,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
                             }}
-                          />
-                        </button>
+                          >
+                            {m.snippet || m.from_email}
+                          </div>
+
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
+                            <span
+                              style={{
+                                fontSize: 11,
+                                color: "var(--text-muted)",
+                                padding: "1px 7px",
+                                borderRadius: 999,
+                                background: "var(--bg-subtle)",
+                                border: "1px solid var(--border-subtle)",
+                              }}
+                            >
+                              {m.inbox_address}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={m.is_starred ? "Unstar message" : "Star message"}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleMessageAction(m.id, { is_starred: !m.is_starred });
+                              }}
+                              style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}
+                            >
+                              <Star
+                                size={13}
+                                style={{
+                                  color: m.is_starred ? "var(--accent-amber)" : "var(--text-muted)",
+                                  fill: m.is_starred ? "var(--accent-amber)" : "none",
+                                }}
+                              />
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                ))
-              )}
+                    );
+                  })
+                )}
+              </div>
             </div>
 
-            {/* Right Pane: Spacious Conversation Reader & Inline Reply */}
+            {/* PANE 3: Reading Pane & Inline Reply */}
             <div className="rs-inbox-reader">
               {loadingDetail ? (
                 <div style={{ margin: "auto" }}>
@@ -1033,12 +1330,12 @@ export default function InboxesTab({
                     Select a conversation
                   </div>
                   <div style={{ fontSize: 13 }}>
-                    Choose any message on the left to read the full thread and reply directly from your domain inbox.
+                    Choose any message to read the full thread, reply inline, or forward — or press <code>C</code> to compose a new email.
                   </div>
                 </div>
               ) : (
                 <>
-                  {/* Sticky Reader Header */}
+                  {/* Sticky Reader Header with Gmail / Outlook Action Bar */}
                   <div className="rs-inbox-reader-head">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                       <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
@@ -1071,7 +1368,25 @@ export default function InboxesTab({
                         </div>
                       </div>
 
-                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, flexWrap: "wrap" }}>
+                        <Tooltip content="Reply (R)">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => replyInputRef.current?.focus()}
+                          >
+                            <Reply size={13} /> Reply
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content="Forward email">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleForwardMessage(selectedMsg)}
+                          >
+                            <Forward size={13} /> Forward
+                          </Button>
+                        </Tooltip>
                         {selectedMsg.html_content ? (
                           <Tooltip content={viewMode === "html" ? "Switch to plain text" : "Switch to HTML view"}>
                             <Button
@@ -1085,7 +1400,7 @@ export default function InboxesTab({
                             </Button>
                           </Tooltip>
                         ) : null}
-                        <Tooltip content={selectedMsg.is_starred ? "Unstar" : "Star"}>
+                        <Tooltip content={selectedMsg.is_starred ? "Unstar (S)" : "Star (S)"}>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -1113,7 +1428,7 @@ export default function InboxesTab({
                             <Mail size={14} />
                           </Button>
                         </Tooltip>
-                        <Tooltip content="Archive">
+                        <Tooltip content="Archive (E)">
                           <Button
                             size="sm"
                             variant="ghost"
@@ -1124,7 +1439,7 @@ export default function InboxesTab({
                             <Archive size={14} />
                           </Button>
                         </Tooltip>
-                        <Tooltip content="Move to trash">
+                        <Tooltip content="Move to trash (#)">
                           <Button
                             size="sm"
                             variant="ghost"
@@ -1303,6 +1618,7 @@ export default function InboxesTab({
                         </div>
                       ) : (
                         <textarea
+                          ref={replyInputRef}
                           placeholder="Write your reply… (Ctrl+Enter or ⌘+Enter to send)"
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
