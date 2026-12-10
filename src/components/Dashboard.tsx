@@ -790,25 +790,31 @@ export default function Dashboard() {
 
             <ThemeToggle />
 
-            <Link
-              href="/docs"
-              className="rs-btn rs-btn-ghost rs-btn-sm"
-              style={{ textDecoration: "none" }}
-            >
-              Docs
-            </Link>
+            <Tooltip content="REST API reference, Node/Python SDKs & interactive Send Playground" position="bottom">
+              <Link
+                href="/docs"
+                className="rs-btn rs-btn-ghost rs-btn-sm"
+                style={{ textDecoration: "none" }}
+              >
+                Docs
+              </Link>
+            </Tooltip>
 
-            <Link
-              href="/pricing"
-              className="rs-btn rs-btn-ghost rs-btn-sm"
-              style={{ textDecoration: "none" }}
-            >
-              Pricing
-            </Link>
+            <Tooltip content="Compare Free, Pro, Scale & Enterprise email and domain plans" position="bottom">
+              <Link
+                href="/pricing"
+                className="rs-btn rs-btn-ghost rs-btn-sm"
+                style={{ textDecoration: "none" }}
+              >
+                Pricing
+              </Link>
+            </Tooltip>
 
-            <Button variant="ghost" size="sm" onClick={logout}>
-              <LogOut size={14} /> Sign out
-            </Button>
+            <Tooltip content="Sign out of your Baobab Mail workspace" position="bottom">
+              <Button variant="ghost" size="sm" onClick={logout}>
+                <LogOut size={14} /> Sign out
+              </Button>
+            </Tooltip>
           </div>
         </header>
 

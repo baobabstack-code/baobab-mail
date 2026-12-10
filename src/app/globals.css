@@ -1007,24 +1007,39 @@ textarea {
 }
 .rs-tooltip-bubble {
   position: absolute;
-  z-index: 90;
+  z-index: 95;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
   width: max-content;
-  max-width: 240px;
-  padding: 6px 9px;
-  border-radius: 7px;
+  max-width: 268px;
+  padding: 7px 10px;
+  border-radius: 8px;
   background: var(--tooltip-bg);
   color: var(--tooltip-fg);
   border: 1px solid var(--tooltip-border);
   font-size: 11.5px;
   font-weight: 450;
-  line-height: 1.4;
+  line-height: 1.45;
   white-space: normal;
-  text-align: center;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  text-align: left;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
   transition: opacity 130ms ease, transform 130ms ease, visibility 130ms ease;
+}
+.rs-info-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: help;
+  border-radius: 999px;
+  padding: 1px;
+  transition: color 120ms ease;
+}
+.rs-info-tip:hover,
+.rs-info-tip:focus-visible {
+  color: var(--text-primary);
+  outline: none;
 }
 .rs-tooltip-top .rs-tooltip-bubble {
   bottom: calc(100% + 7px);

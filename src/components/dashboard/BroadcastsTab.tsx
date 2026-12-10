@@ -22,7 +22,7 @@ import {
 import { api } from "@/lib/api";
 import type { Audience, Broadcast } from "@/lib/database";
 import { PageHeader } from "../ui/Layout";
-import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner } from "../ui/primitives";
+import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import StatusBadge from "../ui/StatusBadge";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ViewToggle, { useViewMode } from "../ui/ViewToggle";
@@ -347,9 +347,11 @@ export default function BroadcastsTab() {
         actions={
           <>
             <ViewToggle mode={viewMode} onChange={setViewMode} />
-            <Button variant="primary" data-tour="broadcasts-create" onClick={openCreate}>
-              <Plus size={15} /> New campaign
-            </Button>
+            <Tooltip content="Create a personalized broadcast campaign with live preview, test sends, and automatic unsubscribe handling" position="bottom">
+              <Button variant="primary" data-tour="broadcasts-create" onClick={openCreate}>
+                <Plus size={15} /> New campaign
+              </Button>
+            </Tooltip>
           </>
         }
       />

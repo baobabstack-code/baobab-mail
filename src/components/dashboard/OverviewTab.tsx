@@ -23,7 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import type { Domain, EmailLog, Template } from "@/lib/database";
 import { PageHeader, PanelCard } from "../ui/Layout";
-import { Badge, Button, Spinner } from "../ui/primitives";
+import { Badge, Button, InfoTip, Spinner, Tooltip } from "../ui/primitives";
 import StatusBadge from "../ui/StatusBadge";
 
 interface OverviewProps {
@@ -200,15 +200,21 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
         description="Live overview of your domains, inbox activity, transactional delivery, and branded templates."
         actions={
           <>
-            <Button variant="secondary" size="sm" onClick={() => loadAll(true)} loading={refreshing}>
-              <RefreshCw size={14} /> Refresh
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => onNavigate("templates")}>
-              <Sparkles size={14} /> Branded Templates
-            </Button>
-            <Button variant="primary" size="sm" data-tour="overview-send" onClick={() => onNavigate("emails")}>
-              <Send size={14} /> Send Email
-            </Button>
+            <Tooltip content="Reload live metrics, inbox counts, and domain statuses" position="bottom">
+              <Button variant="secondary" size="sm" onClick={() => loadAll(true)} loading={refreshing}>
+                <RefreshCw size={14} /> Refresh
+              </Button>
+            </Tooltip>
+            <Tooltip content="Generate on-brand HTML templates from your domain's Brand Kit" position="bottom">
+              <Button variant="secondary" size="sm" onClick={() => onNavigate("templates")}>
+                <Sparkles size={14} /> Branded Templates
+              </Button>
+            </Tooltip>
+            <Tooltip content="Open the transactional email composer with live HTML preview" position="bottom">
+              <Button variant="primary" size="sm" data-tour="overview-send" onClick={() => onNavigate("emails")}>
+                <Send size={14} /> Send Email
+              </Button>
+            </Tooltip>
           </>
         }
       />
@@ -258,7 +264,10 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
               onClick={() => onNavigate("emails")}
             >
               <div className="rs-stat-label">
-                <span>Emails Sent (30d)</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  Emails Sent (30d)
+                  <InfoTip content="Total transactional and campaign emails sent over the last 30 days, along with delivery & bounce counts." />
+                </span>
                 <Mail size={15} style={{ color: "var(--accent)" }} />
               </div>
               <div className="rs-stat-value">{metricsTotals.sent.toLocaleString()}</div>
@@ -276,7 +285,10 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
               onClick={() => onNavigate("inboxes")}
             >
               <div className="rs-stat-label">
-                <span>Inbox Messages</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  Inbox Messages
+                  <InfoTip content="Unread messages received on your custom domain mailboxes (e.g. support@ or sales@yourdomain.com)." />
+                </span>
                 <Inbox size={15} style={{ color: "#38bdf8" }} />
               </div>
               <div className="rs-stat-value">{totalUnread.toLocaleString()}</div>
@@ -294,7 +306,10 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
               onClick={() => onNavigate("domains")}
             >
               <div className="rs-stat-label">
-                <span>Sending Domains</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  Sending Domains
+                  <InfoTip content="Domains verified with SPF, DKIM, and DMARC records for authenticated outbound sending and inbound webmail." />
+                </span>
                 <Globe size={15} style={{ color: "var(--accent-emerald)" }} />
               </div>
               <div className="rs-stat-value">
@@ -315,7 +330,10 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
               onClick={() => onNavigate("templates")}
             >
               <div className="rs-stat-label">
-                <span>Templates & Audiences</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  Templates &amp; Audiences
+                  <InfoTip content="Reusable HTML templates with {{variable}} placeholders and subscriber contact lists for campaigns." />
+                </span>
                 <FileCode2 size={15} style={{ color: "#a78bfa" }} />
               </div>
               <div className="rs-stat-value">{templates.length}</div>
@@ -332,7 +350,10 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
               onClick={() => onNavigate("settings", "billing")}
             >
               <div className="rs-stat-label">
-                <span>Workspace Plan</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  Workspace Plan
+                  <InfoTip content="Your active plan tier and monthly email sending allowance. Click to manage billing or upgrade." />
+                </span>
                 <ShieldCheck size={15} style={{ color: "var(--accent-emerald)" }} />
               </div>
               <div className="rs-stat-value" style={{ fontSize: 22, marginTop: 2 }}>

@@ -359,12 +359,16 @@ export default function EmailLogsTab({
                 </Button>
               </Tooltip>
             ) : null}
-            <Button variant="secondary" onClick={load} disabled={loading}>
-              <RefreshCw size={14} /> Refresh
-            </Button>
-            <Button variant="primary" data-tour="emails-send" onClick={() => openComposeModal()}>
-              <Send size={14} /> Send email
-            </Button>
+            <Tooltip content="Reload latest delivery statuses, opens, clicks, and bounces" position="bottom">
+              <Button variant="secondary" onClick={load} disabled={loading}>
+                <RefreshCw size={14} /> Refresh
+              </Button>
+            </Tooltip>
+            <Tooltip content="Compose an immediate or scheduled email with live HTML & template preview" position="bottom">
+              <Button variant="primary" data-tour="emails-send" onClick={() => openComposeModal()}>
+                <Send size={14} /> Send email
+              </Button>
+            </Tooltip>
           </>
         }
       />

@@ -702,12 +702,16 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
               disabled={adding}
             />
           </Field>
-          <Button type="submit" variant="primary" loading={adding} disabled={!newDomain.trim()}>
-            <Plus size={15} /> Add domain
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => setBulkOpen(true)}>
-            <Upload size={14} /> Bulk import domains
-          </Button>
+          <Tooltip content="Register this domain to generate SPF, DKIM, and DMARC verification records">
+            <Button type="submit" variant="primary" loading={adding} disabled={!newDomain.trim()}>
+              <Plus size={15} /> Add domain
+            </Button>
+          </Tooltip>
+          <Tooltip content="Paste multiple domains at once (one per line) to add them in bulk">
+            <Button type="button" variant="secondary" onClick={() => setBulkOpen(true)}>
+              <Upload size={14} /> Bulk import domains
+            </Button>
+          </Tooltip>
         </form>
       </PanelCard>
 

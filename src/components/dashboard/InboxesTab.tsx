@@ -902,6 +902,7 @@ export default function InboxesTab({
               <Button
                 variant="primary"
                 data-tour="inboxes-compose"
+                title="Compose a new email from any custom domain mailbox (Shortcut: C)"
                 onClick={() => openComposeModal()}
                 disabled={domains.length === 0}
                 style={{ width: "100%", justifyContent: "center", height: 38, borderRadius: 10 }}

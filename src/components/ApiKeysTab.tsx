@@ -123,9 +123,11 @@ export default function ApiKeysTab() {
         actions={
           <>
             <ViewToggle mode={viewMode} onChange={setViewMode} />
-            <Button variant="primary" data-tour="apikeys-create" onClick={openCreate} disabled={loading}>
-              <Plus size={15} /> Create API Key
-            </Button>
+            <Tooltip content="Generate a Full Access or single-domain Sending Access bm_... API key" position="bottom">
+              <Button variant="primary" data-tour="apikeys-create" onClick={openCreate} disabled={loading}>
+                <Plus size={15} /> Create API Key
+              </Button>
+            </Tooltip>
           </>
         }
       />

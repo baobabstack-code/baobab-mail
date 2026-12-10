@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId } from "react";
-import { AlertCircle, CheckCircle2, Info, Loader2, TriangleAlert, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, HelpCircle, Info, Loader2, TriangleAlert, X } from "lucide-react";
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");
@@ -344,5 +344,29 @@ export function Tooltip({
         {content}
       </span>
     </span>
+  );
+}
+
+export function InfoTip({
+  content,
+  position = "top",
+  label = "More information",
+}: {
+  content: React.ReactNode;
+  position?: "top" | "bottom" | "left" | "right";
+  label?: string;
+}) {
+  return (
+    <Tooltip content={content} position={position}>
+      <span
+        role="button"
+        tabIndex={0}
+        aria-label={label}
+        className="rs-info-tip"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <HelpCircle size={13} />
+      </span>
+    </Tooltip>
   );
 }

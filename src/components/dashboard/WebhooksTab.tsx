@@ -5,7 +5,7 @@ import { Play, Plus, Trash2, Webhook as WebhookIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import type { OutboundWebhook, WebhookDelivery } from "@/lib/database";
 import { PageHeader } from "../ui/Layout";
-import { Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Switch } from "../ui/primitives";
+import { Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Switch, Tooltip } from "../ui/primitives";
 import CopyField from "../ui/CopyField";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ViewToggle, { useViewMode } from "../ui/ViewToggle";
@@ -161,9 +161,11 @@ export default function WebhooksTab() {
         actions={
           <>
             <ViewToggle mode={viewMode} onChange={setViewMode} />
-            <Button variant="primary" data-tour="webhooks-create" onClick={() => setCreateOpen(true)}>
-              <Plus size={15} /> Add webhook
-            </Button>
+            <Tooltip content="Register an HTTPS endpoint to receive HMAC-SHA256 signed delivery, bounce, open, and click events" position="bottom">
+              <Button variant="primary" data-tour="webhooks-create" onClick={() => setCreateOpen(true)}>
+                <Plus size={15} /> Add webhook
+              </Button>
+            </Tooltip>
           </>
         }
       />

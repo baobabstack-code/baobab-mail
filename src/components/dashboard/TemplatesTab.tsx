@@ -28,7 +28,7 @@ import {
   type TemplateBlueprintKey,
 } from "@/lib/brand-templates";
 import { PageHeader } from "../ui/Layout";
-import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Switch } from "../ui/primitives";
+import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Switch, Tooltip } from "../ui/primitives";
 import StatusBadge from "../ui/StatusBadge";
 import CopyField from "../ui/CopyField";
 import ConfirmDialog from "../ui/ConfirmDialog";
@@ -398,12 +398,16 @@ export default function TemplatesTab({
             <Button variant="secondary" onClick={() => setBulkOpen(true)}>
               <Upload size={14} /> Bulk import
             </Button>
-            <Button variant="secondary" onClick={openCreate}>
-              <Plus size={15} /> Create template
-            </Button>
-            <Button variant="primary" data-tour="templates-create" onClick={() => openGenerator()}>
-              <Sparkles size={15} /> Generate by domain
-            </Button>
+            <Tooltip content="Write a custom HTML template with {{variable}} placeholders and fallback defaults" position="bottom">
+              <Button variant="secondary" onClick={openCreate}>
+                <Plus size={15} /> Create template
+              </Button>
+            </Tooltip>
+            <Tooltip content="Auto-generate an on-brand template using your domain's extracted Brand Kit colors and logo" position="bottom">
+              <Button variant="primary" data-tour="templates-create" onClick={() => openGenerator()}>
+                <Sparkles size={15} /> Generate by domain
+              </Button>
+            </Tooltip>
           </>
         }
       />
