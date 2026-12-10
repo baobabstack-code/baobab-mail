@@ -1522,14 +1522,21 @@ export default function InboxesTab({
                           {msg.html_content && viewMode === "html" ? (
                             <iframe
                               title={`Message ${msg.id}`}
-                              srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><style>html,body{margin:0;padding:12px 14px;background:#ffffff;color:#18181b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;word-break:break-word;overflow-x:auto;}img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}</style></head><body>${msg.html_content}</body></html>`}
-                              sandbox="allow-same-origin"
+                              srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><base target="_blank" /><style>html,body{margin:0;padding:12px 14px;background:#ffffff;color:#18181b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;word-break:break-word;overflow-x:auto;}img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}a{cursor:pointer;}</style></head><body>${msg.html_content}</body></html>`}
+                              sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                               referrerPolicy="no-referrer"
                               onLoad={(e) => {
                                 try {
                                   const iframe = e.currentTarget;
                                   const doc = iframe.contentDocument;
                                   if (doc?.documentElement) {
+                                    doc.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((a) => {
+                                      const href = (a.getAttribute("href") || "").trim();
+                                      if (/^https?:\/\//i.test(href)) {
+                                        a.setAttribute("target", "_blank");
+                                        a.setAttribute("rel", "noopener noreferrer");
+                                      }
+                                    });
                                     const h = Math.max(
                                       doc.body?.scrollHeight || 0,
                                       doc.documentElement.scrollHeight || 0

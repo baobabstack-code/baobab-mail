@@ -772,8 +772,8 @@ export default function EmailLogsTab({
                 <div style={{ display: "flex", justifyContent: "center", background: "var(--bg-code-inset)", padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
                   <iframe
                     title="Email HTML preview"
-                    srcDoc={selected.html_content}
-                    sandbox=""
+                    srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><base target="_blank" /></head><body style="margin:0;padding:12px;background:#ffffff;">${selected.html_content}</body></html>`}
+                    sandbox="allow-popups allow-popups-to-escape-sandbox"
                     referrerPolicy="no-referrer"
                     style={{
                       width: previewWidth === "mobile" ? 340 : "100%",
