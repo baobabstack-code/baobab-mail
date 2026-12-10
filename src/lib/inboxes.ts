@@ -166,20 +166,34 @@ export function parseRawMime(raw: string): {
  * Routes an inbound email to matching domain-linked inbox(es) (exact match first, then catch-all `*@domain`),
  * stores in `inbound_messages`, and runs optional auto-forwarding and auto-reply.
  */
-export async function deliverInboundMessage(payload: InboundPayload): Promise<{
+export interface InboundDeliveryResult {
   deliveredCount: number;
   messageIds: string[];
-}> {
+  matchedInboxes: string[];
+  unmatchedRecipients: Array<{ email: string; reason: string }>;
+  ownerUserIds: string[];
+}
+
+export async function deliverInboundMessage(payload: InboundPayload): Promise<InboundDeliveryResult> {
   const sender = extractBareAddress(payload.fromEmail);
   const recipients = payload.toEmails
     .map((r) => extractBareAddress(r).email)
     .filter((e) => e.includes("@"));
 
   if (recipients.length === 0) {
-    return { deliveredCount: 0, messageIds: [] };
+    return {
+      deliveredCount: 0,
+      messageIds: [],
+      matchedInboxes: [],
+      unmatchedRecipients: [],
+      ownerUserIds: [],
+    };
   }
 
   const deliveredIds: string[] = [];
+  const matchedInboxes: string[] = [];
+  const unmatchedRecipients: Array<{ email: string; reason: string }> = [];
+  const ownerUserIdSet = new Set<string>();
   const seenInboxIds = new Set<string>();
 
   for (const rcpt of recipients) {
@@ -201,7 +215,28 @@ export async function deliverInboundMessage(payload: InboundPayload): Promise<{
       [rcpt.toLowerCase(), domainPart.toLowerCase()]
     );
 
-    if (inboxRes.rows.length === 0) continue;
+    if (inboxRes.rows.length === 0) {
+      // Look up domain owner so unmatched inbound attempts still appear in Dashboard → Logs
+      const domRes = await query(
+        `SELECT user_id, domain FROM domains WHERE LOWER(domain) = $1 LIMIT 1`,
+        [domainPart.toLowerCase()]
+      );
+      if (domRes.rows.length > 0) {
+        const domOwner = domRes.rows[0] as { user_id: string; domain: string };
+        if (domOwner.user_id) ownerUserIdSet.add(domOwner.user_id);
+        unmatchedRecipients.push({
+          email: rcpt,
+          reason: `No active mailbox for ${rcpt} and no catch-all enabled on ${domOwner.domain}`,
+        });
+      } else {
+        unmatchedRecipients.push({
+          email: rcpt,
+          reason: `Domain ${domainPart} is not added to any Baobab Mail workspace`,
+        });
+      }
+      continue;
+    }
+
     const inbox = inboxRes.rows[0] as {
       id: string;
       user_id: string;
@@ -217,8 +252,10 @@ export async function deliverInboundMessage(payload: InboundPayload): Promise<{
       auto_reply_body?: string | null;
     };
 
+    if (inbox.user_id) ownerUserIdSet.add(inbox.user_id);
     if (seenInboxIds.has(inbox.id)) continue;
     seenInboxIds.add(inbox.id);
+    matchedInboxes.push(inbox.address);
 
     const subject = (payload.subject || "(no subject)").trim() || "(no subject)";
     const messageId = payload.messageId || `<inb-${crypto.randomUUID()}@${inbox.domain_name}>`;
@@ -309,5 +346,11 @@ export async function deliverInboundMessage(payload: InboundPayload): Promise<{
     }
   }
 
-  return { deliveredCount: deliveredIds.length, messageIds: deliveredIds };
+  return {
+    deliveredCount: deliveredIds.length,
+    messageIds: deliveredIds,
+    matchedInboxes,
+    unmatchedRecipients,
+    ownerUserIds: Array.from(ownerUserIdSet),
+  };
 }
