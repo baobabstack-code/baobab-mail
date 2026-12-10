@@ -1,0 +1,211 @@
+export type ReleaseCategory = "Feature" | "Improvement" | "Fix" | "Upcoming";
+export type ReleaseStatus = "shipped" | "upcoming";
+
+export interface ReleaseEntry {
+  id: string;
+  version: string;
+  date: string;
+  status: ReleaseStatus;
+  category: ReleaseCategory;
+  tag: string;
+  title: string;
+  summary: string;
+  highlights: string[];
+  /** Optional tour to launch directly from the What's New drawer */
+  tourId?: string;
+  /** Optional specific step ID inside `tourId` */
+  tourStepId?: string;
+  /** Optional direct link (e.g., /admin, /domains-beta, /docs) */
+  ctaHref?: string;
+  ctaLabel?: string;
+}
+
+/**
+ * Single source of truth for both the in-app "What's New" drawer and the public /changelog page.
+ * To announce a new release or roadmap item, simply prepend an entry here.
+ */
+export const RELEASES: ReleaseEntry[] = [
+  // ── SHIPPED RELEASES ("What's New") ──────────────────────────────────────────
+  {
+    id: "v2.6.0-tour-whats-new",
+    version: "v2.6.0",
+    date: "December 10, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "Onboarding & Releases",
+    title: "Routing-Aware Product Tours, What's New Hub & Consolidated Sidebar",
+    summary:
+      "Interactive tours now navigate across routes automatically, spotlight real in-page buttons, and launch directly from the new What's New drawer.",
+    highlights: [
+      "Routing-aware tour controller synced to URL tabs and standalone pages with collision-free spotlight positioning and reload persistence.",
+      "New What's New sidebar hub with unread release badges, shipped vs. upcoming filters, and 1-click Feature Tour launchers.",
+      "Consolidated sidebar footer into a clean Tools & Resources menu so navigation stays spacious and scannable.",
+    ],
+    tourId: "onboarding",
+  },
+  {
+    id: "v2.5.0-inboxes-s3-inbound",
+    version: "v2.5.0",
+    date: "December 10, 2026",
+    status: "shipped",
+    category: "Improvement",
+    tag: "Domain Webmail",
+    title: "Full-Height 3-Pane Inboxes, S3 (>150 KB) Inbound & Receipt Diagnostics",
+    summary:
+      "Upgraded Inboxes into a full-viewport Gmail/Outlook 3-pane mail client with S3 large-email retrieval, Base64 MIME decoding, and live inbound Logs.",
+    highlights: [
+      "Fixed flexbox email clipping so long HTML receipts and newsletters scroll smoothly inside a full-height 3-pane layout.",
+      "Added automatic Base64 MIME decoding and zero-dependency AWS SigV4 S3 fetching for >150 KB corporate inbound emails.",
+      "Every incoming hit on /api/webhooks/inbound now logs matched mailboxes and unmatched recipient reasons directly in Dashboard → Logs.",
+    ],
+    tourId: "inboxes-tour",
+  },
+  {
+    id: "v2.4.0-namecom-reseller",
+    version: "v2.4.0",
+    date: "December 9, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "Domains & Auto-DNS",
+    title: "Live Name.com Reseller API, 1-Click Auto-DNS & 100% PostgreSQL Pricing",
+    summary:
+      "Connected Name.com Core API v1 for live domain search & registration alongside 1-click Auto-DNS and database-backed plan/TLD catalogs.",
+    highlights: [
+      "Integrated Name.com Core API v1 for live availability search, registration, renewals, and 1-click SPF/DKIM/DMARC Auto-DNS.",
+      "Removed hardcoded/seeded catalog data—plans, TLD pricing, and roles are now 100% PostgreSQL-backed via /api/plans and /api/domains/tlds.",
+      "Added instant Super Admin email alerts whenever a customer completes a payment.",
+    ],
+    tourId: "domains-tour",
+    ctaHref: "/domains-beta",
+    ctaLabel: "Open Domain Store",
+  },
+  {
+    id: "v2.3.0-super-admin",
+    version: "v2.3.0",
+    date: "December 9, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "Super Admin & Governance",
+    title: "Dedicated Super Admin Control Center, Impersonation & Custom RBAC",
+    summary:
+      "Full-screen /admin portal to manage users, plans, custom quotas, RBAC roles, feature flags, payments, and live operating margins.",
+    highlights: [
+      "Launched the dedicated full-screen Super Admin portal (/admin) with Cards/Table view toggles across Users, Roles, Payments, and Audit Logs.",
+      "Added 1-click User Impersonation with a persistent crimson return banner and immutable audit trail.",
+      "Added Custom Roles & Permissions (RBAC) with 9 granular capabilities and live Free/Pro/Scale pricing overrides.",
+    ],
+    ctaHref: "/admin",
+    ctaLabel: "Open Super Admin",
+  },
+  {
+    id: "v2.2.0-campaigns-studio",
+    version: "v2.2.0",
+    date: "December 9, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "Campaigns & Onboarding",
+    title: "Campaigns Studio, Branded Welcome Emails & Custom Brand Identity",
+    summary:
+      "Launch personalized email campaigns with live Desktop/Mobile preview, test sends, scheduled cron dispatch, and funnel analytics.",
+    highlights: [
+      "Upgraded Campaigns with a 4-KPI dashboard, split-pane preview, test sends (/api/broadcasts/[id]/test), scheduled dispatch, and funnel analytics.",
+      "Added automated branded Welcome & Quickstart onboarding emails for password and GitHub/Google OAuth signups.",
+      "Shipped the custom Baobab Mail brand mark, favicon suite, and dynamic OpenGraph + Twitter social cards.",
+    ],
+    tourId: "campaigns-tour",
+  },
+  {
+    id: "v2.1.0-pesepay-security",
+    version: "v2.1.0",
+    date: "December 9, 2026",
+    status: "shipped",
+    category: "Fix",
+    tag: "Payments & Security",
+    title: "Embedded Pesepay Checkout, Automated Invoices & SNS X.509 Hardening",
+    summary:
+      "High-contrast dark/light embedded Pesepay checkout with automated payment invoices and hardened webhook/cron security.",
+    highlights: [
+      "Embedded Pesepay checkout supporting EcoCash, O'mari, InnBucks, Visa, Mastercard, and Zimswitch with gateway timeout recovery.",
+      "Automated itemized HTML + plain-text payment invoice and thank-you emails sent on verified payment completion.",
+      "Hardened AWS SNS X.509 signature verification, atomic scheduled-email locking (FOR UPDATE SKIP LOCKED), and fail-closed cron auth.",
+    ],
+  },
+  {
+    id: "v2.0.0-sdks-mcp",
+    version: "v2.0.0",
+    date: "December 8, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "SDKs, MCP & OAuth",
+    title: "Official Node & Python SDKs, MCP Server (/api/mcp) & GitHub/Google OAuth",
+    summary:
+      "Zero-dependency Node.js & Python SDKs hosted directly on baobabmail.dev, a 12-tool AI MCP server, and social OAuth login.",
+    highlights: [
+      "Hosted official Python wheel/PEP 503 index (/pypi/baobabmail) and Node.js tarball (/sdk/baobabmail-1.0.0.tgz) directly on Vercel.",
+      "Shipped Streamable HTTP JSON-RPC 2.0 MCP Server (/api/mcp) with 12 tools for Claude, Cursor, and AI coding agents.",
+      "Added GitHub & Google OAuth 2.0 login plus Interactive Send Email Playground inside /docs.",
+    ],
+    tourId: "developer-tour",
+    ctaHref: "/docs",
+    ctaLabel: "Open API Docs",
+  },
+
+  // ── UPCOMING ROADMAP ("What's Coming") ───────────────────────────────────────
+  {
+    id: "upcoming-visual-builder",
+    version: "Next",
+    date: "Planned · Q1 2027",
+    status: "upcoming",
+    category: "Upcoming",
+    tag: "Templates & Campaigns",
+    title: "Visual Drag-and-Drop Email & Newsletter Builder",
+    summary:
+      "Compose responsive multi-column emails visually with reusable Brand Kit blocks, buttons, product cards, and live dark-mode preview.",
+    highlights: [
+      "Drag-and-drop sections backed by clean, email-client-tested table HTML.",
+      "1-click Brand Kit sync for logos, fonts, and primary accent colors.",
+    ],
+  },
+  {
+    id: "upcoming-inbox-rules",
+    version: "Next",
+    date: "Planned · Q1 2027",
+    status: "upcoming",
+    category: "Upcoming",
+    tag: "Domain Webmail",
+    title: "Smart Inbound Routing Rules, Labels & Team Shared Inboxes",
+    summary:
+      "Assign incoming threads to team members, add custom labels, and trigger webhooks or Slack alerts based on sender or subject rules.",
+    highlights: [
+      "Rule-based auto-labeling, forwarding, and webhook triggers per mailbox.",
+      "Collision detection and internal notes for support@ and sales@ teams.",
+    ],
+  },
+  {
+    id: "upcoming-dedicated-ips",
+    version: "Next",
+    date: "Planned · Q2 2027",
+    status: "upcoming",
+    category: "Upcoming",
+    tag: "Deliverability",
+    title: "Managed Dedicated IP Pools & Automated Warm-Up Schedules",
+    summary:
+      "Isolate transactional and marketing reputation with dedicated AWS SES IP pools and automated daily warm-up ramp caps.",
+    highlights: [
+      "Per-domain IP pool assignment with automated warm-up pacing.",
+      "Real-time blacklist & Postmaster reputation alerts.",
+    ],
+  },
+];
+
+export const SHIPPED_RELEASES = RELEASES.filter((r) => r.status === "shipped");
+export const UPCOMING_RELEASES = RELEASES.filter((r) => r.status === "upcoming");
+export const LATEST_SHIPPED_RELEASE_ID = SHIPPED_RELEASES[0]?.id ?? "";
+
+export function getUnreadReleaseCount(lastSeenReleaseId: string | null): number {
+  if (SHIPPED_RELEASES.length === 0) return 0;
+  if (!lastSeenReleaseId) return Math.min(3, SHIPPED_RELEASES.length);
+  const idx = SHIPPED_RELEASES.findIndex((r) => r.id === lastSeenReleaseId);
+  if (idx === -1) return Math.min(3, SHIPPED_RELEASES.length);
+  return idx;
+}

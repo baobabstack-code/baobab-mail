@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BarChart3,
+  ChevronUp,
   Compass,
   ExternalLink,
   FileCode2,
@@ -18,11 +19,16 @@ import {
   ScrollText,
   Search,
   Settings,
+  Shield,
   ShieldBan,
+  Sparkles,
   Users,
   Webhook,
+  Wrench,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTour } from "@/contexts/TourContext";
+import { LATEST_SHIPPED_RELEASE_ID, getUnreadReleaseCount } from "@/data/releases";
 import { api } from "@/lib/api";
 import { site } from "@/config/site";
 import BrandLogo from "./ui/BrandLogo";
@@ -42,6 +48,7 @@ import MetricsTab from "./dashboard/MetricsTab";
 import WebhooksTab from "./dashboard/WebhooksTab";
 import SettingsTab, { type SettingsSection } from "./dashboard/SettingsTab";
 import ProductTour, { PRODUCT_TOUR_STEPS } from "./dashboard/ProductTour";
+import WhatsNewDrawer from "./dashboard/WhatsNewDrawer";
 import CommandPalette from "./dashboard/CommandPalette";
 
 type NavKey =
@@ -153,6 +160,7 @@ const NAV_ITEMS: Array<{
 
 export default function Dashboard() {
   const { user, logout, refreshUser } = useAuth();
+  const tour = useTour();
   const [active, setActive] = useState<NavKey>("overview");
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
@@ -166,20 +174,62 @@ export default function Dashboard() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [impersonatingEmail, setImpersonatingEmail] = useState<string | null>(null);
 
-  // Command palette & guided product tour
+  // Command palette, What's New drawer, Tools menu & fallback local tour (for standalone test renders)
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [unreadReleases, setUnreadReleases] = useState(0);
+  const [unreadSnapshot, setUnreadSnapshot] = useState(0);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
 
+  // Hydrate initial ?tab= query param, impersonation state, and What's New unread count
   useEffect(() => {
     if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const tabParam = sp.get("tab");
+      if (tabParam && NAV_ITEMS.some((n) => n.key === tabParam)) {
+        setActive(tabParam as NavKey);
+      }
+
       const savedAdminToken = window.sessionStorage.getItem("baobab_superadmin_token");
       const impEmail = window.sessionStorage.getItem("baobab_impersonating_email");
       if (savedAdminToken && impEmail) {
         setImpersonatingEmail(impEmail);
       }
+
+      try {
+        const lastSeen = window.localStorage.getItem("baobab-whats-new-seen-id");
+        setUnreadReleases(getUnreadReleaseCount(lastSeen));
+      } catch {
+        setUnreadReleases(0);
+      }
+
+      const onPopState = () => {
+        const nextTab = new URLSearchParams(window.location.search).get("tab");
+        if (nextTab && NAV_ITEMS.some((n) => n.key === nextTab)) {
+          setActive(nextTab as NavKey);
+        } else if (!nextTab) {
+          setActive("overview");
+        }
+      };
+      window.addEventListener("popstate", onPopState);
+      return () => window.removeEventListener("popstate", onPopState);
     }
   }, []);
+
+  const openWhatsNew = useCallback(() => {
+    setUnreadSnapshot(unreadReleases);
+    setWhatsNewOpen(true);
+    setUnreadReleases(0);
+    try {
+      if (LATEST_SHIPPED_RELEASE_ID) {
+        window.localStorage.setItem("baobab-whats-new-seen-id", LATEST_SHIPPED_RELEASE_ID);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [unreadReleases]);
 
   const exitImpersonation = useCallback(async () => {
     if (typeof window === "undefined") return;
@@ -246,7 +296,7 @@ export default function Dashboard() {
           })
           .catch(() => {})
           .finally(() => {
-            window.history.replaceState({}, "", "/dashboard");
+            window.history.replaceState({}, "", "/?tab=settings");
           });
       }
     }
@@ -264,32 +314,67 @@ export default function Dashboard() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const navigateTo = useCallback((tab: string, subSection?: string) => {
-    if (tab === "quickstart") {
-      setSettingsSection("quickstart");
-      setActive("settings");
-      return;
+  const syncTabUrl = useCallback((nextKey: NavKey) => {
+    if (typeof window === "undefined") return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.pathname === "/") {
+        url.searchParams.set("tab", nextKey);
+        window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+      }
+    } catch {
+      // Ignore history API errors in restricted environments
     }
-    if (tab === "settings" && subSection) {
-      setSettingsSection(subSection as SettingsSection);
-      setActive("settings");
-      return;
-    }
-    const valid = NAV_ITEMS.find((n) => n.key === tab);
-    if (valid) setActive(valid.key);
   }, []);
 
-  const handleUseTemplate = useCallback((templateId: string, target: "inboxes" | "emails" = "inboxes") => {
-    setPendingTemplateId(templateId);
-    setActive(target);
-  }, []);
+  const navigateTo = useCallback(
+    (tab: string, subSection?: string) => {
+      if (tab === "quickstart") {
+        setSettingsSection("quickstart");
+        setActive("settings");
+        syncTabUrl("settings");
+        return;
+      }
+      if (tab === "settings" && subSection) {
+        setSettingsSection(subSection as SettingsSection);
+        setActive("settings");
+        syncTabUrl("settings");
+        return;
+      }
+      const valid = NAV_ITEMS.find((n) => n.key === tab);
+      if (valid) {
+        setActive(valid.key);
+        syncTabUrl(valid.key);
+      }
+    },
+    [syncTabUrl]
+  );
+
+  // Register tab navigator with global routing-aware TourContext
+  useEffect(() => {
+    tour.registerTabNavigator((tab) => navigateTo(tab));
+    return () => tour.registerTabNavigator(null);
+  }, [tour, navigateTo]);
+
+  const handleUseTemplate = useCallback(
+    (templateId: string, target: "inboxes" | "emails" = "inboxes") => {
+      setPendingTemplateId(templateId);
+      setActive(target);
+      syncTabUrl(target);
+    },
+    [syncTabUrl]
+  );
 
   const startTour = useCallback(() => {
+    if (tour.hasProvider) {
+      tour.startTour("onboarding");
+      return;
+    }
     setTourStep(0);
     setTourOpen(true);
     const firstTab = PRODUCT_TOUR_STEPS[0].tab;
     navigateTo(firstTab === "quickstart" ? "overview" : firstTab);
-  }, [navigateTo]);
+  }, [tour, navigateTo]);
 
   const handleTourStep = useCallback(
     (nextIndex: number) => {
@@ -329,6 +414,7 @@ export default function Dashboard() {
               aria-current={active === item.key ? "page" : undefined}
               onClick={() => {
                 setActive(item.key);
+                syncTabUrl(item.key);
                 onSelect?.();
               }}
             >
@@ -416,70 +502,154 @@ export default function Dashboard() {
         <button
           type="button"
           className="rs-nav-item"
-          style={{ fontSize: 12.5 }}
+          data-tour="sidebar-whats-new"
+          style={{ fontSize: 12.5, justifyContent: "space-between" }}
           onClick={() => {
-            startTour();
+            openWhatsNew();
             onSelect?.();
           }}
         >
-          <Compass size={14} />
-          <span>Product Tour</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <Sparkles size={14} style={{ color: "var(--accent-emerald)" }} />
+            <span>What&apos;s New</span>
+          </span>
+          {unreadReleases > 0 ? (
+            <span
+              style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                padding: "1px 6px",
+                borderRadius: 999,
+                background: "var(--accent-emerald, #10b981)",
+                color: "#ffffff",
+                lineHeight: 1.4,
+              }}
+              aria-label={`${unreadReleases} unread updates`}
+            >
+              {unreadReleases}
+            </span>
+          ) : null}
         </button>
 
-        <Link
-          href="/domains-beta"
-          className="rs-nav-item"
-          style={{ textDecoration: "none", fontSize: 12.5 }}
-        >
-          <ExternalLink size={14} />
-          <span>Domain Store (Beta)</span>
-        </Link>
-
-        <Link
-          href="/dashboard"
-          className="rs-nav-item"
-          style={{ textDecoration: "none", fontSize: 12.5 }}
-        >
-          <ExternalLink size={14} />
-          <span>My Domains (Beta)</span>
-        </Link>
-
-        <Link
-          href="/docs"
-          className="rs-nav-item"
-          style={{ textDecoration: "none", fontSize: 12.5 }}
-        >
-          <ExternalLink size={14} />
-          <span>API Docs</span>
-        </Link>
-
-        {user?.is_super_admin || user?.is_admin ? (
-          <Link
-            href="/admin"
+        <div style={{ position: "relative" }}>
+          <button
+            type="button"
             className="rs-nav-item"
-            style={{ textDecoration: "none", fontSize: 12.5, color: "var(--accent-emerald, #10b981)", fontWeight: 600 }}
+            aria-expanded={toolsMenuOpen}
+            style={{ fontSize: 12.5, justifyContent: "space-between", width: "100%" }}
+            onClick={() => setToolsMenuOpen((o) => !o)}
           >
-            <ExternalLink size={14} />
-            <span>Super Admin Portal</span>
-          </Link>
-        ) : null}
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <Wrench size={14} />
+              <span>Tools &amp; Resources</span>
+            </span>
+            <ChevronUp
+              size={13}
+              style={{
+                color: "var(--text-muted)",
+                transform: toolsMenuOpen ? "rotate(180deg)" : "rotate(0deg)",
+                transition: "transform 150ms ease",
+              }}
+            />
+          </button>
 
-        <Link
-          href="/tools/email-dns-checker"
-          className="rs-nav-item"
-          style={{ textDecoration: "none", fontSize: 12.5 }}
-        >
-          <ExternalLink size={14} />
-          <span>DNS Readiness Checker</span>
-        </Link>
+          {toolsMenuOpen ? (
+            <div
+              role="menu"
+              style={{
+                marginTop: 4,
+                padding: 5,
+                borderRadius: 10,
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border-subtle)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 2,
+              }}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="rs-nav-item"
+                style={{ fontSize: 12, padding: "6px 8px" }}
+                onClick={() => {
+                  setToolsMenuOpen(false);
+                  startTour();
+                  onSelect?.();
+                }}
+              >
+                <Compass size={13} />
+                <span>Product Tour</span>
+              </button>
+              <Link
+                href="/domains-beta"
+                role="menuitem"
+                className="rs-nav-item"
+                style={{ textDecoration: "none", fontSize: 12, padding: "6px 8px" }}
+                onClick={() => setToolsMenuOpen(false)}
+              >
+                <Globe size={13} />
+                <span>Domain Store</span>
+              </Link>
+              <Link
+                href="/dashboard"
+                role="menuitem"
+                className="rs-nav-item"
+                style={{ textDecoration: "none", fontSize: 12, padding: "6px 8px" }}
+                onClick={() => setToolsMenuOpen(false)}
+              >
+                <ExternalLink size={13} />
+                <span>My Domains</span>
+              </Link>
+              <Link
+                href="/docs"
+                role="menuitem"
+                className="rs-nav-item"
+                style={{ textDecoration: "none", fontSize: 12, padding: "6px 8px" }}
+                onClick={() => setToolsMenuOpen(false)}
+              >
+                <FileCode2 size={13} />
+                <span>API Docs</span>
+              </Link>
+              <Link
+                href="/tools/email-dns-checker"
+                role="menuitem"
+                className="rs-nav-item"
+                style={{ textDecoration: "none", fontSize: 12, padding: "6px 8px" }}
+                onClick={() => setToolsMenuOpen(false)}
+              >
+                <Search size={13} />
+                <span>DNS Checker</span>
+              </Link>
+              {user?.is_super_admin || user?.is_admin ? (
+                <Link
+                  href="/admin"
+                  role="menuitem"
+                  className="rs-nav-item"
+                  style={{
+                    textDecoration: "none",
+                    fontSize: 12,
+                    padding: "6px 8px",
+                    color: "var(--accent-emerald, #10b981)",
+                    fontWeight: 600,
+                  }}
+                  onClick={() => setToolsMenuOpen(false)}
+                >
+                  <Shield size={13} />
+                  <span>Super Admin Portal</span>
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
 
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 8,
-            padding: "8px 8px 4px",
+            gap: 6,
+            padding: "8px 6px 4px",
             borderTop: "1px solid var(--border-subtle)",
           }}
         >
@@ -508,11 +678,25 @@ export default function Dashboard() {
               {user?.email}
             </div>
           </div>
-          <Tooltip content="Sign out">
-            <Button variant="ghost" size="sm" iconOnly aria-label="Sign out" onClick={logout}>
-              <LogOut size={15} />
-            </Button>
-          </Tooltip>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+            {user?.is_super_admin || user?.is_admin ? (
+              <Tooltip content="Super Admin Portal">
+                <Link
+                  href="/admin"
+                  aria-label="Super Admin Portal"
+                  className="rs-btn rs-btn-ghost rs-btn-sm"
+                  style={{ padding: "5px 6px", color: "var(--accent-emerald, #10b981)" }}
+                >
+                  <Shield size={15} />
+                </Link>
+              </Tooltip>
+            ) : null}
+            <Tooltip content="Sign out">
+              <Button variant="ghost" size="sm" iconOnly aria-label="Sign out" onClick={logout}>
+                <LogOut size={15} />
+              </Button>
+            </Tooltip>
+          </div>
         </div>
       </div>
     </>
@@ -663,12 +847,21 @@ export default function Dashboard() {
         </main>
       </div>
 
-      {/* Interactive Product Tour Dock */}
-      <ProductTour
-        open={tourOpen}
-        stepIndex={tourStep}
-        onStepChange={handleTourStep}
-        onClose={closeTour}
+      {/* Fallback Product Tour for standalone renders without global TourProvider */}
+      {!tour.hasProvider ? (
+        <ProductTour
+          open={tourOpen}
+          stepIndex={tourStep}
+          onStepChange={handleTourStep}
+          onClose={closeTour}
+        />
+      ) : null}
+
+      {/* What's New & Roadmap Drawer */}
+      <WhatsNewDrawer
+        open={whatsNewOpen}
+        onClose={() => setWhatsNewOpen(false)}
+        unreadCountBeforeOpen={unreadSnapshot}
       />
 
       {/* Global Command Palette (Ctrl+K / Cmd+K) */}

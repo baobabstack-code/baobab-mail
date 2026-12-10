@@ -2,6 +2,7 @@
 
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { TourProvider } from "@/contexts/TourContext";
 import { ToastProvider } from "@/components/ui/toast";
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -9,7 +10,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
-          <div className="rs-app-root">{children}</div>
+          <TourProvider>
+            <div className="rs-app-root">{children}</div>
+          </TourProvider>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>
