@@ -6,6 +6,8 @@ import { findSuppressedRecipients } from "@/lib/suppressions";
 import { resolveRequestAuth } from "@/lib/middleware";
 import { timingSafeSecretMatch } from "@/lib/ses-events";
 import { dispatchCampaign } from "@/lib/campaigns";
+import { injectEmailTracking } from "@/lib/email-tracking";
+import { site } from "@/config/site";
 
 export const dynamic = "force-dynamic";
 
@@ -42,22 +44,32 @@ async function processDueScheduledEmails(scopeUserId?: string) {
   let userClause = "";
   if (scopeUserId) {
     params.push(scopeUserId);
-    userClause = `AND d.user_id = $${params.length}`;
+    userClause = `AND d2.user_id = $${params.length}`;
   }
 
+  // Atomically claim due scheduled emails so overlapping cron runs cannot double-send
   const dueRes = await query(
-    `SELECT el.*, d.user_id AS domain_user_id, d.ses_configuration_set
-       FROM email_logs el
-       JOIN domains d ON el.domain_id = d.id
-      WHERE el.status = 'scheduled'
-        AND el.scheduled_at <= NOW()
-        ${userClause}
-      ORDER BY el.scheduled_at ASC
-      LIMIT 50`,
+    `UPDATE email_logs el
+        SET status = 'sending'
+       FROM domains d
+      WHERE el.domain_id = d.id
+        AND el.id IN (
+          SELECT el2.id
+            FROM email_logs el2
+            JOIN domains d2 ON el2.domain_id = d2.id
+           WHERE el2.status = 'scheduled'
+             AND el2.scheduled_at <= NOW()
+             ${userClause}
+           ORDER BY el2.scheduled_at ASC
+           LIMIT 50
+           FOR UPDATE OF el2 SKIP LOCKED
+        )
+     RETURNING el.*, d.user_id AS domain_user_id, d.ses_configuration_set, d.open_tracking, d.click_tracking`,
     params
   );
 
   const provider = getEmailProvider();
+  const trackingBase = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
   let sent = 0;
   let failed = 0;
 
@@ -81,6 +93,15 @@ async function processDueScheduledEmails(scopeUserId?: string) {
         throw new Error(`Suppressed recipient(s): ${suppressed.join(", ")}`);
       }
 
+      const rawHtml = row.html_content ?? undefined;
+      const outboundHtml =
+        rawHtml && (row.open_tracking || row.click_tracking)
+          ? injectEmailTracking(rawHtml, row.id, trackingBase, {
+              openTracking: Boolean(row.open_tracking),
+              clickTracking: Boolean(row.click_tracking),
+            })
+          : rawHtml;
+
       const messageId = await provider.sendEmail({
         from: row.from_email,
         to,
@@ -88,7 +109,7 @@ async function processDueScheduledEmails(scopeUserId?: string) {
         bcc: bcc.length ? bcc : undefined,
         replyTo: replyTo.length ? replyTo : undefined,
         subject: row.subject || "(no subject)",
-        html: row.html_content ?? undefined,
+        html: outboundHtml,
         text: row.text_content ?? undefined,
         attachments: attachments.length ? attachments : undefined,
         headers,
