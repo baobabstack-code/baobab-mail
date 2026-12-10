@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { site } from "@/config/site";
-import { PageHeader, PanelCard } from "../ui/Layout";
+import { PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import CopyField from "../ui/CopyField";
 import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
@@ -822,51 +822,61 @@ export default function InboxesTab({
 
   return (
     <>
-      <PageHeader
-        title="Inboxes"
-        description="Unified mailboxes linked automatically to your domains — compose with templates, receive, organize, and reply directly."
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setManageOpen(true)} disabled={domains.length === 0}>
-              <SlidersHorizontal size={14} /> Manage ({inboxes.length})
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setConnectInboxId(activeInbox?.id || inboxes[0]?.id || null);
-                setConnectOpen(true);
-              }}
-              disabled={inboxes.length === 0}
-            >
-              <Smartphone size={14} /> Connect App
-            </Button>
-            <Button variant="ghost" onClick={() => setSetupOpen(true)}>
-              <Webhook size={14} /> Setup
-            </Button>
-            <Button
-              variant="secondary"
-              iconOnly
-              aria-label="Refresh inboxes"
-              onClick={() => {
-                loadBase();
-                loadMessages();
-              }}
-              disabled={loadingInboxes || loadingMessages}
-            >
-              <RefreshCw size={14} />
-            </Button>
-            <Button variant="secondary" onClick={() => setBulkOpen(true)} disabled={domains.length === 0}>
-              <Upload size={14} /> Bulk import
-            </Button>
-            <Button variant="secondary" onClick={openCreateModal} disabled={domains.length === 0}>
-              <Plus size={14} /> New inbox
-            </Button>
-            <Button variant="primary" onClick={() => openComposeModal()} disabled={domains.length === 0}>
-              <PenSquare size={14} /> Compose
-            </Button>
-          </>
-        }
-      />
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+          marginBottom: 14,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em" }}>
+            Inboxes
+          </h1>
+          {totalUnread > 0 ? <Badge tone="info">{totalUnread} unread</Badge> : null}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <Button variant="secondary" size="sm" onClick={() => setManageOpen(true)} disabled={domains.length === 0}>
+            <SlidersHorizontal size={13} /> Manage ({inboxes.length})
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setConnectInboxId(activeInbox?.id || inboxes[0]?.id || null);
+              setConnectOpen(true);
+            }}
+            disabled={inboxes.length === 0}
+          >
+            <Smartphone size={13} /> Connect App
+          </Button>
+          <Button variant="ghost" size="sm" onClick={openCreateModal} disabled={domains.length === 0}>
+            <Plus size={13} /> New inbox
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setBulkOpen(true)} disabled={domains.length === 0}>
+            <Upload size={13} /> Import
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setSetupOpen(true)}>
+            <Webhook size={13} /> Setup
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="Refresh inboxes"
+            onClick={() => {
+              loadBase();
+              loadMessages();
+            }}
+            disabled={loadingInboxes || loadingMessages}
+          >
+            <RefreshCw size={13} />
+          </Button>
+        </div>
+      </div>
 
       {!loadingInboxes && domains.length === 0 ? (
         <PanelCard>
@@ -928,9 +938,9 @@ export default function InboxesTab({
                 ))}
               </div>
 
-              <div className="rs-mail-rail-section" role="tablist" aria-label="Domain mailboxes">
+              <div className="rs-mail-rail-section" aria-label="Domain mailboxes">
                 <div className="rs-mail-rail-heading">
-                  <span>Mailboxes</span>
+                  <span>Account</span>
                   <button
                     type="button"
                     onClick={openCreateModal}
@@ -948,78 +958,86 @@ export default function InboxesTab({
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  role="tab"
-                  className="rs-mail-rail-btn"
-                  data-active={selectedInboxId === ""}
-                  onClick={() => setSelectedInboxId("")}
-                >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                    <InboxIcon size={13} />
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      All Mailboxes
-                    </span>
-                  </span>
-                  {totalUnread > 0 ? <span className="rs-mailbox-count">{totalUnread}</span> : null}
-                </button>
-
-                {inboxes.map((inb) => (
-                  <div key={inb.id} style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 2px" }}>
+                  <select
+                    aria-label="Select mailbox"
+                    className="rs-select"
+                    value={selectedInboxId}
+                    onChange={(e) => {
+                      setSelectedInboxId(e.target.value);
+                      if (folder !== "inbox" && folder !== "starred") setFolder("inbox");
+                    }}
+                    style={{ height: 32, fontSize: 12, flex: 1, minWidth: 0 }}
+                  >
+                    <option value="">All Mailboxes ({inboxes.length})</option>
+                    {inboxes.map((inb) => (
+                      <option key={inb.id} value={inb.id}>
+                        {inb.address}
+                        {inb.unread_count > 0 ? ` (${inb.unread_count})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  {activeInbox ? (
                     <button
                       type="button"
-                      role="tab"
+                      onClick={() => openEditModal(activeInbox)}
+                      title={`Settings for ${activeInbox.address}`}
+                      aria-label={`Settings for ${activeInbox.address}`}
+                      style={{
+                        background: "var(--bg-surface)",
+                        border: "1px solid var(--border-subtle)",
+                        borderRadius: 7,
+                        color: "var(--text-secondary)",
+                        cursor: "pointer",
+                        height: 32,
+                        width: 30,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Settings2 size={13} />
+                    </button>
+                  ) : null}
+                </div>
+
+                {/* Top 4 active/unread quick mailboxes */}
+                {[...inboxes]
+                  .sort((a, b) => (b.unread_count || 0) - (a.unread_count || 0))
+                  .slice(0, 4)
+                  .map((inb) => (
+                    <button
+                      key={inb.id}
+                      type="button"
                       className="rs-mail-rail-btn"
                       data-active={selectedInboxId === inb.id}
                       onClick={() => {
                         setSelectedInboxId(selectedInboxId === inb.id ? "" : inb.id);
                         if (folder !== "inbox" && folder !== "starred") setFolder("inbox");
                       }}
-                      style={{ flex: 1, minWidth: 0 }}
                       title={inb.address}
                     >
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                        <AtSign size={12} style={{ flexShrink: 0 }} />
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12.5 }}>
+                        <AtSign size={12} style={{ flexShrink: 0, opacity: 0.7 }} />
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12 }}>
                           {inb.address}
                         </span>
                       </span>
                       {inb.unread_count > 0 ? <span className="rs-mailbox-count">{inb.unread_count}</span> : null}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(inb)}
-                      title={`Settings for ${inb.address}`}
-                      aria-label={`Settings for ${inb.address}`}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        color: "var(--text-muted)",
-                        cursor: "pointer",
-                        padding: 4,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Settings2 size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
+                  ))}
 
-              <div
-                style={{
-                  marginTop: "auto",
-                  padding: "8px 10px",
-                  borderRadius: 8,
-                  background: "var(--bg-surface)",
-                  border: "1px solid var(--border-subtle)",
-                  fontSize: 11,
-                  color: "var(--text-muted)",
-                  lineHeight: 1.5,
-                }}
-              >
-                <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: 2 }}>Shortcuts</div>
-                <code>C</code> Compose · <code>J/K</code> Nav · <code>E</code> Archive · <code>R</code> Reply · <code>/</code> Search
+                {inboxes.length > 4 ? (
+                  <button
+                    type="button"
+                    className="rs-mail-rail-btn"
+                    onClick={() => setManageOpen(true)}
+                    style={{ fontSize: 12, color: "var(--text-muted)" }}
+                  >
+                    <span>All {inboxes.length} mailboxes…</span>
+                  </button>
+                ) : null}
               </div>
             </aside>
 
@@ -1154,25 +1172,41 @@ export default function InboxesTab({
                         data-unread={!m.is_read}
                         data-selected={selectedId === m.id || isChecked}
                         onClick={() => openMessage(m)}
+                        style={{ padding: "11px 12px", gap: 10 }}
                       >
                         <div
-                          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, paddingTop: 2 }}
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleSelectMessage(m.id);
+                          }}
+                          title={isChecked ? "Deselect" : "Select message"}
+                          style={{ paddingTop: 2, cursor: "pointer", flexShrink: 0 }}
                         >
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${m.subject}`}
-                            checked={isChecked}
-                            onChange={() => toggleSelectMessage(m.id)}
-                            style={{ cursor: "pointer" }}
-                          />
-                          <div
-                            className="rs-inbox-avatar"
-                            style={{ background: avatarColor(m.from_email), width: 28, height: 28, fontSize: 11 }}
-                            aria-hidden="true"
-                          >
-                            {getInitials(m.from_name, m.from_email)}
-                          </div>
+                          {isChecked ? (
+                            <div
+                              style={{
+                                width: 30,
+                                height: 30,
+                                borderRadius: "50%",
+                                background: "var(--accent)",
+                                color: "#ffffff",
+                                display: "grid",
+                                placeItems: "center",
+                                fontSize: 13,
+                                fontWeight: 700,
+                              }}
+                            >
+                              ✓
+                            </div>
+                          ) : (
+                            <div
+                              className="rs-inbox-avatar"
+                              style={{ background: avatarColor(m.from_email), width: 30, height: 30, fontSize: 11 }}
+                              aria-hidden="true"
+                            >
+                              {getInitials(m.from_name, m.from_email)}
+                            </div>
+                          )}
                         </div>
 
                         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1191,7 +1225,7 @@ export default function InboxesTab({
                               ) : null}
                               <span
                                 style={{
-                                  fontSize: 13.5,
+                                  fontSize: 13,
                                   fontWeight: m.is_read ? 500 : 700,
                                   color: "var(--text-primary)",
                                   overflow: "hidden",
@@ -1203,7 +1237,7 @@ export default function InboxesTab({
                               </span>
                             </div>
 
-                            <span className="rs-mail-row-date" style={{ fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                            <span className="rs-mail-row-date" style={{ fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                               {formatShortDate(m.received_at)}
                             </span>
 
@@ -1241,7 +1275,7 @@ export default function InboxesTab({
 
                           <div
                             style={{
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: m.is_read ? 450 : 600,
                               color: "var(--text-primary)",
                               marginTop: 2,
@@ -1253,31 +1287,18 @@ export default function InboxesTab({
                             {m.subject}
                           </div>
 
-                          <div
-                            style={{
-                              fontSize: 12,
-                              color: "var(--text-muted)",
-                              marginTop: 2,
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {m.snippet || m.from_email}
-                          </div>
-
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginTop: 2 }}>
                             <span
                               style={{
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: "var(--text-muted)",
-                                padding: "1px 7px",
-                                borderRadius: 999,
-                                background: "var(--bg-subtle)",
-                                border: "1px solid var(--border-subtle)",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                                flex: 1,
                               }}
                             >
-                              {m.inbox_address}
+                              {m.snippet || m.from_email}
                             </span>
                             <button
                               type="button"
@@ -1286,13 +1307,14 @@ export default function InboxesTab({
                                 e.stopPropagation();
                                 handleMessageAction(m.id, { is_starred: !m.is_starred });
                               }}
-                              style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}
+                              style={{ background: "none", border: "none", cursor: "pointer", padding: 2, flexShrink: 0 }}
                             >
                               <Star
-                                size={13}
+                                size={12}
                                 style={{
                                   color: m.is_starred ? "var(--accent-amber)" : "var(--text-muted)",
                                   fill: m.is_starred ? "var(--accent-amber)" : "none",
+                                  opacity: m.is_starred ? 1 : 0.55,
                                 }}
                               />
                             </button>
