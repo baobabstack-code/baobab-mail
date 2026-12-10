@@ -1545,7 +1545,8 @@ textarea {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: 640px;
+  height: calc(100vh - 120px);
+  min-height: 620px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -1670,7 +1671,9 @@ textarea {
   display: grid;
   grid-template-columns: 1fr;
   flex: 1;
-  min-height: 640px;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 @media (min-width: 1120px) {
@@ -1693,14 +1696,15 @@ textarea {
   flex-direction: column;
   gap: 14px;
   overflow-y: auto;
-  max-height: 740px;
+  min-height: 0;
+  height: 100%;
 }
 
 @media (max-width: 819px) {
   .rs-mail-rail {
     border-right: none;
     border-bottom: 1px solid var(--border-subtle);
-    max-height: none;
+    height: auto;
   }
 }
 
@@ -1757,7 +1761,9 @@ textarea {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: 740px;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .rs-mail-list-head {
@@ -1849,29 +1855,34 @@ textarea {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: 680px;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
   background: var(--bg-page);
 }
 
 .rs-inbox-reader-head {
-  padding: 16px 22px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .rs-inbox-thread {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 18px 22px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 .rs-inbox-msg-card {
+  flex-shrink: 0;
   border-radius: 12px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
