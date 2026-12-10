@@ -324,6 +324,7 @@ export default function Dashboard() {
             <button
               type="button"
               className="rs-nav-item"
+              data-tour={`nav-${item.key}`}
               title={item.tip}
               aria-current={active === item.key ? "page" : undefined}
               onClick={() => {
@@ -590,7 +591,7 @@ export default function Dashboard() {
 
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <Tooltip content="Quick jump & actions (Ctrl+K / ⌘K)" position="bottom">
-              <Button variant="secondary" size="sm" onClick={() => setCmdOpen(true)}>
+              <Button variant="secondary" size="sm" data-tour="topbar-cmd" onClick={() => setCmdOpen(true)}>
                 <Search size={13} />
                 <span>Quick jump</span>
                 <span className="rs-kbd">⌘K</span>
@@ -598,7 +599,7 @@ export default function Dashboard() {
             </Tooltip>
 
             <Tooltip content="Take a 60-second interactive walkthrough" position="bottom">
-              <Button variant="ghost" size="sm" onClick={startTour}>
+              <Button variant="ghost" size="sm" data-tour="topbar-tour" onClick={startTour}>
                 <Compass size={14} /> Tour
               </Button>
             </Tooltip>
