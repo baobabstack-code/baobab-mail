@@ -362,7 +362,7 @@ export default function EmailLogsTab({
             <Button variant="secondary" onClick={load} disabled={loading}>
               <RefreshCw size={14} /> Refresh
             </Button>
-            <Button variant="primary" onClick={() => openComposeModal()}>
+            <Button variant="primary" data-tour="emails-send" onClick={() => openComposeModal()}>
               <Send size={14} /> Send email
             </Button>
           </>

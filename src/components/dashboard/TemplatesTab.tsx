@@ -401,7 +401,7 @@ export default function TemplatesTab({
             <Button variant="secondary" onClick={openCreate}>
               <Plus size={15} /> Create template
             </Button>
-            <Button variant="primary" onClick={() => openGenerator()}>
+            <Button variant="primary" data-tour="templates-create" onClick={() => openGenerator()}>
               <Sparkles size={15} /> Generate by domain
             </Button>
           </>

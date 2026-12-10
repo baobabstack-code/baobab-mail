@@ -123,7 +123,7 @@ export default function ApiKeysTab() {
         actions={
           <>
             <ViewToggle mode={viewMode} onChange={setViewMode} />
-            <Button variant="primary" onClick={openCreate} disabled={loading}>
+            <Button variant="primary" data-tour="apikeys-create" onClick={openCreate} disabled={loading}>
               <Plus size={15} /> Create API Key
             </Button>
           </>

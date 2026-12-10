@@ -901,6 +901,7 @@ export default function InboxesTab({
             <aside className="rs-mail-rail" aria-label="Mail folders and mailboxes">
               <Button
                 variant="primary"
+                data-tour="inboxes-compose"
                 onClick={() => openComposeModal()}
                 disabled={domains.length === 0}
                 style={{ width: "100%", justifyContent: "center", height: 38, borderRadius: 10 }}

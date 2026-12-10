@@ -686,6 +686,7 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
 
       <PanelCard style={{ marginBottom: 18 }}>
         <form
+          data-tour="domains-add"
           onSubmit={addDomain}
           style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 12 }}
         >

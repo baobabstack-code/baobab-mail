@@ -107,7 +107,7 @@ export default function MetricsTab() {
                 </option>
               ))}
             </select>
-            <div className="rs-segmented" role="group" aria-label="Timeframe">
+            <div className="rs-segmented" data-tour="metrics-range" role="group" aria-label="Timeframe">
               {RANGES.map((r) => (
                 <button
                   key={r.key}

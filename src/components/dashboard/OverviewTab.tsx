@@ -206,7 +206,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
             <Button variant="secondary" size="sm" onClick={() => onNavigate("templates")}>
               <Sparkles size={14} /> Branded Templates
             </Button>
-            <Button variant="primary" size="sm" onClick={() => onNavigate("emails")}>
+            <Button variant="primary" size="sm" data-tour="overview-send" onClick={() => onNavigate("emails")}>
               <Send size={14} /> Send Email
             </Button>
           </>

@@ -161,7 +161,7 @@ export default function WebhooksTab() {
         actions={
           <>
             <ViewToggle mode={viewMode} onChange={setViewMode} />
-            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            <Button variant="primary" data-tour="webhooks-create" onClick={() => setCreateOpen(true)}>
               <Plus size={15} /> Add webhook
             </Button>
           </>

@@ -347,7 +347,7 @@ export default function BroadcastsTab() {
         actions={
           <>
             <ViewToggle mode={viewMode} onChange={setViewMode} />
-            <Button variant="primary" onClick={openCreate}>
+            <Button variant="primary" data-tour="broadcasts-create" onClick={openCreate}>
               <Plus size={15} /> New campaign
             </Button>
           </>
