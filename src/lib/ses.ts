@@ -1,3 +1,4 @@
+import dns from "dns/promises";
 import {
   SESClient,
   SendEmailCommand,
@@ -11,6 +12,8 @@ import {
   ListConfigurationSetsCommand,
   VerifyDomainDkimCommand,
   GetIdentityDkimAttributesCommand,
+  GetIdentityMailFromDomainAttributesCommand,
+  SetIdentityMailFromDomainCommand,
 } from "@aws-sdk/client-ses";
 
 const sesClient = new SESClient({
@@ -344,6 +347,62 @@ export async function createConfigurationSet(domain: string): Promise<string> {
   }
 }
 
+/**
+ * Auto-recovers AWS SES Custom MAIL FROM (`mail.<domain>`) when live DNS already has the
+ * required `feedback-smtp.<region>.amazonaws.com` MX record (e.g. after SES's 72-hour
+ * Pending -> Failed timeout). Always sets `BehaviorOnMXFailure: "UseDefaultValue"`.
+ * Never throws so domain verification always succeeds cleanly.
+ */
+export async function ensureCustomMailFrom(domain: string): Promise<{
+  status: string;
+  retried: boolean;
+}> {
+  const region = process.env.AWS_REGION || "us-east-1";
+  const mailFromHost = `mail.${domain}`;
+  const expectedMx = `feedback-smtp.${region}.amazonaws.com`;
+
+  try {
+    const attrRes = await sesClient.send(
+      new GetIdentityMailFromDomainAttributesCommand({ Identities: [domain] })
+    );
+    const attrs = attrRes.MailFromDomainAttributes?.[domain];
+    const currentStatus = attrs?.MailFromDomainStatus || "NotStarted";
+    if (attrs?.MailFromDomain === mailFromHost && currentStatus === "Success") {
+      return { status: "Success", retried: false };
+    }
+
+    // Verify live MX record is present before asking SES to re-verify
+    let mxPresent = false;
+    try {
+      const mxRecords = await dns.resolveMx(mailFromHost);
+      mxPresent = mxRecords.some(
+        (r) => r.exchange.replace(/\.$/, "").toLowerCase() === expectedMx.toLowerCase()
+      );
+    } catch {
+      mxPresent = false;
+    }
+
+    if (!mxPresent) {
+      return { status: currentStatus, retried: false };
+    }
+
+    await sesClient.send(
+      new SetIdentityMailFromDomainCommand({
+        Identity: domain,
+        MailFromDomain: mailFromHost,
+        BehaviorOnMXFailure: "UseDefaultValue",
+      })
+    );
+    return { status: "Pending", retried: true };
+  } catch (err) {
+    console.warn(
+      `[SES] ensureCustomMailFrom skipped for ${domain}:`,
+      err instanceof Error ? err.message : err
+    );
+    return { status: "Unknown", retried: false };
+  }
+}
+
 export function generateDNSRecords(
   domain: string,
   verificationToken: string,
@@ -371,6 +430,20 @@ export function generateDNSRecords(
       value: "v=spf1 include:amazonses.com ~all",
       ttl: 300,
       description: "SPF Record for SES",
+    },
+    {
+      type: "MX",
+      name: `mail.${domain}`,
+      value: `10 feedback-smtp.${region}.amazonaws.com.`,
+      ttl: 300,
+      description: "Custom MAIL FROM (MX)",
+    },
+    {
+      type: "TXT",
+      name: `mail.${domain}`,
+      value: "v=spf1 include:amazonses.com ~all",
+      ttl: 300,
+      description: "Custom MAIL FROM (SPF)",
     },
     {
       type: "TXT",

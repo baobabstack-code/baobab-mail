@@ -6,6 +6,7 @@ import {
   getDomainDkimTokens,
   createConfigurationSet,
   generateDNSRecords,
+  ensureCustomMailFrom,
 } from "../ses";
 import { createSmtpCredentials, deleteSmtpCredentials } from "../smtp";
 import type { DomainStatus, EmailProvider, ProviderDNSRecord } from "./types";
@@ -68,7 +69,10 @@ export const sesProvider: EmailProvider = {
 
   async checkDomainStatus(domain): Promise<DomainStatus> {
     const status = await getDomainVerificationStatus(domain);
-    if (status === "Success") return "verified";
+    if (status === "Success") {
+      await ensureCustomMailFrom(domain);
+      return "verified";
+    }
     if (status === "Failed") return "failed";
     return "pending";
   },
