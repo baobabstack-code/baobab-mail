@@ -16,7 +16,21 @@ Import the live schema URL directly into your API client:
 https://baobabmail.dev/api/openapi.json
 ```
 
-All 74 endpoints, request/response models, query parameters, and Bearer auth schemes are pre-configured automatically.
+All **104 endpoints**, request/response models, query parameters, and Bearer auth schemes are pre-configured automatically (including public catalog endpoints `GET /api/plans` and `GET /api/domains/tlds`).
+
+---
+
+## Official Zero-Dependency SDKs
+
+Hosted directly on `baobabmail.dev`:
+
+```bash
+# Node.js / TypeScript (Node 18+)
+npm install https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz
+
+# Python 3.9+ (PEP 503 Simple Index)
+pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail
+```
 
 ---
 
@@ -30,10 +44,10 @@ Authorization: Bearer bm_your_api_key
 
 | Token Type | Prefix / Format | Use Case |
 | --- | --- | --- |
-| **Full Access API Key** | `bm_...` | Full workspace API access (emails, domains, templates, audiences, webhooks, inboxes) |
+| **Full Access API Key** | `bm_...` | Full workspace API access (emails, domains, templates, audiences, webhooks, inboxes, MCP) |
 | **Sending Access API Key** | `bm_...` | Domain-restricted sending only (`POST /api/emails`, `POST /api/emails/batch`) |
-| **Workspace JWT** | `eyJ...` | Session token returned by `POST /api/auth/login` for dashboard & reseller actions |
-| **Cron Secret** | `CRON_SECRET` | Used exclusively by Vercel Cron for `/api/cron/*` endpoints |
+| **Workspace JWT** | `eyJ...` | Session token returned by `POST /api/auth/login` or OAuth for dashboard & reseller actions |
+| **Cron Secret** | `CRON_SECRET` | Used exclusively by Vercel Cron and GitHub Actions for `/api/cron/*` endpoints |
 
 ---
 

@@ -1,6 +1,6 @@
 # System Architecture
 
-Baobab Mail is a monolithic **Next.js 15 (App Router)** full-stack application backed by **PostgreSQL (Neon)**, **Amazon SES / SNS**, **Stripe**, and **DomainNameAPI (DNA)**.
+Baobab Mail is a monolithic **Next.js 15 (App Router)** full-stack application backed by **PostgreSQL (Neon)**, **Amazon SES / SNS / S3**, **Pesepay**, and **Name.com Core API v1** (with DomainNameAPI fallback).
 
 ---
 
@@ -8,16 +8,16 @@ Baobab Mail is a monolithic **Next.js 15 (App Router)** full-stack application b
 
 ```mermaid
 flowchart LR
-  Client["Client Apps / SMTP / Browser"]
+  Client["Client Apps / SDKs / MCP / Browser"]
   Next["Next.js 15 App Router (Vercel)"]
   PG[("PostgreSQL (Neon)")]
   SES["Amazon SES (us-east-1)"]
-  SNS["Amazon SNS Topics"]
-  DNA["DomainNameAPI REST v1"]
-  Stripe["Stripe Billing & Checkout"]
-  Cron["Vercel Cron"]
+  SNS["Amazon SNS + S3 (>150KB)"]
+  REG["Name.com Core API v1 / DNA"]
+  PAY["Pesepay Embedded Checkout"]
+  Cron["Vercel Cron + GitHub Actions (5m)"]
 
-  Client -->|"REST / JWT / bm_ API Key"| Next
+  Client -->|"REST / JWT / bm_ API Key / MCP"| Next
   Next --> PG
   Next -->|"Outbound Email & Replies"| SES
   SES -->|"Delivery / Bounce / Open / Click"| SNS
@@ -25,9 +25,9 @@ flowchart LR
   SNS -->|"POST /api/webhooks/ses"| Next
   SNS -->|"POST /api/webhooks/inbound"| Next
   Next -->|"Signed HMAC Webhooks"| Client
-  Next -->|"Availability / Catalogue / Registration"| DNA
-  Next -->|"Checkout / Portal"| Stripe
-  Stripe -->|"POST /api/webhooks/stripe & /payment"| Next
+  Next -->|"Availability / Pricing / Registration / Auto-DNS"| REG
+  Next -->|"Embedded Checkout & Status Polling"| PAY
+  PAY -->|"POST /api/webhooks/pesepay"| Next
   Cron -->|"GET /api/cron/*"| Next
 ```
 
@@ -36,17 +36,19 @@ flowchart LR
 ## Application Layers
 
 ### 1. Frontend & Public Pages (`src/app/`, `src/components/`)
-- **Workspace Dashboard (`/`)**: Authenticated single-page shell (`src/components/Dashboard.tsx`) hosting modular tabs under `src/components/dashboard/`:
-  - `EmailsTab`, `InboxesTab`, `BroadcastsTab`, `TemplatesTab`, `AudiencesTab`, `DomainsTab`, `SuppressionsTab`, `LogsTab`, `MetricsTab`, `WebhooksTab`, `ApiKeysTab`, `SettingsTab`.
+- **Workspace Dashboard (`/?tab=...`)**: Authenticated shell (`src/components/Dashboard.tsx`) with URL-synced tabs, global routing-aware onboarding/feature tours (`TourProvider` + `TourOverlay`), and a **What's New** drawer (`WhatsNewDrawer` backed by `src/data/releases.ts`):
+  - `OverviewTab`, `EmailLogsTab`, `InboxesTab` (full-height 3-pane webmail), `BroadcastsTab`, `TemplatesTab`, `AudiencesTab`, `DomainsTab`, `SuppressionsTab`, `ApiLogsTab`, `MetricsTab`, `WebhooksTab`, `ApiKeysTab`, `SettingsTab`.
 - **Public Marketing & Docs**:
-  - `/` (landing when logged out), `/pricing`, `/docs`, `/docs/swagger` (Swagger UI 5), `/swagger` (redirect), `/security`, `/changelog`, `/status`, `/tools/email-dns-checker`.
+  - `/` (landing when logged out), `/pricing` (immediate Pro/Scale checkout + `?plan=` auth handoff), `/docs`, `/docs/swagger` (Swagger UI 5), `/swagger` (redirect), `/security`, `/changelog`, `/status`, `/tools/email-dns-checker`.
+- **Hosted SDK Distribution (`public/sdk/`, `public/pypi/`)**:
+  - Node.js tarball at `/sdk/baobabmail-1.0.0.tgz` and PEP 503 Python index at `/pypi/baobabmail/`.
 - **Auth & Unsubscribe Flows**:
-  - `/login` (Email/Password + GitHub & Google OAuth 2.0), `/verify-email`, `/reset-password`, `/unsubscribe/[token]`.
+  - `/login` (Email/Password + GitHub & Google OAuth 2.0 + `?plan=` upgrade handoff), `/verify-email`, `/reset-password`, `/unsubscribe/[token]`.
 - **Domain Storefront & Super Admin**:
-  - `/domains-beta` (African & global domain storefront + cart + Pesepay checkout), `/dashboard` (customer registered domain manager), `/admin` (Super Admin Control Center: users, 1-click impersonation, custom RBAC roles, live pricing & quota controls, operating costs, TLD pricing, and immutable audit logs).
+  - `/domains` (canonical African & global domain storefront, redirected from `/domains-beta`), `/dashboard` (customer registered domain manager), `/admin` (dedicated full-screen Super Admin Control Center: users, 1-click impersonation, custom RBAC roles, live pricing & quota controls, operating costs, TLD pricing, and immutable audit logs).
 
 ### 2. API Layer (`src/app/api/`)
-All 102 route handlers follow consistent conventions:
+All 104 route handlers follow consistent conventions:
 - CORS headers applied via `cors()` in `src/lib/middleware.ts` with explicit `OPTIONS` handlers.
 - Dual authentication via `resolveRequestAuth(request)`:
   - Workspace JWT (`Authorization: Bearer <jwt>`)

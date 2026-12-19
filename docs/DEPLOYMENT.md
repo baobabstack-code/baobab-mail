@@ -1,6 +1,6 @@
 # Deployment & Operations Runbook
 
-Production architecture for **Baobab Mail** (`https://baobabmail.dev`) runs on **Vercel** + **Neon PostgreSQL** + **Amazon SES / SNS (`us-east-1`)** + **DomainNameAPI**.
+Production architecture for **Baobab Mail** (`https://baobabmail.dev`) runs on **Vercel** + **Neon PostgreSQL** + **Amazon SES / SNS (`us-east-1`)** + **Name.com Core API v1** (with DomainNameAPI fallback) + **Pesepay**.
 
 ---
 
@@ -71,19 +71,21 @@ All migrations use `IF NOT EXISTS` / idempotent DDL and are safe to re-run. Supe
      `https://baobabmail.dev/api/webhooks/ses`
    - Baobab Mail automatically confirms the SNS subscription.
    - Set `AWS_SES_EVENTS_SNS_TOPIC_ARN` in Vercel so every newly added client domain auto-attaches this topic.
-3. **Inbound Receiving Topic (`baobab-mail-inbound`):**
+3. **Inbound Receiving Topic (`baobab-mail-inbound`) & Optional S3 (>150 KB):**
    - Create an SNS topic in `us-east-1` and subscribe HTTPS endpoint:
      `https://baobabmail.dev/api/webhooks/inbound`
+   - Baobab Mail automatically confirms the SNS subscription.
    - Create an active SES Receipt Rule Set (`baobab-mail-rules`) with rule `route-to-baobab-inboxes`:
      - `Recipients`: `[]` (matches all verified domains on the account)
-     - Action: **SNS** → `baobab-mail-inbound` (Encoding: `UTF-8`)
-   - Point each receiving domain's `MX 10` record to `inbound-smtp.us-east-1.amazonaws.com`.
+     - Action: **SNS** → `baobab-mail-inbound` (UTF-8 or Base64—both are decoded automatically)
+     - *(Optional for >150 KB corporate emails)* Use an **S3 + SNS** action and grant `s3:GetObject` on that bucket to your `AWS_ACCESS_KEY_ID` (`src/lib/inbound-s3.ts` fetches the raw MIME via AWS SigV4 automatically).
+   - Point each receiving domain's `MX 10` record to `inbound-smtp.us-east-1.amazonaws.com` and `mail.<domain>` `MX 10` to `feedback-smtp.us-east-1.amazonaws.com` (Custom MAIL FROM).
 
 ---
 
-## 4. Scheduled Cron Jobs (`vercel.json`)
+## 4. Scheduled Cron Jobs (`vercel.json` + GitHub Actions)
 
-Vercel natively executes daily cron jobs configured in `vercel.json` (compatible with Vercel Hobby & Pro):
+Vercel executes the daily baseline cron jobs configured in `vercel.json` (compatible with Vercel Hobby & Pro):
 
 ```json
 {
@@ -95,13 +97,13 @@ Vercel natively executes daily cron jobs configured in `vercel.json` (compatible
 ```
 
 - Set `CRON_SECRET` in Vercel Environment Variables; Vercel automatically sends `Authorization: Bearer <CRON_SECRET>`.
-- On Vercel Pro (or via an external scheduler such as cron-job.org), you may call `GET /api/cron/process-scheduled` every minute for near-real-time scheduled email dispatch.
+- For **5-minute scheduled email & campaign dispatch** on Vercel Hobby, add the same `CRON_SECRET` as a GitHub Repository Secret (`Settings → Secrets and variables → Actions → CRON_SECRET`) to activate `.github/workflows/scheduled-cron.yml`.
 
 ---
 
-## 5. Stripe Webhooks Setup (When Enabling Billing)
+## 5. Stripe Webhooks Setup (Optional Fallback Billing)
 
-Create two Stripe webhook endpoints in the Stripe Dashboard:
+Create two Stripe webhook endpoints in the Stripe Dashboard only if enabling Stripe alongside Pesepay:
 
 1. **SaaS Subscriptions:** `https://baobabmail.dev/api/webhooks/stripe`
    - Events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
@@ -118,14 +120,18 @@ Create two Stripe webhook endpoints in the Stripe Dashboard:
 # 1. Database & server health
 curl -s https://baobabmail.dev/api/health
 
-# 2. OpenAPI 3.0.3 schema
+# 2. OpenAPI 3.0.3 schema (104 routes)
 curl -s https://baobabmail.dev/api/openapi.json | jq '.openapi, (.paths | keys | length)'
 
-# 3. Live DomainNameAPI search
-curl -s "https://baobabmail.dev/api/domains/search?q=google.com" | jq '.data.provider, .data.mode'
+# 3. Live Name.com domain search
+curl -s "https://baobabmail.dev/api/domains/search?q=baobabtest" | jq '.data.provider, .data.mode, (.data.results | length)'
+
+# 4. Hosted Python & Node SDKs
+pip install --dry-run --no-deps --extra-index-url https://baobabmail.dev/pypi/ baobabmail
+curl -sI https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz | head -n 1
 ```
 
 Also verify in browser:
 - Swagger UI loads cleanly at https://baobabmail.dev/docs/swagger
-- API guides load at https://baobabmail.dev/docs
-- Domain storefront loads at https://baobabmail.dev/domains-beta
+- API guides & playground load at https://baobabmail.dev/docs
+- Domain storefront loads at https://baobabmail.dev/domains (and `/domains-beta` redirects cleanly to `/domains`)

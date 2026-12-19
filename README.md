@@ -5,11 +5,11 @@
 - **Production App:** https://baobabmail.dev
 - **Pricing (Free 3,500 emails/mo · Pro $15/mo · Scale $49/mo):** https://baobabmail.dev/pricing
 - **API Documentation & Interactive Playground:** https://baobabmail.dev/docs
-- **Interactive Swagger UI (OpenAPI 3.0.3 — 102 endpoints):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
+- **Interactive Swagger UI (OpenAPI 3.0.3 — 104 endpoints):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
 - **OpenAPI JSON Schema:** https://baobabmail.dev/api/openapi.json
 - **MCP Server (Claude / Cursor / Antigravity):** https://baobabmail.dev/api/mcp ([Setup Guide](https://baobabmail.dev/docs#mcp))
 - **Free Email DNS Readiness Checker (SPF/DKIM/DMARC/MX):** https://baobabmail.dev/tools/email-dns-checker
-- **African & Global Domain Storefront:** https://baobabmail.dev/domains-beta
+- **African & Global Domain Storefront:** https://baobabmail.dev/domains
 - **Security & Deliverability:** https://baobabmail.dev/security
 - **Changelog:** https://baobabmail.dev/changelog
 - **Live System Status:** https://baobabmail.dev/status
@@ -21,11 +21,11 @@
 | Document | Contents |
 | --- | --- |
 | [docs/OPERATING_COSTS.md](./docs/OPERATING_COSTS.md) | Transparent infrastructure costs, AWS SES/SNS unit rates, per-plan gross margins, and scaling projections |
-| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System architecture, Mermaid flow diagrams, Next.js 15 layout, PostgreSQL schema, AWS SES/SNS pipelines, and security model |
-| [docs/API_REFERENCE.md](./docs/API_REFERENCE.md) | REST API setup, Node.js / Python / cURL / SMTP examples, Swagger UI & OpenAPI 3.0.3 usage, idempotency, and HMAC webhook verification |
-| [docs/INBOXES_AND_DOMAINS.md](./docs/INBOXES_AND_DOMAINS.md) | Zero-AWS-effort domain onboarding, SPF/DKIM/DMARC/MX verification, Catch-All & dedicated inboxes, SES inbound rules, forwarding, and inline replies |
-| [docs/DOMAIN_RESELLER.md](./docs/DOMAIN_RESELLER.md) | DomainNameAPI (DNA) REST API v1 integration, OTE vs. Live safety guards, wholesale TLD catalogue sync, orders, and idempotent provisioning |
-| [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Production deployment runbook for Vercel, Neon PostgreSQL, AWS SES/SNS, Pesepay, OAuth, Vercel Cron jobs, and environment variables |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System architecture, Mermaid flow diagrams, Next.js 15 layout, PostgreSQL schema, AWS SES/SNS/S3 pipelines, and security model |
+| [docs/API_REFERENCE.md](./docs/API_REFERENCE.md) | REST API setup, official Node.js & Python SDKs, cURL / SMTP examples, Swagger UI & OpenAPI 3.0.3 usage, idempotency, and HMAC webhook verification |
+| [docs/INBOXES_AND_DOMAINS.md](./docs/INBOXES_AND_DOMAINS.md) | Zero-AWS-effort domain onboarding, Custom MAIL FROM auto-recovery, SPF/DKIM/DMARC/MX verification, 3-pane webmail, S3 >150 KB inbound, and Logs diagnostics |
+| [docs/DOMAIN_RESELLER.md](./docs/DOMAIN_RESELLER.md) | Name.com Core API v1 & DomainNameAPI (DNA) registrar integrations, sandbox vs. live safety guards, PostgreSQL TLD pricing, orders, and idempotent provisioning |
+| [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) | Production deployment runbook for Vercel, Neon PostgreSQL, AWS SES/SNS/S3, Name.com, Pesepay, OAuth, 5-minute Cron jobs, and environment variables |
 | [CLAUDE.md](./CLAUDE.md) | Engineering conventions and codebase map for contributors and AI agents |
 
 ---
@@ -39,7 +39,7 @@
 | **Scale** | $49 / mo | 250,000 | Unlimited | Unlimited | 100,000 | 180 days |
 | **Enterprise** | Custom | Custom | Unlimited | Unlimited | Unlimited | 365 days |
 
-*Plan prices, quotas, and feature flags can also be adjusted live from the Super Admin Control Center (`/admin`) without deploying code.*
+*Plan prices, quotas, and feature flags are 100% PostgreSQL-backed (`/api/plans`) and can be adjusted live from the Super Admin Control Center (`/admin`) without deploying code.*
 
 **Lean operating baseline:** ~$1.25/mo fixed (Vercel Hobby + Serverless Postgres Free + `baobabmail.dev` domain) + ~$0.103 / 1,000 outbound emails via AWS SES (`us-east-1`). See [docs/OPERATING_COSTS.md](./docs/OPERATING_COSTS.md) and `/admin` for live spend and margin tracking.
 
@@ -47,40 +47,43 @@
 
 ## Platform Capabilities
 
-### 1. Developer Transactional Email API, Official SDKs, SMTP & MCP
-- Modern HTTPS REST API (`BAOBAB_MAIL_API_URL=https://baobabmail.dev/api`) with 100% OpenAPI 3.0.3 & Swagger UI coverage across **102 API routes**.
-- Zero-dependency official SDKs for **Node.js / TypeScript** (`packages/baobabmail`) and **Python 3.9+** (`packages/baobabmail-python`) with built-in HMAC-SHA256 webhook verification.
+### 1. Developer Transactional Email API, Hosted Official SDKs, SMTP & MCP
+- Modern HTTPS REST API (`BAOBAB_MAIL_API_URL=https://baobabmail.dev/api`) with 100% OpenAPI 3.0.3 & Swagger UI coverage across **104 API routes**.
+- Zero-dependency official SDKs hosted directly on Vercel:
+  - **Node.js / TypeScript:** `npm install https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz` (`packages/baobabmail`)
+  - **Python 3.9+ (PEP 503 index):** `pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail` (`packages/baobabmail-python`)
 - Single sends (`POST /api/emails`), batch sends up to 100 (`POST /api/emails/batch`), attachments, tags, custom headers, and `Idempotency-Key` deduplication.
-- Delayed scheduling (`scheduled_at`) with reschedule (`PATCH /api/emails/:id`), cancel (`POST /api/emails/:id/cancel`), and automated Vercel Cron dispatch (`/api/cron/process-scheduled`).
+- Delayed scheduling (`scheduled_at`) with atomic `FOR UPDATE SKIP LOCKED` dispatch, open/click tracking, reschedule (`PATCH /api/emails/:id`), cancel (`POST /api/emails/:id/cancel`), and automated 5-minute Cron dispatch (`/api/cron/process-scheduled`).
 - Per-domain SMTP relay credentials (port `587` STARTTLS) and **Streamable HTTP MCP Server** (`/api/mcp`) with 12 tools for Claude, Cursor, and AI coding agents.
 
-### 2. Custom Domain Inboxes (Inbound Webmail & External Mail Apps)
+### 2. Custom Domain Inboxes (Full-Height 3-Pane Webmail & External Mail Apps)
 - **Automatic Catch-All Inbox (`*@yourdomain.com`)** provisioned for every verified domain.
 - Dedicated mailboxes (`hello@`, `support@`, `billing@`, etc.) with loop-safe **auto-forwarding** (`keep_copy` toggle), **auto-reply** rules, and a **Connect Email App** modal (Gmail, Outlook, Apple Mail, Thunderbird).
-- Full 2-pane webmail interface with horizontal mailbox pills, folders (`inbox`, `archived`, `spam`, `trash`), search, star/read toggles, and inline replies sent via Amazon SES (`Ctrl+Enter`).
-- Cryptographically verified webhook ingestion at `POST /api/webhooks/inbound` supporting **AWS SES → SNS** (X.509 signature + topic ARN verification) and **Cloudflare Email Workers**.
+- Full-viewport **3-pane Gmail/Outlook webmail client** with folders (`Inbox`, `Starred`, `Sent`, `Archive`, `Trash`), keyboard shortcuts (`C`, `R`, `E`, `S`, `J/K`, `#`, `/`), clickable new-tab links inside sandboxed HTML emails, and inline replies (`Ctrl+Enter`).
+- Cryptographically verified webhook ingestion at `POST /api/webhooks/inbound` supporting **AWS SES → SNS** (UTF-8 & Base64 MIME), **AWS SES → S3 + SNS** for large emails (>150 KB via zero-dependency AWS SigV4), **Cloudflare Email Workers**, and live receipt diagnostics in **Dashboard → Logs**.
 
-### 3. Zero-AWS-Effort Domain Onboarding & DNS Health
-- Adding a domain automatically creates the Amazon SES identity, 2048-bit Easy DKIM tokens, SES configuration set with attached SNS delivery-tracking topic (`AWS_SES_EVENTS_SNS_TOPIC_ARN`), and Catch-All inbox.
-- Detects the user's DNS provider (`Hostinger`, `Cloudflare`, `Vercel DNS`, `GoDaddy`, `Namecheap`, `Dynadot`, `Route 53`, etc.) and renders direct provider deep links, 1-click Copy buttons, live per-record green checkmarks, and 15-second auto-verification.
-- Supports optional **Entri Connect** OAuth DNS sync, collapsed **Advanced API Token Sync**, and a public **Email DNS Health Checker** at `/tools/email-dns-checker`.
+### 3. Zero-AWS-Effort Domain Onboarding, Auto-DNS & Custom MAIL FROM Recovery
+- Adding a domain automatically creates the Amazon SES identity, 2048-bit Easy DKIM tokens, SES configuration set with attached SNS delivery-tracking topic (`AWS_SES_EVENTS_SNS_TOPIC_ARN`), Custom MAIL FROM (`mail.<domain>`) MX + SPF records, and Catch-All inbox.
+- Automatically detects and recovers `FAILED` AWS SES Custom MAIL FROM attributes (`ensureCustomMailFrom`) whenever live `mail.<domain>` MX records are present.
+- Detects the user's DNS provider (`Name.com`, `Hostinger`, `Cloudflare`, `Vercel DNS`, `GoDaddy`, `Namecheap`, `Dynadot`, `Route 53`, etc.) with 1-click Auto-DNS, Entri Connect OAuth, live per-record checkmarks, and a public **Email DNS Health Checker** at `/tools/email-dns-checker`.
 
 ### 4. Campaigns Studio, Audiences, Templates & Deliverability
 - **Campaigns Studio:** KPI summary strip, status filters, split-pane Desktop/Mobile live preview, test sends (`POST /api/broadcasts/[id]/test`), scheduled dispatch via Cron, duplicate, and Campaign Analytics funnel modal (sent, delivered, opens, clicks, bounces).
 - **Templates & Brand Kit:** HTML/plain-text editor with automatic `{{variable}}` extraction, fallback defaults, and 1-click domain Brand Kit extraction.
 - **Audiences & Contacts:** Subscriber management with RFC 4180 CSV bulk import/export and automatic **RFC 8058 One-Click Unsubscribe** (`List-Unsubscribe` + `List-Unsubscribe-Post` + `/unsubscribe/[token]`).
 - **Suppression List & Reputation Guardrails:** Automatic enforcement for hard bounces, complaints, and unsubscribes, plus automatic bounce (>5%) and complaint (>0.1%) circuit breakers.
-- **Outbound Webhooks & Observability:** Svix-compatible HMAC-SHA256 signed webhooks (`whsec_...`), full HTTP API logs, and real-time deliverability metrics.
+- **Outbound Webhooks & Observability:** Svix-compatible HMAC-SHA256 signed webhooks (`whsec_...`), full HTTP API & inbound receipt logs, and real-time deliverability metrics.
 
 ### 5. African & Global Domain Storefront + Embedded Pesepay Checkout
-- Powered by **DomainNameAPI (DNA) REST API v1** with 29+ African & global TLDs (`.co.zw`, `.org.zw`, `.co.za`, `.co.ke`, `.com.ng`, `.africa`, `.com`, `.dev`, `.io`, `.ai`, and more).
-- Public domain search storefront (`/domains-beta`), persistent shopping cart, ICANN registrant contact profiles, and customer domain management (`/dashboard`).
-- **Embedded Pesepay Checkout** supporting **EcoCash, O'mari, InnBucks, Visa, Mastercard, and Zimswitch** in a dark/light split-modal UI with automated itemized HTML + plain-text payment invoice emails on completion.
+- Powered by **Name.com Core API v1** (live production registrar) with DomainNameAPI (DNA) fallback and PostgreSQL-backed TLD pricing (`/api/domains/tlds`) covering African & global TLDs (`.co.zw`, `.org.zw`, `.co.za`, `.co.ke`, `.com.ng`, `.africa`, `.com`, `.dev`, `.io`, `.ai`, and more).
+- Public domain search storefront (`/domains`, permanently redirected from `/domains-beta`), persistent shopping cart, ICANN registrant contact profiles, and customer domain management (`/dashboard`).
+- **Embedded Pesepay Checkout** featuring compact logo-only payment method buttons (**EcoCash, O'mari, InnBucks, Visa, Mastercard, Zimswitch**), immediate Pro/Scale checkout on `/pricing`, `?plan=pro|scale` auth/OAuth handoff, automated itemized payment invoice emails, and instant Super Admin payment alert emails.
 
-### 6. Auth, Welcome Onboarding & Super Admin Control Center (`/admin`)
+### 6. Auth, Interactive Onboarding, What's New & Super Admin Portal (`/admin`)
 - Email/password registration with branded Welcome + Verification emails (`noreply@baobabmail.dev`), **GitHub & Google OAuth 2.0** (hash-fragment token handoff), password reset, scoped API keys (`bm_...`), and team management.
-- **Super Admin Control Center (`/admin`):**
-  - Manage users (plan tier, custom monthly email quota overrides, suspend/unsuspend, role assignments).
+- **Routing-Aware Multi-Step Product Tours & What's New Hub:** Global `TourProvider` synced to Next.js App Router (`/?tab=...`, `/domains`, etc.) with collision-free spotlight anchoring, plus a modular release store (`src/data/releases.ts`) powering both the sidebar **What's New** drawer (with unread badge & Feature Tour launchers) and `/changelog`.
+- **Dedicated Full-Screen Super Admin Control Center (`/admin`):**
+  - Manage users (plan tier, custom monthly email quota overrides, suspend/unsuspend, role assignments) with persisted Cards/Table view toggles.
   - **1-click User Impersonation** with a live crimson banner and 1-click return to Super Admin.
   - **Custom Roles & Permissions (RBAC)** with 9 granular capabilities.
   - **Live Pricing & Platform Limits:** override Free/Pro/Scale prices, email quotas, domain/inbox/contact limits, log retention, and signup flags directly from the UI.

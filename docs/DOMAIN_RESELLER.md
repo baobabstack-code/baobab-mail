@@ -1,8 +1,9 @@
-# Domain Reseller Platform (Beta)
+# Domain Reseller Platform
 
-Baobab Mail includes a built-in white-label domain registrar storefront powered by **DomainNameAPI (DNA) REST API v1** (`src/lib/registrar/`).
+Baobab Mail includes a built-in white-label domain registrar storefront powered by **Name.com Core API v1** (primary live registrar) with **DomainNameAPI (DNA) REST API v1** and **Mock Sandbox** adapters (`src/lib/registrar/`).
 
-- **Public Storefront:** https://baobabmail.dev/domains-beta
+- **Public Storefront:** https://baobabmail.dev/domains *(legacy `/domains-beta` permanently redirects to `/domains`)*
+- **Public TLD Pricing API:** `GET /api/domains/tlds` *(100% PostgreSQL-backed)*
 - **Customer Domain Manager:** https://baobabmail.dev/dashboard
 - **Admin TLD Pricing Console:** https://baobabmail.dev/admin
 
@@ -14,16 +15,17 @@ The reseller backend talks through a clean `RegistrarProvider` interface (`src/l
 
 | Provider | Class | Mode | When Selected |
 | --- | --- | --- | --- |
-| **Mock Sandbox** | `MockRegistrarProvider` | `mock` | Default when `REGISTRAR_PROVIDER=mock` or DNA credentials are unset — zero external calls, zero cost |
-| **DomainNameAPI OTE** | `DnaRegistrarProvider` | `ote` | `REGISTRAR_PROVIDER=dna` with `DNA_API_BASE_URL=https://ote.domainresellerapi.com` (free simulated test environment) |
-| **DomainNameAPI Live** | `DnaRegistrarProvider` | `live` | `REGISTRAR_PROVIDER=dna` with `DNA_API_BASE_URL=https://api.domainresellerapi.com` (real ICANN registry) |
+| **Name.com Live (Production)** | `NameComRegistrarProvider` | `live` | `REGISTRAR_PROVIDER=namecom` with `NAMECOM_API_BASE_URL=https://api.name.com` (real ICANN registry + 1-click Auto-DNS) |
+| **Name.com Sandbox** | `NameComRegistrarProvider` | `ote` | `REGISTRAR_PROVIDER=namecom` with `NAMECOM_API_BASE_URL=https://api.dev.name.com` (username with `-test` suffix) |
+| **DomainNameAPI Live / OTE** | `DnaRegistrarProvider` | `live` / `ote` | `REGISTRAR_PROVIDER=dna` with `DNA_API_BASE_URL` |
+| **Mock Sandbox** | `MockRegistrarProvider` | `mock` | Default when `REGISTRAR_PROVIDER=mock` or credentials are unset — zero external calls, zero cost |
 
 ---
 
 ## Safety & Cost Protections
 
-1. **Read-Only Live Search is Free:** Availability search (`POST /api/v1/domains/search`, `POST /api/v1/domains/bulk-search`) and TLD catalogue pricing (`GET /api/v1/products/tlds`) cost **\$0** even against `api.domainresellerapi.com`.
-2. **Paid Live Registrations Require Verified Stripe Webhook:** In `live` mode, `POST /api/webhooks/payment` rejects any unsigned/sandbox payment trigger with `HTTP 403`. Only a cryptographically verified `stripe-signature` event (`checkout.session.completed` or `payment_intent.succeeded`) can trigger real domain registrations.
+1. **Read-Only Live Search is Free:** Availability search (`GET /api/domains/search`) and TLD catalogue pricing (`GET /api/domains/tlds`) cost **\$0** even against live registrar APIs.
+2. **Paid Live Registrations Require Verified Payment:** In `live` mode, domain provisioning only runs after verified **Pesepay** settlement (reconciled server-side with strict currency + amount verification) or a cryptographically verified **Stripe** webhook (`HTTP 403` on unsigned/sandbox triggers).
 3. **Idempotent Row-Locked Provisioning (`src/lib/registrar/provisioning.ts`):**
    - Locks the `orders` row with `SELECT ... FOR UPDATE` inside a PostgreSQL transaction before contacting the registrar.
    - Marks individual `order_items` as `completed` or `failed`; any failed item automatically sets `orders.refund_flagged = TRUE` for admin follow-up without blocking sibling items.
