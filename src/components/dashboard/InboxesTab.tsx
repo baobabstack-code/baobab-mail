@@ -23,7 +23,6 @@ import {
   Settings2,
   SlidersHorizontal,
   Smartphone,
-  Sparkles,
   Star,
   Trash2,
   Upload,
@@ -1160,7 +1159,7 @@ export default function InboxesTab({
                           handleSimulateInbound(target.id, target.address);
                         }}
                       >
-                        <Sparkles size={13} /> Send test email
+                        <Send size={13} /> Send test email
                       </Button>
                     ) : null}
                   </div>
@@ -1815,7 +1814,7 @@ export default function InboxesTab({
                           loading={simulatingId === inb.id}
                           onClick={() => handleSimulateInbound(inb.id, inb.address)}
                         >
-                          <Sparkles size={12} /> Test
+                          <Send size={12} /> Test
                         </Button>
                       </Tooltip>
                       <Button

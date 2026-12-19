@@ -15,7 +15,7 @@ import {
   Search,
   Settings,
   ShieldBan,
-  Sparkles,
+  BookOpen,
   Sun,
   Users,
   Webhook,
@@ -54,7 +54,7 @@ export default function CommandPalette({
         label: "Getting Started & How to Use",
         group: "Navigate",
         keywords: "docs guide quickstart sdk curl smtp onboarding",
-        icon: <Sparkles size={15} />,
+        icon: <BookOpen size={15} />,
         run: () => onNavigate("quickstart"),
       },
       {

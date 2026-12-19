@@ -13,7 +13,7 @@ import {
   RefreshCw,
   Send,
   Smartphone,
-  Sparkles,
+  Layers,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -405,7 +405,7 @@ export default function TemplatesTab({
             </Tooltip>
             <Tooltip content="Auto-generate an on-brand template using your domain's extracted Brand Kit colors and logo" position="bottom">
               <Button variant="primary" data-tour="templates-create" onClick={() => openGenerator()}>
-                <Sparkles size={15} /> Generate by domain
+                <Layers size={15} /> Generate by domain
               </Button>
             </Tooltip>
           </>
@@ -492,7 +492,7 @@ export default function TemplatesTab({
             action={
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
                 <Button variant="primary" onClick={() => openGenerator()}>
-                  <Sparkles size={15} /> Generate branded templates
+                  <Layers size={15} /> Generate branded templates
                 </Button>
                 <Button variant="secondary" onClick={openCreate}>
                   <Plus size={15} /> Create manually
@@ -689,7 +689,7 @@ export default function TemplatesTab({
               loading={generating}
               disabled={selectedDomainIds.length === 0 || selectedCategories.length === 0}
             >
-              <Sparkles size={14} /> Generate {selectedDomainIds.length * selectedCategories.length} Template
+              <Layers size={14} /> Generate {selectedDomainIds.length * selectedCategories.length} Template
               {selectedDomainIds.length * selectedCategories.length === 1 ? "" : "s"}
             </Button>
           </>

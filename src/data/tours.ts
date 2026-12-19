@@ -58,7 +58,7 @@ export const ONBOARDING_TOUR: TourDefinition = {
       placement: "auto",
       section: "Dashboard",
       title: `Welcome to ${site.name}`,
-      body: "Your command center surfaces 30-day delivery health, unread inbox threads, verified domains, and 1-click actions right at the top.",
+      body: "Your workspace overview surfaces 30-day delivery health, unread inbox threads, verified domains, and quick actions right at the top.",
       highlights: [
         "Monitor 14-day send & delivery trends at a glance",
         "Jump straight into Send Email, Branded Templates, or Webmail",

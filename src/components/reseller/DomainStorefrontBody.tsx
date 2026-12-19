@@ -13,7 +13,6 @@ import {
   Search,
   ShieldCheck,
   ShoppingCart,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -336,7 +335,7 @@ export default function DomainStorefrontBody() {
           <div style={{ maxWidth: 780, margin: "0 auto", textAlign: "center" }}>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
               <Badge tone="info">
-                <Sparkles size={11} /> BETA FEATURE
+                <Globe size={11} /> LIVE REGISTRAR
               </Badge>
               <Badge tone="neutral">
                 {providerMeta?.mode === "live"

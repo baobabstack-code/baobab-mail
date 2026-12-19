@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BarChart3,
+  Bell,
   ChevronUp,
   Compass,
   ExternalLink,
@@ -21,7 +22,6 @@ import {
   Settings,
   Shield,
   ShieldBan,
-  Sparkles,
   Users,
   Webhook,
   Wrench,
@@ -510,7 +510,7 @@ export default function Dashboard() {
           }}
         >
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <Sparkles size={14} style={{ color: "var(--accent-emerald)" }} />
+            <Bell size={14} style={{ color: "var(--text-secondary)" }} />
             <span>What&apos;s New</span>
           </span>
           {unreadReleases > 0 ? (

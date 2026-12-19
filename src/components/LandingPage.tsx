@@ -287,7 +287,7 @@ const FEATURES = [
     icon: <CreditCard size={18} />,
     title: "Local & Global Billing Built In",
     description:
-      "Start free forever, or upgrade seamlessly in-app via EcoCash, InnBucks, O'mari, Visa, Mastercard, or Zimswitch with instant emailed invoices.",
+      "Start free forever, or upgrade directly in-app via EcoCash, InnBucks, O'mari, Visa, Mastercard, or Zimswitch with instant emailed invoices.",
   },
 ];
 

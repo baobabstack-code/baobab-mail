@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, CreditCard, ExternalLink, MailCheck, Plus, Sparkles, Trash2, Users } from "lucide-react";
+import { CheckCircle2, CreditCard, ExternalLink, MailCheck, Plus, Trash2, Users } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { site } from "@/config/site";
@@ -534,7 +534,7 @@ export default function SettingsTab({
                                     })
                                   }
                                 >
-                                  <Sparkles size={14} /> Upgrade via EcoCash / Card
+                                  <CreditCard size={14} /> Upgrade via EcoCash / Card
                                 </Button>
                                 {billing.stripeConfigured ? (
                                   <Button

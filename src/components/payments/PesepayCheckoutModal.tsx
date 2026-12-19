@@ -12,7 +12,6 @@ import {
   Mail,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react";
 import BrandLogo from "../ui/BrandLogo";
@@ -534,7 +533,7 @@ export default function PesepayCheckoutModal({
                     style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--text-secondary)" }}
                   >
                     {purpose === "plan_upgrade" ? (
-                      <Sparkles size={13} style={{ color: "#10b981", flexShrink: 0 }} />
+                      <CheckCircle2 size={13} style={{ color: "#10b981", flexShrink: 0 }} />
                     ) : (
                       <Globe size={13} style={{ color: "#10b981", flexShrink: 0 }} />
                     )}

@@ -13,7 +13,6 @@ import {
   KeyRound,
   Mail,
   ShieldCheck,
-  Sparkles,
   Terminal,
   Webhook,
 } from "lucide-react";
@@ -276,7 +275,7 @@ export function verifySignature(payload: string, headers: Headers, secret: strin
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Sparkles size={17} style={{ color: "var(--accent-emerald)" }} />
+            <Compass size={17} style={{ color: "var(--text-primary)" }} />
             <div>
               <h2 className="rs-h3">Workspace Setup Checklist</h2>
               <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>

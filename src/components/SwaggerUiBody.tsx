@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Copy, Download, ExternalLink, FileJson, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, ExternalLink, FileJson } from "lucide-react";
 import { SiteShell } from "./ui/SiteChrome";
 import { Container, Eyebrow } from "./ui/Layout";
 import { Alert, Badge, Button, Spinner } from "./ui/primitives";
@@ -154,7 +154,7 @@ export default function SwaggerUiBody() {
             <div style={{ maxWidth: 700, display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <Eyebrow>
-                  <Sparkles size={13} /> OpenAPI 3.0.3 · Swagger UI
+                  <FileJson size={13} /> OpenAPI 3.0.3 · Swagger UI
                 </Eyebrow>
                 <Badge tone="success" dot>
                   Interactive · Try It Out

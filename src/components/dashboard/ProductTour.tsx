@@ -17,7 +17,6 @@ import {
   Play,
   Radio,
   Search,
-  Sparkles,
   Webhook,
   X,
 } from "lucide-react";
@@ -56,14 +55,14 @@ export const PRODUCT_TOUR_STEPS: TourStep[] = [
     section: "Dashboard",
     title: `Welcome to ${site.name}`,
     description:
-      "Your command center surfaces 30-day delivery health, unread inbox threads, verified domains, and 1-click actions right at the top.",
+      "Your workspace overview surfaces 30-day delivery health, unread inbox threads, verified domains, and quick actions right at the top.",
     highlights: [
       "Monitor 14-day send & delivery trends at a glance",
       "Jump straight into Send Email, Branded Templates, or Webmail",
     ],
     tip: "Use ← and → arrow keys to step through this tour, or Esc to exit anytime.",
     actionLabel: "Send an email now",
-    icon: <Sparkles size={17} style={{ color: "var(--accent-emerald)" }} />,
+    icon: <Compass size={17} style={{ color: "var(--text-primary)" }} />,
   },
   {
     tab: "domains",

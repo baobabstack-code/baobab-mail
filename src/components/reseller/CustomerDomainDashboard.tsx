@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Server,
   Shield,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -216,7 +215,7 @@ export default function CustomerDomainDashboard() {
             <div>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <Badge tone="info">
-                  <Sparkles size={11} /> BETA
+                  <Globe size={11} /> DOMAINS
                 </Badge>
                 {providerMeta ? (
                   <Badge tone="neutral">

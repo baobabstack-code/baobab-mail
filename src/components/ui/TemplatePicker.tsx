@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { FileCode2, Sparkles, X } from "lucide-react";
+import { FileCode2, X } from "lucide-react";
 import { extractTemplateVariables, renderTemplateString } from "@/lib/template-engine";
 import { Badge, Button } from "./primitives";
 
@@ -204,7 +204,7 @@ export function TemplateVariableInputs({
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: "var(--text-primary)" }}>
-          <Sparkles size={13} style={{ color: "var(--accent)" }} />
+          <FileCode2 size={13} style={{ color: "var(--text-secondary)" }} />
           <span>{templateName ? `Template: ${templateName}` : "Template Variables"}</span>
           {keys.length > 0 ? (
             <Badge tone="neutral">{keys.length} {keys.length === 1 ? "variable" : "variables"}</Badge>

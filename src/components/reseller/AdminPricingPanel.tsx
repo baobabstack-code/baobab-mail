@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, RefreshCw, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Shield, ShieldAlert, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { SiteShell } from "../ui/SiteChrome";
@@ -179,7 +179,7 @@ export default function AdminPricingPanel({ embedded = false }: { embedded?: boo
             <div>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <Badge tone="info">
-                  <Sparkles size={11} /> ADMIN · BETA
+                  <Shield size={11} /> PLATFORM ADMIN
                 </Badge>
                 {meta ? (
                   <Badge tone="neutral">

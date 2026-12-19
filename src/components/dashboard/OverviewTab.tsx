@@ -16,7 +16,6 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -207,7 +206,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
             </Tooltip>
             <Tooltip content="Generate on-brand HTML templates from your domain's Brand Kit" position="bottom">
               <Button variant="secondary" size="sm" onClick={() => onNavigate("templates")}>
-                <Sparkles size={14} /> Branded Templates
+                <FileCode2 size={14} /> Branded Templates
               </Button>
             </Tooltip>
             <Tooltip content="Open the transactional email composer with live HTML preview" position="bottom">
@@ -240,7 +239,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Sparkles size={16} style={{ color: "var(--accent)" }} />
+                <Globe size={16} style={{ color: "var(--text-primary)" }} />
                 <span style={{ fontSize: 13.5, color: "var(--text-primary)" }}>
                   Verify your first domain to unlock sending, custom inboxes, and branded templates.
                 </span>
@@ -289,7 +288,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
                   Inbox Messages
                   <InfoTip content="Unread messages received on your custom domain mailboxes (e.g. support@ or sales@yourdomain.com)." />
                 </span>
-                <Inbox size={15} style={{ color: "#38bdf8" }} />
+                <Inbox size={15} style={{ color: "var(--text-secondary)" }} />
               </div>
               <div className="rs-stat-value">{totalUnread.toLocaleString()}</div>
               <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted)" }}>
@@ -310,7 +309,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
                   Sending Domains
                   <InfoTip content="Domains verified with SPF, DKIM, and DMARC records for authenticated outbound sending and inbound webmail." />
                 </span>
-                <Globe size={15} style={{ color: "var(--accent-emerald)" }} />
+                <Globe size={15} style={{ color: "var(--text-secondary)" }} />
               </div>
               <div className="rs-stat-value">
                 {verifiedDomains.length}
@@ -334,7 +333,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
                   Templates &amp; Audiences
                   <InfoTip content="Reusable HTML templates with {{variable}} placeholders and subscriber contact lists for campaigns." />
                 </span>
-                <FileCode2 size={15} style={{ color: "#a78bfa" }} />
+                <FileCode2 size={15} style={{ color: "var(--text-secondary)" }} />
               </div>
               <div className="rs-stat-value">{templates.length}</div>
               <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted)" }}>
@@ -446,7 +445,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
                 </button>
 
                 <button type="button" className="rs-item-card rs-item-card-click" style={{ padding: 13 }} onClick={() => onNavigate("templates")}>
-                  <Sparkles size={16} style={{ color: "#a78bfa" }} />
+                  <FileCode2 size={16} style={{ color: "var(--text-primary)" }} />
                   <div style={{ fontWeight: 600, fontSize: 13.5, marginTop: 6 }}>Brand Templates</div>
                   <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Scan colors & generate suites</div>
                 </button>

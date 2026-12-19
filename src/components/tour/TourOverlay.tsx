@@ -18,7 +18,6 @@ import {
   Radio,
   Search,
   Shield,
-  Sparkles,
   Store,
   Webhook,
   X,
@@ -46,30 +45,30 @@ interface PopoverPosition {
 function renderTourIcon(icon: TourIconKey) {
   switch (icon) {
     case "globe":
-      return <Globe size={17} style={{ color: "var(--accent-sky)" }} />;
+      return <Globe size={17} style={{ color: "var(--text-primary)" }} />;
     case "key":
-      return <KeyRound size={17} style={{ color: "var(--accent-amber)" }} />;
+      return <KeyRound size={17} style={{ color: "var(--text-primary)" }} />;
     case "mail":
-      return <Mail size={17} style={{ color: "var(--accent-emerald)" }} />;
+      return <Mail size={17} style={{ color: "var(--text-primary)" }} />;
     case "inbox":
-      return <Inbox size={17} style={{ color: "var(--accent-sky)" }} />;
+      return <Inbox size={17} style={{ color: "var(--text-primary)" }} />;
     case "template":
-      return <FileCode2 size={17} style={{ color: "var(--accent-sky)" }} />;
+      return <FileCode2 size={17} style={{ color: "var(--text-primary)" }} />;
     case "campaign":
-      return <Radio size={17} style={{ color: "var(--accent-amber)" }} />;
+      return <Radio size={17} style={{ color: "var(--text-primary)" }} />;
     case "webhook":
-      return <Webhook size={17} style={{ color: "var(--accent-sky)" }} />;
+      return <Webhook size={17} style={{ color: "var(--text-primary)" }} />;
     case "metrics":
-      return <BarChart3 size={17} style={{ color: "var(--accent-emerald)" }} />;
+      return <BarChart3 size={17} style={{ color: "var(--text-primary)" }} />;
     case "search":
-      return <Search size={17} style={{ color: "var(--accent-sky)" }} />;
+      return <Search size={17} style={{ color: "var(--text-primary)" }} />;
     case "shield":
-      return <Shield size={17} style={{ color: "var(--accent-emerald)" }} />;
+      return <Shield size={17} style={{ color: "var(--text-primary)" }} />;
     case "store":
-      return <Store size={17} style={{ color: "var(--accent-amber)" }} />;
+      return <Store size={17} style={{ color: "var(--text-primary)" }} />;
     case "sparkles":
     default:
-      return <Sparkles size={17} style={{ color: "var(--accent-emerald)" }} />;
+      return <Compass size={17} style={{ color: "var(--text-primary)" }} />;
   }
 }
 

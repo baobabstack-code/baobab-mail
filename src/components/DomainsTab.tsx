@@ -13,7 +13,7 @@ import {
   RefreshCw,
   Settings2,
   ShieldCheck,
-  Sparkles,
+  FileCode2,
   Trash2,
   Upload,
   Wand2,
@@ -1371,7 +1371,7 @@ export default function DomainsTab(_props: { provider?: ProviderInfo | null }) {
                 Save Brand Kit
               </Button>
               <Button variant="primary" onClick={generateCoreTemplatesForDomain} loading={generatingTemplates} disabled={savingBrand}>
-                <Sparkles size={14} /> Generate 4 Core Templates
+                <FileCode2 size={14} /> Generate 4 Core Templates
               </Button>
             </>
           ) : null

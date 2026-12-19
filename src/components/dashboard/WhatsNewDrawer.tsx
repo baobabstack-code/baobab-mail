@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   Check,
   Compass,
   ExternalLink,
   Rocket,
-  Sparkles,
 } from "lucide-react";
 import {
   RELEASES,
@@ -298,7 +298,7 @@ export default function WhatsNewDrawer({
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", paddingTop: 2 }}>
                       {release.tourId ? (
                         <Button variant="secondary" size="sm" onClick={() => handleLaunchTour(release)}>
-                          <Sparkles size={12} /> Launch Feature Tour
+                          Launch Feature Tour <ArrowRight size={12} />
                         </Button>
                       ) : null}
                       {release.ctaHref ? (
