@@ -128,6 +128,109 @@ function loadPesepayScript(): Promise<boolean> {
   });
 }
 
+const PESEPAY_BUTTON_TILES_CSS = `
+  .pesepay-pm {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  @media (max-width: 420px) {
+    .pesepay-pm {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+  }
+  .pesepay-pm-heading {
+    grid-column: 1 / -1 !important;
+    margin: 10px 0 2px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.05em !important;
+  }
+  .pesepay-pm-heading:first-child {
+    margin-top: 0 !important;
+  }
+  .pesepay-pm-row {
+    margin-bottom: 0 !important;
+    border-radius: 10px !important;
+    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease !important;
+  }
+  .pesepay-pm-row:hover {
+    border-color: var(--pesepay-color-primary, var(--pesepay-color-border-focus)) !important;
+    transform: translateY(-1px);
+  }
+  .pesepay-pm-row.pesepay-pm-chosen {
+    grid-column: 1 / -1 !important;
+    border-color: var(--pesepay-color-primary, var(--pesepay-color-border-focus)) !important;
+    box-shadow: 0 0 0 1px var(--pesepay-color-primary, var(--pesepay-color-border-focus)) !important;
+    transform: none !important;
+  }
+  .pesepay-pm-option {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 46px !important;
+    padding: 10px 8px !important;
+    gap: 0 !important;
+  }
+  .pesepay-pm-row.pesepay-pm-chosen .pesepay-pm-option {
+    justify-content: flex-start !important;
+    min-height: 40px !important;
+    padding: 10px 12px 8px !important;
+  }
+  .pesepay-pm-option input[type="radio"] {
+    position: absolute !important;
+    opacity: 0 !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: 0 !important;
+    pointer-events: none !important;
+  }
+  .pesepay-pm-option:has(.pesepay-pm-logo) .pesepay-pm-name {
+    display: none !important;
+  }
+  .pesepay-pm-logo {
+    height: 22px !important;
+    width: auto !important;
+    max-width: 82px !important;
+    object-fit: contain !important;
+  }
+  .pesepay-pm-total,
+  .pesepay-pm-error,
+  .pesepay-pm-hint,
+  .pesepay-pm-note,
+  .pesepay-co-pay,
+  .pesepay-co-error,
+  .pesepay-co-status,
+  .pesepay-co-done {
+    grid-column: 1 / -1 !important;
+  }
+`;
+
+function injectPesepayShadowStyles(root: Element | ShadowRoot, observedRoots?: WeakSet<ShadowRoot>) {
+  const visit = (node: Element | ShadowRoot) => {
+    if (node instanceof ShadowRoot) {
+      if (!node.querySelector('style[data-bm-pm-style="1"]')) {
+        const styleEl = document.createElement("style");
+        styleEl.setAttribute("data-bm-pm-style", "1");
+        styleEl.textContent = PESEPAY_BUTTON_TILES_CSS;
+        node.appendChild(styleEl);
+      }
+      if (observedRoots && !observedRoots.has(node)) {
+        observedRoots.add(node);
+        const childObserver = new MutationObserver(() => injectPesepayShadowStyles(node, observedRoots));
+        childObserver.observe(node, { childList: true, subtree: true });
+      }
+    }
+    const children = node.querySelectorAll("*");
+    for (let i = 0; i < children.length; i += 1) {
+      const sr = (children[i] as HTMLElement).shadowRoot;
+      if (sr) visit(sr);
+    }
+  };
+  visit(root);
+}
+
 export default function PesepayCheckoutModal({
   open,
   onClose,
@@ -308,6 +411,10 @@ export default function PesepayCheckoutModal({
         });
 
         checkout.mount(elementContainerRef.current);
+        injectPesepayShadowStyles(elementContainerRef.current);
+        window.setTimeout(() => {
+          if (elementContainerRef.current) injectPesepayShadowStyles(elementContainerRef.current);
+        }, 250);
       } else {
         setStatusMessage("Use Open Secure Checkout below to complete your payment.");
       }
@@ -321,7 +428,10 @@ export default function PesepayCheckoutModal({
   useEffect(() => {
     if (!open || !elementContainerRef.current) return;
     const host = elementContainerRef.current;
+    const observedRoots = new WeakSet<ShadowRoot>();
+    injectPesepayShadowStyles(host, observedRoots);
     const observer = new MutationObserver(() => {
+      injectPesepayShadowStyles(host, observedRoots);
       const txt = host.textContent || "";
       if (/could not reach pesepay|connection and try again|failed to load/i.test(txt)) {
         setStatusMessage(
