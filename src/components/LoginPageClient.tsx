@@ -6,6 +6,8 @@ import { useEffect } from "react";
 import LoginForm from "@/components/LoginForm";
 import FullPageSpinner from "@/components/ui/FullPageSpinner";
 
+export const PENDING_UPGRADE_PLAN_KEY = "baobab_pending_upgrade_plan";
+
 function resolveSafeNextPath(): string | null {
   if (typeof window === "undefined") return null;
   const sp = new URLSearchParams(window.location.search);
@@ -16,12 +18,45 @@ function resolveSafeNextPath(): string | null {
   return null;
 }
 
+function resolveRequestedPlan(): "pro" | "scale" | null {
+  if (typeof window === "undefined") return null;
+  const sp = new URLSearchParams(window.location.search);
+  const plan = (sp.get("plan") || "").toLowerCase();
+  if (plan === "pro" || plan === "scale") return plan;
+  try {
+    const stored = (window.sessionStorage.getItem(PENDING_UPGRADE_PLAN_KEY) || "").toLowerCase();
+    if (stored === "pro" || stored === "scale") return stored;
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
 export default function LoginPageClient() {
   const { user, loading } = useAuth();
   const router = useRouter();
 
+  // Persist ?plan=pro|scale across password signup & GitHub/Google OAuth redirects
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const plan = (sp.get("plan") || "").toLowerCase();
+    if (plan === "pro" || plan === "scale") {
+      try {
+        window.sessionStorage.setItem(PENDING_UPGRADE_PLAN_KEY, plan);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (!user) return;
+    const requestedPlan = resolveRequestedPlan();
+    if (requestedPlan) {
+      router.replace(`/?upgrade=${requestedPlan}`);
+      return;
+    }
     const nextPath = resolveSafeNextPath();
     if (nextPath) {
       router.replace(nextPath);

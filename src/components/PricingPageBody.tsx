@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { Container, Eyebrow, PageHeader, Section } from "./ui/Layout";
 import { LinkButton } from "./ui/links";
-import { Badge } from "./ui/primitives";
+import { Badge, Button } from "./ui/primitives";
+import PesepayCheckoutModal from "./payments/PesepayCheckoutModal";
 import { site } from "@/config/site";
 
 const TRANSACTIONAL_PLANS = [
@@ -268,8 +269,19 @@ interface LivePlanRow {
 export default function PricingPageBody() {
   const [product, setProduct] = useState<"transactional" | "marketing">("transactional");
   const [livePlans, setLivePlans] = useState<Record<string, LivePlanRow> | null>(null);
+  const [isSignedIn, setIsSignedIn] = useState(false);
+  const [checkoutPlan, setCheckoutPlan] = useState<{
+    id: "pro" | "scale";
+    name: string;
+    price: number;
+  } | null>(null);
 
   useEffect(() => {
+    try {
+      setIsSignedIn(Boolean(window.localStorage.getItem("auth_token")));
+    } catch {
+      setIsSignedIn(false);
+    }
     if (typeof fetch !== "function") return;
     fetch("/api/plans")
       .then((r) => (r.ok ? r.json() : null))
@@ -397,16 +409,45 @@ export default function PricingPageBody() {
                 <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 4 }}>{plan.subtitle}</div>
               </div>
 
-              <LinkButton
-                href={plan.ctaHref}
-                target={"external" in plan && plan.external ? "_blank" : undefined}
-                variant={plan.featured ? "primary" : "secondary"}
-                style={{ width: "100%" }}
-                icon={<ArrowRight size={14} />}
-                iconPosition="after"
-              >
-                {plan.ctaLabel}
-              </LinkButton>
+              {(() => {
+                const planKey = plan.name.toLowerCase();
+                const isSelfServePaid = planKey === "pro" || planKey === "scale";
+                const resolvedHref = isSelfServePaid
+                  ? `/login?mode=signup&plan=${planKey}`
+                  : plan.ctaHref;
+                if (isSignedIn && isSelfServePaid) {
+                  const numericPrice =
+                    livePlans?.[planKey]?.priceMonthly ??
+                    (planKey === "scale" ? 49 : 15);
+                  return (
+                    <Button
+                      variant={plan.featured ? "primary" : "secondary"}
+                      style={{ width: "100%", justifyContent: "center" }}
+                      onClick={() =>
+                        setCheckoutPlan({
+                          id: planKey as "pro" | "scale",
+                          name: plan.name,
+                          price: numericPrice,
+                        })
+                      }
+                    >
+                      Upgrade to {plan.name} <ArrowRight size={14} />
+                    </Button>
+                  );
+                }
+                return (
+                  <LinkButton
+                    href={resolvedHref}
+                    target={"external" in plan && plan.external ? "_blank" : undefined}
+                    variant={plan.featured ? "primary" : "secondary"}
+                    style={{ width: "100%" }}
+                    icon={<ArrowRight size={14} />}
+                    iconPosition="after"
+                  >
+                    {plan.ctaLabel}
+                  </LinkButton>
+                );
+              })()}
 
               <div style={{ height: 1, background: "var(--border-subtle)" }} />
 
@@ -565,6 +606,19 @@ export default function PricingPageBody() {
           </div>
         </div>
       </Section>
+
+      <PesepayCheckoutModal
+        open={Boolean(checkoutPlan)}
+        onClose={() => setCheckoutPlan(null)}
+        title={checkoutPlan ? `Upgrade to ${site.name} ${checkoutPlan.name}` : "Upgrade Plan"}
+        amountUsd={checkoutPlan?.price ?? 15}
+        purpose="plan_upgrade"
+        plan={checkoutPlan?.id}
+        onSuccess={() => {
+          setCheckoutPlan(null);
+          window.location.assign("/?tab=settings");
+        }}
+      />
     </>
   );
 }

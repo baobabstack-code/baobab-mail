@@ -7,6 +7,7 @@ import {
   Bell,
   ChevronUp,
   Compass,
+  CreditCard,
   ExternalLink,
   FileCode2,
   Globe,
@@ -50,6 +51,8 @@ import SettingsTab, { type SettingsSection } from "./dashboard/SettingsTab";
 import ProductTour, { PRODUCT_TOUR_STEPS } from "./dashboard/ProductTour";
 import WhatsNewDrawer from "./dashboard/WhatsNewDrawer";
 import CommandPalette from "./dashboard/CommandPalette";
+import PesepayCheckoutModal from "./payments/PesepayCheckoutModal";
+import { PENDING_UPGRADE_PLAN_KEY } from "./LoginPageClient";
 
 type NavKey =
   | "overview"
@@ -166,6 +169,7 @@ export default function Dashboard() {
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [provider, setProvider] = useState<ProviderInfo | null>(null);
   const [usage, setUsage] = useState<{
+    planId: string;
     planName: string;
     emailsThisMonth: number;
     monthlyLimit: number | null;
@@ -174,22 +178,86 @@ export default function Dashboard() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [impersonatingEmail, setImpersonatingEmail] = useState<string | null>(null);
 
-  // Command palette, What's New drawer, Tools menu & fallback local tour (for standalone test renders)
+  // Command palette, What's New drawer, Tools menu, quick Upgrade checkout & fallback local tour
   const [cmdOpen, setCmdOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [unreadReleases, setUnreadReleases] = useState(0);
   const [unreadSnapshot, setUnreadSnapshot] = useState(0);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const [upgradePlan, setUpgradePlan] = useState<{
+    id: "pro" | "scale";
+    name: string;
+    price: number;
+  } | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
 
-  // Hydrate initial ?tab= query param, impersonation state, and What's New unread count
+  const openUpgradeCheckout = useCallback((planId: "pro" | "scale") => {
+    const fallbackPrice = planId === "scale" ? 49 : 15;
+    const planName = planId === "scale" ? "Scale" : "Pro";
+    setUpgradePlan({ id: planId, name: planName, price: fallbackPrice });
+    if (typeof fetch !== "function") return;
+    fetch("/api/plans")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const livePrice = json?.data?.plans?.[planId]?.priceMonthly;
+        if (typeof livePrice === "number" && livePrice > 0) {
+          setUpgradePlan((curr) => (curr && curr.id === planId ? { ...curr, price: livePrice } : curr));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const refreshUsage = useCallback(() => {
+    api
+      .getBilling?.()
+      ?.then((r) => {
+        const u = r?.data?.usage;
+        if (u?.plan) {
+          setUsage({
+            planId: String(u.plan.id || "").toLowerCase(),
+            planName: u.plan.name,
+            emailsThisMonth: u.emailsThisMonth ?? 0,
+            monthlyLimit: u.plan.monthlyEmailLimit ?? null,
+            monthlyPercent: u.monthlyPercent ?? 0,
+          });
+        }
+      })
+      .catch(() => setUsage(null));
+  }, []);
+
+  // Hydrate initial ?tab=, ?upgrade=, impersonation state, and What's New unread count
   useEffect(() => {
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
       const tabParam = sp.get("tab");
       if (tabParam && NAV_ITEMS.some((n) => n.key === tabParam)) {
         setActive(tabParam as NavKey);
+      }
+
+      const upgradeParam = (sp.get("upgrade") || "").toLowerCase();
+      let pendingPlan: "pro" | "scale" | null =
+        upgradeParam === "pro" || upgradeParam === "scale" ? upgradeParam : null;
+      if (!pendingPlan) {
+        try {
+          const stored = (window.sessionStorage.getItem(PENDING_UPGRADE_PLAN_KEY) || "").toLowerCase();
+          if (stored === "pro" || stored === "scale") pendingPlan = stored;
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      if (pendingPlan) {
+        try {
+          window.sessionStorage.removeItem(PENDING_UPGRADE_PLAN_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        if (sp.has("upgrade")) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("upgrade");
+          window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+        }
+        openUpgradeCheckout(pendingPlan);
       }
 
       const savedAdminToken = window.sessionStorage.getItem("baobab_superadmin_token");
@@ -216,7 +284,7 @@ export default function Dashboard() {
       window.addEventListener("popstate", onPopState);
       return () => window.removeEventListener("popstate", onPopState);
     }
-  }, []);
+  }, [openUpgradeCheckout]);
 
   const openWhatsNew = useCallback(() => {
     setUnreadSnapshot(unreadReleases);
@@ -249,20 +317,7 @@ export default function Dashboard() {
       .getProvider()
       .then((r) => setProvider(r.data))
       .catch(() => setProvider(null));
-    api
-      .getBilling?.()
-      ?.then((r) => {
-        const u = r?.data?.usage;
-        if (u?.plan) {
-          setUsage({
-            planName: u.plan.name,
-            emailsThisMonth: u.emailsThisMonth ?? 0,
-            monthlyLimit: u.plan.monthlyEmailLimit ?? null,
-            monthlyPercent: u.monthlyPercent ?? 0,
-          });
-        }
-      })
-      .catch(() => setUsage(null));
+    refreshUsage();
 
     // Reconcile return from Pesepay 3-D Secure / Mastercard / Zimswitch bank redirect
     if (typeof window !== "undefined") {
@@ -278,20 +333,7 @@ export default function Dashboard() {
             if (json?.data?.fulfilled || json?.data?.status === "SUCCESS") {
               setSettingsSection("billing");
               setActive("settings");
-              api
-                .getBilling?.()
-                ?.then((b) => {
-                  const u = b?.data?.usage;
-                  if (u?.plan) {
-                    setUsage({
-                      planName: u.plan.name,
-                      emailsThisMonth: u.emailsThisMonth ?? 0,
-                      monthlyLimit: u.plan.monthlyEmailLimit ?? null,
-                      monthlyPercent: u.monthlyPercent ?? 0,
-                    });
-                  }
-                })
-                .catch(() => {});
+              refreshUsage();
             }
           })
           .catch(() => {})
@@ -300,7 +342,7 @@ export default function Dashboard() {
           });
       }
     }
-  }, []);
+  }, [refreshUsage]);
 
   // Global Cmd+K / Ctrl+K shortcut for Command Palette
   useEffect(() => {
@@ -498,6 +540,25 @@ export default function Dashboard() {
             </Badge>
           </div>
         )}
+
+        {usage && (usage.planId === "free" || (usage.planId === "pro" && usage.monthlyPercent >= 80)) ? (
+          <Button
+            variant={usage.monthlyPercent >= 80 ? "primary" : "secondary"}
+            size="sm"
+            style={{ width: "100%", justifyContent: "center", fontSize: 12 }}
+            onClick={() => {
+              openUpgradeCheckout(usage.planId === "pro" ? "scale" : "pro");
+              onSelect?.();
+            }}
+          >
+            <CreditCard size={13} />
+            {usage.planId === "pro"
+              ? "Upgrade to Scale"
+              : usage.monthlyPercent >= 80
+              ? `Upgrade to Pro (${usage.monthlyPercent}% used)`
+              : "Upgrade to Pro"}
+          </Button>
+        ) : null}
 
         <button
           type="button"
@@ -876,6 +937,20 @@ export default function Dashboard() {
         onClose={() => setCmdOpen(false)}
         onNavigate={navigateTo}
         onStartTour={startTour}
+      />
+
+      {/* Immediate In-App Plan Upgrade Checkout */}
+      <PesepayCheckoutModal
+        open={Boolean(upgradePlan)}
+        onClose={() => setUpgradePlan(null)}
+        title={upgradePlan ? `Upgrade to ${site.name} ${upgradePlan.name}` : "Upgrade Plan"}
+        amountUsd={upgradePlan?.price ?? 15}
+        purpose="plan_upgrade"
+        plan={upgradePlan?.id}
+        onSuccess={() => {
+          setUpgradePlan(null);
+          refreshUsage();
+        }}
       />
     </div>
   );
