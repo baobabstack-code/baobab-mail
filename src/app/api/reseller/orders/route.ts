@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
       const form = new URLSearchParams();
       form.set("mode", "payment");
       form.set("success_url", `${origin}/dashboard?order=${orderRow.id}&payment=success`);
-      form.set("cancel_url", `${origin}/domains-beta?order=${orderRow.id}&payment=cancelled`);
+      form.set("cancel_url", `${origin}/domains?order=${orderRow.id}&payment=cancelled`);
       form.set("metadata[order_id]", String(orderRow.id));
       form.set("metadata[user_id]", auth.userId);
       form.set("client_reference_id", String(orderRow.id));

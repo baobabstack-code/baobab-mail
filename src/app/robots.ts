@@ -11,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
           "/pricing",
           "/docs",
           "/docs/swagger",
-          "/domains-beta",
+          "/domains",
           "/tools/email-dns-checker",
           "/privacy",
           "/terms",

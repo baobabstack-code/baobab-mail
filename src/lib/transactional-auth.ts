@@ -226,7 +226,7 @@ export function buildPaymentInvoiceEmail(params: PaymentInvoiceEmailParams): {
   const baseUrl = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
   const ctaUrl =
     params.purpose === "domain_order"
-      ? `${baseUrl}/domains-beta`
+      ? `${baseUrl}/domains`
       : `${baseUrl}/dashboard`;
   const ctaLabel =
     params.purpose === "domain_order" ? "Manage your domains →" : "Open your dashboard →";

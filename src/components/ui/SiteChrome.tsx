@@ -13,7 +13,7 @@ import { site } from "@/config/site";
 
 export const NAV_LINKS = [
   { href: "/#features", label: "Features" },
-  { href: "/domains-beta", label: "Domains (Beta)" },
+  { href: "/domains", label: "Domains" },
   { href: "/docs", label: "Docs" },
   { href: "/pricing", label: "Pricing" },
   { href: "/tools/email-dns-checker", label: "DNS Checker" },

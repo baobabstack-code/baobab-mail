@@ -582,7 +582,7 @@ export default function Dashboard() {
                 <span>Product Tour</span>
               </button>
               <Link
-                href="/domains-beta"
+                href="/domains"
                 role="menuitem"
                 className="rs-nav-item"
                 style={{ textDecoration: "none", fontSize: 12, padding: "6px 8px" }}

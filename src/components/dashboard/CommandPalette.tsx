@@ -176,7 +176,7 @@ export default function CommandPalette({
         keywords: "buy register domain reseller dna beta search cart",
         icon: <ExternalLink size={15} />,
         run: () => {
-          window.location.href = "/domains-beta";
+          window.location.href = "/domains";
         },
       },
       {

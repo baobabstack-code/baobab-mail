@@ -200,7 +200,7 @@ export default function AdminPricingPanel({ embedded = false }: { embedded?: boo
                   <RefreshCw size={14} /> Sync DNA Catalogue (25% markup)
                 </Button>
               ) : null}
-              <Link href="/domains-beta" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
+              <Link href="/domains" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
                 View Storefront
               </Link>
               <Link href="/dashboard" className="rs-btn rs-btn-ghost" style={{ textDecoration: "none" }}>

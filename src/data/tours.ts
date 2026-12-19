@@ -334,7 +334,7 @@ export const FEATURE_TOURS: Record<string, TourDefinition> = {
       {
         id: "domains-storefront",
         stepNumber: 2,
-        route: "/domains-beta",
+        route: "/domains",
         selector: "main input, main form",
         placement: "bottom",
         section: "Domain Store",

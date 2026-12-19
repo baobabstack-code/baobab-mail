@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
       orderId = ord.id;
       amount = Number(ord.total_amount);
       reasonForPayment = `${site.name} Domain Order ${ord.id.slice(0, 8)}`;
-      returnPath = "/domains-beta";
+      returnPath = "/domains";
     }
 
     if (!Number.isFinite(amount) || amount <= 0) {

@@ -236,7 +236,7 @@ export default function CustomerDomainDashboard() {
               </p>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link href="/domains-beta" className="rs-btn rs-btn-primary" style={{ textDecoration: "none" }}>
+              <Link href="/domains" className="rs-btn rs-btn-primary" style={{ textDecoration: "none" }}>
                 <Plus size={14} /> Register New Domain
               </Link>
               <Link href="/" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
@@ -274,7 +274,7 @@ export default function CustomerDomainDashboard() {
                     title="No registered domains yet"
                     description="Search for an available domain in our Beta Domain Store and register it in seconds."
                     action={
-                      <Link href="/domains-beta" className="rs-btn rs-btn-primary" style={{ textDecoration: "none" }}>
+                      <Link href="/domains" className="rs-btn rs-btn-primary" style={{ textDecoration: "none" }}>
                         <Plus size={14} /> Search Domains
                       </Link>
                     }

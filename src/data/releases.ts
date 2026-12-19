@@ -76,7 +76,7 @@ export const RELEASES: ReleaseEntry[] = [
       "Added instant Super Admin email alerts whenever a customer completes a payment.",
     ],
     tourId: "domains-tour",
-    ctaHref: "/domains-beta",
+    ctaHref: "/domains",
     ctaLabel: "Open Domain Store",
   },
   {

@@ -1,0 +1,25 @@
+name: Dispatch Scheduled Emails & Campaigns
+
+on:
+  schedule:
+    # Run every 5 minutes so scheduled emails and campaigns fire on time
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  process-scheduled:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger /api/cron/process-scheduled
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://baobabmail.dev' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET repository secret is not set yet; skipping scheduled dispatch."
+            exit 0
+          fi
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/process-scheduled"
+          echo ""

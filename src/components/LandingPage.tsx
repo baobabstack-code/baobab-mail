@@ -965,7 +965,7 @@ export default function LandingPage() {
                 </p>
               </div>
             </div>
-            <LinkButton href="/domains-beta" variant="primary">
+            <LinkButton href="/domains" variant="primary">
               Browse domains →
             </LinkButton>
           </div>
