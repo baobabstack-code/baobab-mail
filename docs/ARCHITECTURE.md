@@ -48,7 +48,7 @@ flowchart LR
   - `/domains` (canonical African & global domain storefront, redirected from `/domains-beta`), `/dashboard` (customer registered domain manager), `/admin` (dedicated full-screen Super Admin Control Center: users, 1-click impersonation, custom RBAC roles, live pricing & quota controls, operating costs, TLD pricing, and immutable audit logs).
 
 ### 2. API Layer (`src/app/api/`)
-All 104 route handlers follow consistent conventions:
+All 107 route handlers follow consistent conventions:
 - CORS headers applied via `cors()` in `src/lib/middleware.ts` with explicit `OPTIONS` handlers.
 - Dual authentication via `resolveRequestAuth(request)`:
   - Workspace JWT (`Authorization: Bearer <jwt>`)

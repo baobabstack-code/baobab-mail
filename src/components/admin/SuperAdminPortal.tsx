@@ -26,6 +26,7 @@ import {
   Trash2,
   UserCheck,
   Users,
+  Wrench,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import BrandLogo from "../ui/BrandLogo";
@@ -35,8 +36,10 @@ import { PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, Field, Modal, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
 import AdminPricingPanel from "../reseller/AdminPricingPanel";
+import TroubleshootingTab from "./TroubleshootingTab";
+import UserDiagnosticsDrawer from "./UserDiagnosticsDrawer";
 
-type AdminTab = "overview" | "users" | "roles" | "settings" | "payments" | "pricing" | "audit";
+type AdminTab = "overview" | "users" | "troubleshoot" | "roles" | "settings" | "payments" | "pricing" | "audit";
 
 interface AdminOverviewData {
   actor: {
@@ -173,6 +176,8 @@ export default function SuperAdminPortal() {
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState("");
+  const [userPlanFilter, setUserPlanFilter] = useState<"all" | AdminUserRow["plan"]>("all");
+  const [inspectUserId, setInspectUserId] = useState<string | null>(null);
   const [roles, setRoles] = useState<AdminRoleRow[]>([]);
   const [permissions, setPermissions] = useState<PermissionDef[]>([]);
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
@@ -453,7 +458,16 @@ export default function SuperAdminPortal() {
     }
   };
 
+  const planCounts = {
+    all: users.length,
+    free: users.filter((u) => (u.plan || "free") === "free").length,
+    pro: users.filter((u) => u.plan === "pro").length,
+    scale: users.filter((u) => u.plan === "scale").length,
+    enterprise: users.filter((u) => u.plan === "enterprise").length,
+  };
+
   const filteredUsers = users.filter((u) => {
+    if (userPlanFilter !== "all" && (u.plan || "free") !== userPlanFilter) return false;
     const q = userSearch.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -481,10 +495,16 @@ export default function SuperAdminPortal() {
     {
       key: "users",
       label: "Users & Impersonate",
-      subtitle: "Manage accounts, plans, custom email quotas, suspensions, and 1-click impersonation.",
+      subtitle: "Manage accounts, plans, custom email quotas, suspensions, diagnostics, and 1-click impersonation.",
       icon: <Users size={15} />,
       group: "Accounts & Access",
       badge: users.length,
+    },
+    {
+      key: "troubleshoot",
+      label: "Troubleshoot & Support",
+      subtitle: "Live system health, stuck domains, DNS/MAIL FROM checks, failed emails, and inbound delivery diagnostics.",
+      icon: <Wrench size={15} />,
     },
     {
       key: "roles",
@@ -495,8 +515,8 @@ export default function SuperAdminPortal() {
     },
     {
       key: "settings",
-      label: "Live Settings & Flags",
-      subtitle: "Edit plan prices, quotas, retention limits, and signup/feature flags live without a PR.",
+      label: "Pricing, Limits & Flags",
+      subtitle: "Edit subscription plan prices, quotas, and signup/feature flags live without a PR.",
       icon: <Sliders size={15} />,
       group: "Pricing & Controls",
     },
@@ -867,9 +887,54 @@ export default function SuperAdminPortal() {
                     </div>
                   </div>
 
+                  {/* Plan tier quick filter pills */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    {(
+                      [
+                        { key: "all", label: "All Plans" },
+                        { key: "free", label: "Free" },
+                        { key: "pro", label: `Pro ($${settings?.pro_price_usd ?? 15})` },
+                        { key: "scale", label: `Scale ($${settings?.scale_price_usd ?? 49})` },
+                        { key: "enterprise", label: "Enterprise" },
+                      ] as const
+                    ).map((pill) => {
+                      const active = userPlanFilter === pill.key;
+                      return (
+                        <button
+                          key={pill.key}
+                          type="button"
+                          onClick={() => setUserPlanFilter(pill.key)}
+                          style={{
+                            padding: "5px 11px",
+                            borderRadius: 999,
+                            fontSize: 12,
+                            fontWeight: active ? 600 : 500,
+                            border: active ? "1px solid var(--border-strong)" : "1px solid var(--border-subtle)",
+                            background: active ? "var(--bg-subtle)" : "transparent",
+                            color: active ? "var(--text-primary)" : "var(--text-secondary)",
+                            cursor: "pointer",
+                          }}
+                        >
+                          {pill.label}{" "}
+                          <span className="rs-mono" style={{ opacity: 0.7 }}>
+                            ({planCounts[pill.key]})
+                          </span>
+                        </button>
+                      );
+                    })}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setTab("settings")}
+                      style={{ marginLeft: "auto", fontSize: 12 }}
+                    >
+                      <Sliders size={12} /> Adjust Plan Pricing
+                    </Button>
+                  </div>
+
                   {filteredUsers.length === 0 ? (
                     <div className="rs-card" style={{ padding: 32, textAlign: "center", color: "var(--text-secondary)", fontSize: 13.5 }}>
-                      No accounts match &ldquo;{userSearch}&rdquo;.
+                      No accounts match the current search or plan filter.
                     </div>
                   ) : usersView === "cards" ? (
                     <div className="rs-card-grid">
@@ -939,8 +1004,8 @@ export default function SuperAdminPortal() {
                               style={{ height: 30, fontSize: 12, minWidth: 118 }}
                             >
                               <option value="free">Free</option>
-                              <option value="pro">Pro ($15)</option>
-                              <option value="scale">Scale ($49)</option>
+                              <option value="pro">Pro (${settings?.pro_price_usd ?? 15})</option>
+                              <option value="scale">Scale (${settings?.scale_price_usd ?? 49})</option>
                               <option value="enterprise">Enterprise</option>
                             </select>
 
@@ -967,6 +1032,9 @@ export default function SuperAdminPortal() {
                               borderTop: "1px solid var(--border-subtle)",
                             }}
                           >
+                            <Button variant="secondary" size="sm" onClick={() => setInspectUserId(u.id)}>
+                              <Wrench size={12} /> Troubleshoot
+                            </Button>
                             <Button variant="secondary" size="sm" onClick={() => handleSetCustomLimit(u)}>
                               Limit
                             </Button>
@@ -1020,8 +1088,8 @@ export default function SuperAdminPortal() {
                                     style={{ height: 30, fontSize: 12, minWidth: 110 }}
                                   >
                                     <option value="free">Free</option>
-                                    <option value="pro">Pro ($15)</option>
-                                    <option value="scale">Scale ($49)</option>
+                                    <option value="pro">Pro (${settings?.pro_price_usd ?? 15})</option>
+                                    <option value="scale">Scale (${settings?.scale_price_usd ?? 49})</option>
                                     <option value="enterprise">Enterprise</option>
                                   </select>
                                 </td>
@@ -1064,6 +1132,9 @@ export default function SuperAdminPortal() {
                                 </td>
                                 <td style={{ textAlign: "right" }}>
                                   <div style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                                    <Button variant="secondary" size="sm" onClick={() => setInspectUserId(u.id)}>
+                                      <Wrench size={12} /> Troubleshoot
+                                    </Button>
                                     <Button variant="secondary" size="sm" onClick={() => handleSetCustomLimit(u)}>
                                       Limit
                                     </Button>
@@ -1346,6 +1417,18 @@ export default function SuperAdminPortal() {
                             onChange={(e) => setSettings((s) => (s ? { ...s, free_contact_limit: Number(e.target.value) } : s))}
                           />
                         </Field>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setUserPlanFilter("free");
+                            setTab("users");
+                          }}
+                          style={{ marginTop: "auto" }}
+                        >
+                          <Users size={12} /> Manage {planCounts.free} Free Users →
+                        </Button>
                       </div>
 
                       {/* PRO TIER */}
@@ -1397,6 +1480,18 @@ export default function SuperAdminPortal() {
                             onChange={(e) => setSettings((s) => (s ? { ...s, pro_contact_limit: Number(e.target.value) } : s))}
                           />
                         </Field>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setUserPlanFilter("pro");
+                            setTab("users");
+                          }}
+                          style={{ marginTop: "auto" }}
+                        >
+                          <Users size={12} /> Manage {planCounts.pro} Pro Users →
+                        </Button>
                       </div>
 
                       {/* SCALE TIER */}
@@ -1433,6 +1528,18 @@ export default function SuperAdminPortal() {
                         <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>
                           Scale includes Unlimited domains &amp; inboxes and 180-day log retention.
                         </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setUserPlanFilter("scale");
+                            setTab("users");
+                          }}
+                          style={{ marginTop: "auto" }}
+                        >
+                          <Users size={12} /> Manage {planCounts.scale} Scale Users →
+                        </Button>
                       </div>
                     </div>
 
@@ -1542,6 +1649,14 @@ export default function SuperAdminPortal() {
                     </div>
                   )}
                 </div>
+              ) : null}
+
+              {/* TAB: TROUBLESHOOT & SUPPORT */}
+              {tab === "troubleshoot" ? (
+                <TroubleshootingTab
+                  users={users}
+                  onInspectUser={(uid) => setInspectUserId(uid)}
+                />
               ) : null}
 
               {/* TAB 7: AUDIT LOG */}
@@ -1781,6 +1896,17 @@ export default function SuperAdminPortal() {
           ) : null}
         </div>
       </Modal>
+
+      {/* Per-User Diagnostics & Troubleshooting Drawer */}
+      <UserDiagnosticsDrawer
+        userId={inspectUserId}
+        onClose={() => setInspectUserId(null)}
+        onUpdated={() => void loadAll()}
+        onImpersonate={(target) => {
+          const full = users.find((u) => u.id === target.id);
+          if (full) void handleImpersonate(full);
+        }}
+      />
     </div>
   );
 }

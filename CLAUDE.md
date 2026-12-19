@@ -25,7 +25,7 @@ npm run build    # Production Next.js build & typecheck
 
 ## Module Map
 
-- **API Routes (`src/app/api/`, 104 route files):**
+- **API Routes (`src/app/api/`, 107 route files):**
   - **Emails:** `/api/emails`, `/api/emails/batch`, `/api/emails/logs`, `/api/emails/[id]`, `/api/emails/[id]/cancel`
   - **Inboxes:** `/api/inboxes`, `/api/inboxes/[id]`, `/api/inboxes/bulk`, `/api/inboxes/messages`, `/api/inboxes/messages/[id]`, `/api/inboxes/messages/[id]/reply`
   - **Domains & DNS:** `/api/domains`, `/api/domains/[id]`, `/api/domains/[id]/verify`, `/api/domains/[id]/dns-status`, `/api/domains/[id]/auto-dns`, `/api/domains/[id]/retry-dns`, `/api/domains/[id]/entri-token`, `/api/domains/[id]/smtp`, `/api/domains/[id]/brand`, `/api/domains/[id]/brand/extract`

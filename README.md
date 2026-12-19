@@ -5,7 +5,7 @@
 - **Production App:** https://baobabmail.dev
 - **Pricing (Free 3,500 emails/mo · Pro $15/mo · Scale $49/mo):** https://baobabmail.dev/pricing
 - **API Documentation & Interactive Playground:** https://baobabmail.dev/docs
-- **Interactive Swagger UI (OpenAPI 3.0.3 — 104 endpoints):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
+- **Interactive Swagger UI (OpenAPI 3.0.3 — 107 endpoints):** https://baobabmail.dev/docs/swagger (also at `/swagger`)
 - **OpenAPI JSON Schema:** https://baobabmail.dev/api/openapi.json
 - **MCP Server (Claude / Cursor / Antigravity):** https://baobabmail.dev/api/mcp ([Setup Guide](https://baobabmail.dev/docs#mcp))
 - **Free Email DNS Readiness Checker (SPF/DKIM/DMARC/MX):** https://baobabmail.dev/tools/email-dns-checker
@@ -48,7 +48,7 @@
 ## Platform Capabilities
 
 ### 1. Developer Transactional Email API, Hosted Official SDKs, SMTP & MCP
-- Modern HTTPS REST API (`BAOBAB_MAIL_API_URL=https://baobabmail.dev/api`) with 100% OpenAPI 3.0.3 & Swagger UI coverage across **104 API routes**.
+- Modern HTTPS REST API (`BAOBAB_MAIL_API_URL=https://baobabmail.dev/api`) with 100% OpenAPI 3.0.3 & Swagger UI coverage across **107 API routes**.
 - Zero-dependency official SDKs hosted directly on Vercel:
   - **Node.js / TypeScript:** `npm install https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz` (`packages/baobabmail`)
   - **Python 3.9+ (PEP 503 index):** `pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail` (`packages/baobabmail-python`)
@@ -83,11 +83,13 @@
 - Email/password registration with branded Welcome + Verification emails (`noreply@baobabmail.dev`), **GitHub & Google OAuth 2.0** (hash-fragment token handoff), password reset, scoped API keys (`bm_...`), and team management.
 - **Routing-Aware Multi-Step Product Tours & What's New Hub:** Global `TourProvider` synced to Next.js App Router (`/?tab=...`, `/domains`, etc.) with collision-free spotlight anchoring, plus a modular release store (`src/data/releases.ts`) powering both the sidebar **What's New** drawer (with unread badge & Feature Tour launchers) and `/changelog`.
 - **Dedicated Full-Screen Super Admin Control Center (`/admin`):**
-  - Manage users (plan tier, custom monthly email quota overrides, suspend/unsuspend, role assignments) with persisted Cards/Table view toggles.
+  - Manage users (plan tier, custom monthly email quota overrides, suspend/unsuspend, role assignments) with persisted Cards/Table view toggles and **plan-tier filter pills** (All / Free / Pro / Scale / Enterprise).
+  - **Per-User Troubleshoot Drawer:** 360° view of a customer's domains (1-click SES re-verify + live DNS/Custom MAIL FROM check), recent emails & errors, API/inbound logs, inboxes, API keys, webhooks, and payments — plus inline plan/quota editing, password reset email, mark-verified, and unsuspend.
+  - **Troubleshoot & Support Tab:** live system health (database, SES/SNS, registrar, payments, OAuth, cron), unverified domains queue, platform-wide failed/bounced emails, and API/inbound receipt error logs.
   - **1-click User Impersonation** with a live crimson banner and 1-click return to Super Admin.
   - **Custom Roles & Permissions (RBAC)** with 9 granular capabilities.
-  - **Live Pricing & Platform Limits:** override Free/Pro/Scale prices, email quotas, domain/inbox/contact limits, log retention, and signup flags directly from the UI.
-  - **Live Operating Cost & Margin Analytics** + **Immutable Audit Log**.
+  - **Live Pricing & Platform Limits:** override Free/Pro/Scale prices, email quotas, domain/inbox/contact limits, log retention, and signup flags directly from the UI — each plan card links straight to that plan's customers.
+  - **Live Operating Cost & Margin Analytics** + **Immutable Audit Log** (every support action is recorded).
 
 ---
 

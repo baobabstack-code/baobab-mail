@@ -1130,6 +1130,35 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           responses: { "200": okResponse("User deleted", { type: "object" }), "403": errRef("Forbidden") },
         },
       },
+      "/api/admin/users/{id}/diagnostics": {
+        get: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: 360° user diagnostics (domains, inboxes, API keys, recent emails, API/inbound logs, webhooks, payments)",
+          security: bearerAuth,
+          parameters: [idParam("id", "User UUID")],
+          responses: { "200": okResponse("User diagnostics", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/troubleshoot": {
+        get: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: live platform health checks, unverified domains queue, failed emails, and API/inbound error logs",
+          security: bearerAuth,
+          responses: { "200": okResponse("Troubleshooting diagnostics", { type: "object" }), "403": errRef("Forbidden") },
+        },
+      },
+      "/api/admin/troubleshoot/action": {
+        post: {
+          tags: ["System & Metrics"],
+          summary: "Super Admin: run a support action (verify_domain, check_dns, send_password_reset, verify_user_email, unsuspend_user)",
+          security: bearerAuth,
+          responses: {
+            "200": okResponse("Action result", { type: "object" }),
+            "400": errRef("Invalid action payload"),
+            "403": errRef("Forbidden"),
+          },
+        },
+      },
       "/api/admin/impersonate": {
         post: {
           tags: ["System & Metrics"],

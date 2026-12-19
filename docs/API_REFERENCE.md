@@ -16,7 +16,7 @@ Import the live schema URL directly into your API client:
 https://baobabmail.dev/api/openapi.json
 ```
 
-All **104 endpoints**, request/response models, query parameters, and Bearer auth schemes are pre-configured automatically (including public catalog endpoints `GET /api/plans` and `GET /api/domains/tlds`).
+All **107 endpoints**, request/response models, query parameters, and Bearer auth schemes are pre-configured automatically (including public catalog endpoints `GET /api/plans` and `GET /api/domains/tlds`).
 
 ---
 

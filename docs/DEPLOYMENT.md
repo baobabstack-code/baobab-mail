@@ -120,7 +120,7 @@ Create two Stripe webhook endpoints in the Stripe Dashboard only if enabling Str
 # 1. Database & server health
 curl -s https://baobabmail.dev/api/health
 
-# 2. OpenAPI 3.0.3 schema (104 routes)
+# 2. OpenAPI 3.0.3 schema (107 routes)
 curl -s https://baobabmail.dev/api/openapi.json | jq '.openapi, (.paths | keys | length)'
 
 # 3. Live Name.com domain search
