@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Menu } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import { AppLink, LinkButton } from "./links";
@@ -22,6 +23,7 @@ export const NAV_LINKS = [
 export function SiteHeader() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const isAdmin = Boolean(user?.is_super_admin || user?.is_admin);
 
   return (
     <header className="rs-site-header">
@@ -39,9 +41,16 @@ export function SiteHeader() {
             <ThemeToggle />
             <div className="rs-desktop-nav">
               {user ? (
-                <LinkButton href="/" variant="primary" size="sm">
-                  Dashboard
-                </LinkButton>
+                <>
+                  {isAdmin ? (
+                    <LinkButton href="/admin" variant="ghost" size="sm">
+                      Admin
+                    </LinkButton>
+                  ) : null}
+                  <LinkButton href="/" variant="primary" size="sm">
+                    Dashboard
+                  </LinkButton>
+                </>
               ) : (
                 <>
                   <LinkButton href="/login" variant="ghost" size="sm">
@@ -81,6 +90,11 @@ export function SiteHeader() {
             </Link>
           ))}
           <div style={{ height: 1, background: "var(--border-subtle)", margin: "12px 0" }} />
+          {isAdmin ? (
+            <LinkButton href="/admin" variant="secondary" onClick={() => setOpen(false)}>
+              Super Admin
+            </LinkButton>
+          ) : null}
           <LinkButton href={user ? "/" : "/login"} variant="primary" onClick={() => setOpen(false)}>
             {user ? "Dashboard" : "Login"}
           </LinkButton>
@@ -92,6 +106,24 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
+  const router = useRouter();
+  const { user } = useAuth();
+  const clickCountRef = useRef(0);
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleHiddenAdminTrigger = () => {
+    clickCountRef.current += 1;
+    if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+    if (clickCountRef.current >= 3) {
+      clickCountRef.current = 0;
+      router.push(user?.is_super_admin || user?.is_admin ? "/admin" : "/login?next=/admin");
+      return;
+    }
+    clickTimerRef.current = setTimeout(() => {
+      clickCountRef.current = 0;
+    }, 1500);
+  };
+
   return (
     <footer className="rs-site-footer no-print">
       <Container>
@@ -203,7 +235,13 @@ export function SiteFooter() {
           }}
         >
           <span>
-            © {year} {site.company}. All rights reserved.
+            <span
+              onClick={handleHiddenAdminTrigger}
+              style={{ cursor: "default", userSelect: "none" }}
+            >
+              ©
+            </span>{" "}
+            {year} {site.company}. All rights reserved.
           </span>
           <span>{site.name} · Managed Email Infrastructure</span>
         </div>

@@ -451,9 +451,11 @@ export default function DomainStorefrontBody() {
               <Link href="/dashboard" className="rs-btn rs-btn-secondary rs-btn-sm" style={{ textDecoration: "none" }}>
                 <Globe size={14} /> My Domains Dashboard
               </Link>
-              <Link href="/admin" className="rs-btn rs-btn-ghost rs-btn-sm" style={{ textDecoration: "none" }}>
-                Admin Pricing
-              </Link>
+              {user?.is_super_admin || user?.is_admin ? (
+                <Link href="/admin" className="rs-btn rs-btn-ghost rs-btn-sm" style={{ textDecoration: "none" }}>
+                  Admin Pricing
+                </Link>
+              ) : null}
             </div>
           </div>
 

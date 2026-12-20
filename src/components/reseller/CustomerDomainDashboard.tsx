@@ -241,9 +241,11 @@ export default function CustomerDomainDashboard() {
               <Link href="/" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
                 Email Console
               </Link>
-              <Link href="/admin" className="rs-btn rs-btn-ghost" style={{ textDecoration: "none" }}>
-                Admin Pricing
-              </Link>
+              {user?.is_super_admin || user?.is_admin ? (
+                <Link href="/admin" className="rs-btn rs-btn-ghost" style={{ textDecoration: "none" }}>
+                  Admin Pricing
+                </Link>
+              ) : null}
             </div>
           </div>
 
