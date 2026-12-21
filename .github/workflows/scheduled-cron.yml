@@ -1,9 +1,11 @@
 name: Dispatch Scheduled Emails & Campaigns
 
 on:
-  schedule:
-    # Run every 5 minutes so scheduled emails and campaigns fire on time
-    - cron: "*/5 * * * *"
+  # Automated 5-minute schedule disabled while GitHub Actions billing is locked.
+  # For 5-minute production dispatch on Vercel Hobby, point a free external cron
+  # service (e.g. cron-job.org or Upstash QStash) at:
+  #   https://baobabmail.dev/api/cron/process-scheduled
+  # with header: Authorization: Bearer <CRON_SECRET>
   workflow_dispatch:
 
 jobs:

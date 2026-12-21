@@ -97,7 +97,7 @@ Vercel executes the daily baseline cron jobs configured in `vercel.json` (compat
 ```
 
 - Set `CRON_SECRET` in Vercel Environment Variables; Vercel automatically sends `Authorization: Bearer <CRON_SECRET>`.
-- For **5-minute scheduled email & campaign dispatch** on Vercel Hobby, add the same `CRON_SECRET` as a GitHub Repository Secret (`Settings → Secrets and variables → Actions → CRON_SECRET`) to activate `.github/workflows/scheduled-cron.yml`.
+- For **5-minute scheduled email & campaign dispatch** on Vercel Hobby, point a free external cron service (e.g., cron-job.org or Upstash QStash) at `https://baobabmail.dev/api/cron/process-scheduled` with header `Authorization: Bearer <CRON_SECRET>`. `.github/workflows/scheduled-cron.yml` is kept for manual `workflow_dispatch` runs (automated schedule disabled while GitHub Actions billing is locked).
 
 ---
 

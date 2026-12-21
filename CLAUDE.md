@@ -49,7 +49,7 @@ npm run build    # Production Next.js build & typecheck
 
 ## Operational Rules
 
-- **Cron Scheduling:** Daily baseline via `vercel.json` (`/api/cron/process-scheduled`, `/api/cron/verify-domains`) plus 5-minute scheduled email/campaign dispatch via `.github/workflows/scheduled-cron.yml` (using `CRON_SECRET` repo secret).
+- **Cron Scheduling:** Daily baseline via `vercel.json` (`/api/cron/process-scheduled`, `/api/cron/verify-domains`). `.github/workflows/scheduled-cron.yml` is kept for manual `workflow_dispatch` (automated schedule disabled); for 5-minute dispatch on Vercel Hobby, use an external cron service (cron-job.org / Upstash QStash) hitting `/api/cron/process-scheduled` with `Authorization: Bearer <CRON_SECRET>`.
 - **Security:** AWS SNS webhooks (`/api/webhooks/ses`, `/api/webhooks/inbound`) verify X.509 cryptographic signatures and pinned topic ARNs (`AWS_SNS_SES_TOPIC_ARN`, `AWS_SNS_INBOUND_TOPIC_ARN`). All `/api/cron/*` routes fail closed without `CRON_SECRET`.
 - **Registrar Safety:** Never execute paid registration/renewal calls against live Name.com (`https://api.name.com`) or DomainNameAPI (`https://api.domainresellerapi.com`) without verified payment or explicit user approval. Never retry the 5 DNA never-retry error codes (`isNeverRetryErrorCode` in `src/lib/registrar/types.ts`).
 - **Design Discipline:** Keep the UI crisp and restrained—never use `<Sparkles />` icons, neon glow halos, or purple-on-dark accents.
