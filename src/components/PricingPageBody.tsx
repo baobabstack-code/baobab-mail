@@ -40,8 +40,8 @@ const TRANSACTIONAL_PLANS = [
       "25 domain inboxes included (no per-inbox fees)",
       "Batch & scheduled email API",
       "Click & open tracking controls",
-      "60-day email & API log retention",
       "Team members & priority email support",
+      "60-day email & API log retention",
     ],
   },
   {
@@ -53,12 +53,13 @@ const TRANSACTIONAL_PLANS = [
     ctaLabel: "Start with Scale",
     ctaHref: "/login?mode=signup",
     features: [
-      "Unlimited verified domains & inboxes",
-      "180-day log & deliverability metrics",
+      "Unlimited verified domains",
+      "Unlimited domain inboxes",
       "Unlimited templates & webhooks",
       "Single-click CSV contact import/export",
       "Enforced TLS & dedicated support",
       "Volume overage rates from $0.50 / 1,000",
+      "180-day email & API log retention",
     ],
   },
   {

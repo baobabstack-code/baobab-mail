@@ -107,6 +107,9 @@ export default function DomainStorefrontBody() {
         if (Array.isArray(json?.data?.tlds)) {
           setDbTlds(json.data.tlds);
         }
+        if (json?.data?.provider) {
+          setProviderMeta(json.data.provider);
+        }
       })
       .catch(() => {});
   }, []);
@@ -337,20 +340,22 @@ export default function DomainStorefrontBody() {
               <Badge tone="info">
                 <Globe size={11} /> LIVE REGISTRAR
               </Badge>
-              <Badge tone="neutral">
-                {providerMeta?.mode === "live"
-                  ? "DNA Live Registry"
-                  : providerMeta?.mode === "ote"
-                  ? "DNA OTE Test Environment"
-                  : "Sandbox Mode · No Real Charges"}
-              </Badge>
+              {providerMeta ? (
+                <Badge tone="neutral">
+                  {providerMeta.mode === "live"
+                    ? "Live ICANN Registry"
+                    : providerMeta.mode === "ote" || providerMeta.mode === "dev"
+                    ? "Test Registry (OTE)"
+                    : "Sandbox Mode · No Real Charges"}
+                </Badge>
+              ) : null}
             </div>
             <h1 className="rs-h1" style={{ marginBottom: 12 }}>
               Search & Register Domains
             </h1>
             <p style={{ margin: "0 auto 24px", maxWidth: 600, fontSize: 15, color: "var(--text-secondary)" }}>
               Find your next domain, register it with ICANN WHOIS privacy, manage nameservers, and connect it straight
-              to Baobab Mail. Powered by our DomainNameAPI (DNA) reseller integration.
+              to Baobab Mail. Instant ICANN registration with automatic DNS &amp; email setup.
             </p>
 
             <form
@@ -371,7 +376,7 @@ export default function DomainStorefrontBody() {
                   type="text"
                   className="rs-input rs-input-with-left"
                   style={{ height: 44, fontSize: 15 }}
-                  placeholder="Search a domain name (e.g. mybrand or acme.io)"
+                  placeholder="Search domains (e.g. mybrand or acme.co.zw)"
                   value={queryText}
                   onChange={(e) => setQueryText(e.target.value)}
                 />

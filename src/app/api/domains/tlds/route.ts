@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { cors } from "@/lib/middleware";
 import { isAfricanTld } from "@/lib/registrar/african-tlds";
+import { getRegistrarProvider } from "@/lib/registrar";
 
 export const dynamic = "force-dynamic";
 
@@ -55,10 +56,18 @@ export async function GET() {
       is_african: isAfricanTld(r.tld),
     }));
 
+    const registrar = getRegistrarProvider();
+
     return cors(
       NextResponse.json({
         success: true,
-        data: { tlds },
+        data: {
+          tlds,
+          provider: {
+            provider: registrar.name,
+            mode: registrar.mode,
+          },
+        },
       })
     );
   } catch (error) {

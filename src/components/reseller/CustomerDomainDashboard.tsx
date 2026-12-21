@@ -220,9 +220,9 @@ export default function CustomerDomainDashboard() {
                 {providerMeta ? (
                   <Badge tone="neutral">
                     {providerMeta.mode === "live"
-                      ? "DNA Live"
-                      : providerMeta.mode === "ote"
-                      ? "DNA OTE Test"
+                      ? "Live ICANN Registry"
+                      : providerMeta.mode === "ote" || providerMeta.mode === "dev"
+                      ? "Test Registry (OTE)"
                       : "Sandbox Mode"}
                   </Badge>
                 ) : null}
