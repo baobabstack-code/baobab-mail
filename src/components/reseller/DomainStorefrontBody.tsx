@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -22,9 +22,14 @@ import { Container, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, Field, Modal, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
 import { isAfricanTld } from "@/lib/registrar/african-tlds";
+import {
+  calcDomainCartItemTotal,
+  calcDomainCartSubtotal,
+  readDomainCart,
+  writeDomainCart,
+  type DomainCartItem,
+} from "@/lib/domain-cart";
 import PesepayCheckoutModal from "../payments/PesepayCheckoutModal";
-
-const CART_STORAGE_KEY = "baobab-domain-cart-v1";
 
 interface SearchResult {
   domainName: string;
@@ -43,16 +48,7 @@ interface SearchResult {
   reason?: string | null;
 }
 
-interface CartItem {
-  domainName: string;
-  tld: string;
-  years: number;
-  registerPrice: number;
-  renewPrice: number;
-  isPremium: boolean;
-  minYears: number;
-  maxYears: number;
-}
+type CartItem = DomainCartItem;
 
 interface RegistrantForm {
   id?: string;
@@ -79,11 +75,6 @@ interface ProvisionSummary {
     provisioning_status: string;
     error_message?: string | null;
   }>;
-}
-
-function calcItemTotal(item: CartItem): number {
-  if (item.years <= 1) return item.registerPrice;
-  return Math.round((item.registerPrice + item.renewPrice * (item.years - 1)) * 100) / 100;
 }
 
 export default function DomainStorefrontBody() {
@@ -116,7 +107,9 @@ export default function DomainStorefrontBody() {
 
   // Persistent Shopping Cart
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const handledIntentRef = useRef(false);
 
   // Checkout & ICANN Registrant Modal
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -158,24 +151,13 @@ export default function DomainStorefrontBody() {
 
   // Restore cart from localStorage
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(CART_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setCart(parsed);
-      }
-    } catch {
-      // Ignore storage failures
-    }
+    setCart(readDomainCart());
+    setCartHydrated(true);
   }, []);
 
   const persistCart = useCallback((next: CartItem[]) => {
     setCart(next);
-    try {
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage failures
-    }
+    writeDomainCart(next);
   }, []);
 
   const runSearch = useCallback(async (term: string) => {
@@ -231,9 +213,9 @@ export default function DomainStorefrontBody() {
     persistCart(cart.map((c) => (c.domainName === domainName ? { ...c, years } : c)));
   };
 
-  const cartTotal = Math.round(cart.reduce((sum, item) => sum + calcItemTotal(item), 0) * 100) / 100;
+  const cartTotal = calcDomainCartSubtotal(cart);
 
-  const openCheckout = async () => {
+  const openCheckout = useCallback(async () => {
     setCartOpen(false);
     setPendingOrder(null);
     setProvisionResult(null);
@@ -267,7 +249,24 @@ export default function DomainStorefrontBody() {
     } finally {
       setLoadingContact(false);
     }
-  };
+  }, [user]);
+
+  // Auto-resume checkout modal or cart drawer when returning from sign-in or header Cart button
+  useEffect(() => {
+    if (!cartHydrated || handledIntentRef.current || typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("checkout") === "1") {
+      handledIntentRef.current = true;
+      window.history.replaceState({}, "", "/domains");
+      if (cart.length > 0) {
+        void openCheckout();
+      }
+    } else if (sp.get("cart") === "1") {
+      handledIntentRef.current = true;
+      window.history.replaceState({}, "", "/domains");
+      setCartOpen(true);
+    }
+  }, [cartHydrated, user, cart.length, openCheckout]);
 
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -306,7 +305,7 @@ export default function DomainStorefrontBody() {
         "Order created",
         orderData.sandboxCheckoutEnabled
           ? "Complete sandbox payment to provision your domains."
-          : "Order saved. Connect Stripe to collect live payment and register domains."
+          : "Order saved. Complete payment below to register your domains."
       );
     } catch (err) {
       notify.error("Checkout error", errorMessage(err));
@@ -590,11 +589,11 @@ export default function DomainStorefrontBody() {
             <PanelCard style={{ textAlign: "center", padding: "48px 24px" }}>
               <Globe size={28} style={{ color: "var(--text-muted)", marginBottom: 10 }} />
               <h2 className="rs-h3" style={{ marginBottom: 6 }}>
-                Find your domain across 25+ African &amp; global extensions
+                Find your domain across 75+ global &amp; African extensions
               </h2>
               <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-                Enter any name above to check availability across .co.zw, .co.za, .africa, .co.ke, .com.ng, .co.bw,
-                .com, .io, .dev, and more with transparent pricing.
+                Enter any name above to check availability across .co.za, .com, .io, .dev, .ai, .app, .org, and more
+                with transparent pricing.
               </p>
             </PanelCard>
           )}
@@ -671,7 +670,7 @@ export default function DomainStorefrontBody() {
                       ));
                     })()}
                   </select>
-                  <span style={{ fontWeight: 600 }}>${calcItemTotal(item).toFixed(2)}</span>
+                  <span style={{ fontWeight: 600 }}>${calcDomainCartItemTotal(item).toFixed(2)}</span>
                 </div>
               </div>
             ))}
@@ -693,11 +692,19 @@ export default function DomainStorefrontBody() {
               Your cart ({cart.length} domain{cart.length === 1 ? "" : "s"} · ${cartTotal.toFixed(2)}) is saved. Sign in
               or create an account to complete registration and manage your domains.
             </Alert>
-            <div style={{ display: "flex", gap: 10 }}>
-              <Link href="/login" className="rs-btn rs-btn-primary" style={{ textDecoration: "none" }}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <Link
+                href="/login?next=%2Fdomains%3Fcheckout%3D1"
+                className="rs-btn rs-btn-primary"
+                style={{ textDecoration: "none" }}
+              >
                 Sign in to checkout
               </Link>
-              <Link href="/login?mode=signup" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
+              <Link
+                href="/login?mode=signup&next=%2Fdomains%3Fcheckout%3D1"
+                className="rs-btn rs-btn-secondary"
+                style={{ textDecoration: "none" }}
+              >
                 Create free account
               </Link>
             </div>
@@ -820,7 +827,7 @@ export default function DomainStorefrontBody() {
                 setPesepayOpen(false);
                 setPendingOrder(null);
                 setCheckoutOpen(false);
-                setCart([]);
+                persistCart([]);
                 notify.success("Order paid!", "Your domains are being provisioned — check My Domains Dashboard.");
               }}
             />
@@ -959,6 +966,75 @@ export default function DomainStorefrontBody() {
           </form>
         )}
       </Modal>
+
+      {cart.length > 0 && !cartOpen && !checkoutOpen ? (
+        <div
+          role="region"
+          aria-label="Saved domain cart"
+          style={{
+            position: "fixed",
+            left: "50%",
+            bottom: 20,
+            transform: "translateX(-50%)",
+            zIndex: 40,
+            width: "min(680px, calc(100vw - 24px))",
+            background: "var(--bg-card)",
+            border: "1px solid var(--border-subtle)",
+            borderRadius: 12,
+            boxShadow: "var(--shadow-lg)",
+            padding: "12px 16px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
+            <ShoppingCart size={15} style={{ color: "var(--text-primary)", flexShrink: 0 }} />
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 13 }}>
+              <strong style={{ color: "var(--text-primary)", whiteSpace: "nowrap" }}>
+                {cart.length} domain{cart.length === 1 ? "" : "s"} in cart
+              </strong>
+              {cart.slice(0, 2).map((item) => (
+                <span
+                  key={item.domainName}
+                  className="rs-mono"
+                  style={{
+                    fontSize: 11.5,
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    background: "var(--bg-subtle)",
+                    border: "1px solid var(--border-subtle)",
+                    color: "var(--text-secondary)",
+                    maxWidth: 180,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {item.domainName}
+                </span>
+              ))}
+              {cart.length > 2 ? (
+                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>+{cart.length - 2} more</span>
+              ) : null}
+              <span style={{ color: "var(--text-muted)" }}>·</span>
+              <strong className="rs-mono" style={{ color: "var(--text-primary)", whiteSpace: "nowrap" }}>
+                ${cartTotal.toFixed(2)} USD
+              </strong>
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setCartOpen(true)}>
+              View Cart
+            </Button>
+            <Button type="button" variant="primary" size="sm" onClick={() => void openCheckout()}>
+              Checkout <ArrowRight size={13} />
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </SiteShell>
   );
 }

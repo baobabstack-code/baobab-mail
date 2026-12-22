@@ -23,6 +23,7 @@ import {
   Settings,
   Shield,
   ShieldBan,
+  ShoppingCart,
   Users,
   Webhook,
   Wrench,
@@ -31,6 +32,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTour } from "@/contexts/TourContext";
 import { LATEST_SHIPPED_RELEASE_ID, getUnreadReleaseCount } from "@/data/releases";
 import { api } from "@/lib/api";
+import { readDomainCart, subscribeDomainCart } from "@/lib/domain-cart";
 import { site } from "@/config/site";
 import BrandLogo from "./ui/BrandLogo";
 import ThemeToggle from "./ui/ThemeToggle";
@@ -183,7 +185,13 @@ export default function Dashboard() {
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [unreadReleases, setUnreadReleases] = useState(0);
   const [unreadSnapshot, setUnreadSnapshot] = useState(0);
+  const [domainCartCount, setDomainCartCount] = useState(0);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setDomainCartCount(readDomainCart().length);
+    return subscribeDomainCart((items) => setDomainCartCount(items.length));
+  }, []);
   const [upgradePlan, setUpgradePlan] = useState<{
     id: "pro" | "scale";
     name: string;
@@ -835,6 +843,17 @@ export default function Dashboard() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {domainCartCount > 0 ? (
+              <Link
+                href="/domains?checkout=1"
+                className="rs-btn rs-btn-secondary rs-btn-sm"
+                style={{ textDecoration: "none" }}
+                aria-label="Open domain cart checkout"
+              >
+                <ShoppingCart size={13} />
+                <span>Cart ({domainCartCount})</span>
+              </Link>
+            ) : null}
             <Tooltip content="Quick jump & actions (Ctrl+K / ⌘K)" position="bottom">
               <Button variant="secondary" size="sm" data-tour="topbar-cmd" onClick={() => setCmdOpen(true)}>
                 <Search size={13} />

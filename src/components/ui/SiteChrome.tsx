@@ -1,15 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Menu } from "lucide-react";
+import { Menu, ShoppingCart } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import { AppLink, LinkButton } from "./links";
 import { Container } from "./Layout";
 import { Button, Drawer } from "./primitives";
 import ThemeToggle from "./ThemeToggle";
 import { useAuth } from "@/contexts/AuthContext";
+import { readDomainCart, subscribeDomainCart } from "@/lib/domain-cart";
 import { site } from "@/config/site";
 
 export const NAV_LINKS = [
@@ -23,7 +24,17 @@ export const NAV_LINKS = [
 export function SiteHeader() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
   const isAdmin = Boolean(user?.is_super_admin || user?.is_admin);
+
+  useEffect(() => {
+    setCartCount(readDomainCart().length);
+    return subscribeDomainCart((items) => setCartCount(items.length));
+  }, []);
+
+  const loginHref = cartCount > 0 ? "/login?next=%2Fdomains%3Fcheckout%3D1" : "/login";
+  const signupHref =
+    cartCount > 0 ? "/login?mode=signup&next=%2Fdomains%3Fcheckout%3D1" : "/login?mode=signup";
 
   return (
     <header className="rs-site-header">
@@ -38,6 +49,17 @@ export function SiteHeader() {
             ))}
           </nav>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {cartCount > 0 ? (
+              <LinkButton
+                href="/domains?cart=1"
+                variant="secondary"
+                size="sm"
+                aria-label="Open domain cart"
+              >
+                <ShoppingCart size={14} />
+                <span>Cart ({cartCount})</span>
+              </LinkButton>
+            ) : null}
             <ThemeToggle />
             <div className="rs-desktop-nav">
               {user ? (
@@ -53,10 +75,10 @@ export function SiteHeader() {
                 </>
               ) : (
                 <>
-                  <LinkButton href="/login" variant="ghost" size="sm">
+                  <LinkButton href={loginHref} variant="ghost" size="sm">
                     Login
                   </LinkButton>
-                  <LinkButton href="/login?mode=signup" variant="primary" size="sm">
+                  <LinkButton href={signupHref} variant="primary" size="sm">
                     Start free
                   </LinkButton>
                 </>
@@ -90,12 +112,22 @@ export function SiteHeader() {
             </Link>
           ))}
           <div style={{ height: 1, background: "var(--border-subtle)", margin: "12px 0" }} />
+          {cartCount > 0 ? (
+            <LinkButton
+              href="/domains?cart=1"
+              variant="secondary"
+              aria-label="Open domain cart"
+              onClick={() => setOpen(false)}
+            >
+              <ShoppingCart size={14} /> Cart ({cartCount})
+            </LinkButton>
+          ) : null}
           {isAdmin ? (
             <LinkButton href="/admin" variant="secondary" onClick={() => setOpen(false)}>
               Super Admin
             </LinkButton>
           ) : null}
-          <LinkButton href={user ? "/" : "/login"} variant="primary" onClick={() => setOpen(false)}>
+          <LinkButton href={user ? "/" : loginHref} variant="primary" onClick={() => setOpen(false)}>
             {user ? "Dashboard" : "Login"}
           </LinkButton>
         </nav>

@@ -9,6 +9,12 @@ import BrandLogo from "./ui/BrandLogo";
 import { AppLink } from "./ui/links";
 import { Alert, Button, Field } from "./ui/primitives";
 import ThemeToggle from "./ui/ThemeToggle";
+import {
+  calcDomainCartSubtotal,
+  readDomainCart,
+  subscribeDomainCart,
+  type DomainCartItem,
+} from "@/lib/domain-cart";
 
 export default function LoginForm() {
   const { login, register, refreshUser } = useAuth();
@@ -19,10 +25,16 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [savedCart, setSavedCart] = useState<DomainCartItem[]>([]);
   const [oauthProviders, setOauthProviders] = useState<{ github: boolean; google: boolean }>({
     github: false,
     google: false,
   });
+
+  useEffect(() => {
+    setSavedCart(readDomainCart());
+    return subscribeDomainCart(setSavedCart);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -152,6 +164,14 @@ export default function LoginForm() {
               Create account
             </button>
           </div>
+        ) : null}
+
+        {mode !== "forgot" && savedCart.length > 0 ? (
+          <Alert intent="info">
+            {savedCart.length} domain{savedCart.length === 1 ? "" : "s"} saved in your cart (
+            <strong>${calcDomainCartSubtotal(savedCart).toFixed(2)} USD</strong>) — sign in to continue straight to
+            checkout.
+          </Alert>
         ) : null}
 
         {error ? <Alert intent="error">{error}</Alert> : null}
