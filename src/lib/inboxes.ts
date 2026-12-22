@@ -72,11 +72,71 @@ export function extractBareAddress(raw: string): { email: string; name: string }
   return { name: "", email: trimmed.replace(/[<>]/g, "").trim().toLowerCase() };
 }
 
-function decodeQuotedPrintable(input: string): string {
-  return input
-    .replace(/=\r?\n/g, "")
-    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+function extractCharset(contentType: string): string {
+  const m = contentType.match(/charset\s*=\s*"?([^";\s]+)"?/i);
+  const raw = (m?.[1] || "utf-8").trim().toLowerCase();
+  if (raw === "utf8" || raw === "utf-8") return "utf-8";
+  if (raw === "latin1" || raw === "latin-1" || raw === "iso8859-1" || raw === "iso-8859-1") {
+    return "iso-8859-1";
+  }
+  return raw;
 }
+
+function decodeBytes(bytes: Uint8Array, charset = "utf-8"): string {
+  try {
+    return new TextDecoder(charset, { fatal: false }).decode(bytes);
+  } catch {
+    return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  }
+}
+
+function decodeQuotedPrintable(input: string, charset = "utf-8"): string {
+  const unfolded = input.replace(/=\r?\n/g, "");
+  const bytes: number[] = [];
+  for (let i = 0; i < unfolded.length; i++) {
+    const ch = unfolded[i];
+    if (ch === "=" && i + 2 < unfolded.length && /^[0-9A-Fa-f]{2}$/.test(unfolded.slice(i + 1, i + 3))) {
+      bytes.push(parseInt(unfolded.slice(i + 1, i + 3), 16));
+      i += 2;
+    } else {
+      const cp = ch.codePointAt(0);
+      if (cp !== undefined && cp <= 0x7f) {
+        bytes.push(cp);
+      } else {
+        for (const b of Buffer.from(ch, "utf8")) {
+          bytes.push(b);
+        }
+      }
+    }
+  }
+  return decodeBytes(Uint8Array.from(bytes), charset);
+}
+
+/**
+ * Decodes RFC 2047 encoded words in MIME headers (e.g. `=?UTF-8?B?...?=` or `=?UTF-8?Q?...?=`).
+ */
+export function decodeMimeHeader(value: string): string {
+  if (!value || !value.includes("=?")) return value;
+  // Per RFC 2047 §6.2, collapse linear whitespace between adjacent encoded words.
+  const collapsed = value.replace(/(\?=)[ \t]+(=\?)/g, "$1$2");
+  return collapsed.replace(
+    /=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g,
+    (full, rawCharset: string, encoding: string, encodedText: string) => {
+      try {
+        const charset = extractCharset(`charset=${rawCharset}`);
+        if (encoding.toUpperCase() === "B") {
+          const buf = Buffer.from(encodedText.replace(/\s+/g, ""), "base64");
+          return decodeBytes(buf, charset);
+        }
+        return decodeQuotedPrintable(encodedText.replace(/_/g, " "), charset);
+      } catch {
+        return full;
+      }
+    }
+  );
+}
+
+const DECODED_ADDRESS_HEADERS = new Set(["subject", "from", "to", "cc", "reply-to"]);
 
 /**
  * Lightweight RFC 5322 / MIME parser for raw incoming messages (AWS SES SNS `content` or Cloudflare Email Workers).
@@ -98,30 +158,33 @@ export function parseRawMime(raw: string): {
     if (colon > 0) {
       const k = line.slice(0, colon).trim().toLowerCase();
       const v = line.slice(colon + 1).trim();
-      if (k) headers[k] = v;
+      if (k) {
+        headers[k] = DECODED_ADDRESS_HEADERS.has(k) ? decodeMimeHeader(v) : v;
+      }
     }
   }
 
   const contentType = headers["content-type"] || "text/plain";
   const boundaryMatch = contentType.match(/boundary="?([^";\s]+)"?/i);
 
-  const decodeBody = (body: string, cte: string) => {
+  const decodeBody = (body: string, cte: string, ct: string) => {
     const enc = cte.toLowerCase();
+    const charset = extractCharset(ct);
     if (enc.includes("base64")) {
       try {
-        return Buffer.from(body.replace(/\s+/g, ""), "base64").toString("utf8");
+        return decodeBytes(Buffer.from(body.replace(/\s+/g, ""), "base64"), charset);
       } catch {
         return body;
       }
     }
     if (enc.includes("quoted-printable")) {
-      return decodeQuotedPrintable(body);
+      return decodeQuotedPrintable(body, charset);
     }
     return body;
   };
 
   if (!boundaryMatch) {
-    const decoded = decodeBody(bodyBlock, headers["content-transfer-encoding"] || "");
+    const decoded = decodeBody(bodyBlock, headers["content-transfer-encoding"] || "", contentType);
     if (contentType.toLowerCase().includes("text/html")) {
       return { headers, text: null, html: decoded.trim() || null };
     }
@@ -145,7 +208,8 @@ export function parseRawMime(raw: string): {
       const c = l.indexOf(":");
       if (c > 0) pHeaders[l.slice(0, c).trim().toLowerCase()] = l.slice(c + 1).trim();
     }
-    const pCt = (pHeaders["content-type"] || "text/plain").toLowerCase();
+    const pCtRaw = pHeaders["content-type"] || "text/plain";
+    const pCt = pCtRaw.toLowerCase();
     const pCte = pHeaders["content-transfer-encoding"] || "";
 
     if (pCt.includes("multipart/")) {
@@ -153,9 +217,9 @@ export function parseRawMime(raw: string): {
       if (!text && nested.text) text = nested.text;
       if (!html && nested.html) html = nested.html;
     } else if (pCt.includes("text/plain") && !text) {
-      text = decodeBody(pBody, pCte).trim() || null;
+      text = decodeBody(pBody, pCte, pCtRaw).trim() || null;
     } else if (pCt.includes("text/html") && !html) {
-      html = decodeBody(pBody, pCte).trim() || null;
+      html = decodeBody(pBody, pCte, pCtRaw).trim() || null;
     }
   }
 

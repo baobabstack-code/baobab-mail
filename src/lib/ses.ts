@@ -99,6 +99,19 @@ export async function sendEmail(options: SendEmailOptions): Promise<string> {
   return response.MessageId!;
 }
 
+function encodeMimeHeaderValue(value: string): string {
+  const clean = value.replace(/[\r\n]+/g, " ");
+  if (/[^\x20-\x7E]/.test(clean)) {
+    return `=?UTF-8?B?${Buffer.from(clean, "utf8").toString("base64")}?=`;
+  }
+  return clean;
+}
+
+function wrapBase64Utf8(content: string): string {
+  const b64 = Buffer.from(content, "utf8").toString("base64");
+  return b64.replace(/.{1,76}/g, "$&\r\n").trimEnd();
+}
+
 export async function sendRawEmail(options: SendEmailOptions): Promise<string> {
   const {
     from,
@@ -126,7 +139,7 @@ export async function sendRawEmail(options: SendEmailOptions): Promise<string> {
   rawMessage += `To: ${to.join(", ")}\r\n`;
   if (cc && cc.length > 0) rawMessage += `Cc: ${cc.join(", ")}\r\n`;
   if (replyTo && replyTo.length > 0) rawMessage += `Reply-To: ${replyTo.join(", ")}\r\n`;
-  rawMessage += `Subject: ${subject.replace(/[\r\n]+/g, " ")}\r\n`;
+  rawMessage += `Subject: ${encodeMimeHeaderValue(subject)}\r\n`;
   rawMessage += `MIME-Version: 1.0\r\n`;
 
   // Custom headers (sanitized against header injection)
@@ -148,14 +161,16 @@ export async function sendRawEmail(options: SendEmailOptions): Promise<string> {
 
   if (text) {
     rawMessage += `--${boundary}-alt\r\n`;
-    rawMessage += `Content-Type: text/plain; charset=UTF-8\r\n\r\n`;
-    rawMessage += `${text}\r\n\r\n`;
+    rawMessage += `Content-Type: text/plain; charset=UTF-8\r\n`;
+    rawMessage += `Content-Transfer-Encoding: base64\r\n\r\n`;
+    rawMessage += `${wrapBase64Utf8(text)}\r\n\r\n`;
   }
 
   if (html) {
     rawMessage += `--${boundary}-alt\r\n`;
-    rawMessage += `Content-Type: text/html; charset=UTF-8\r\n\r\n`;
-    rawMessage += `${html}\r\n\r\n`;
+    rawMessage += `Content-Type: text/html; charset=UTF-8\r\n`;
+    rawMessage += `Content-Transfer-Encoding: base64\r\n\r\n`;
+    rawMessage += `${wrapBase64Utf8(html)}\r\n\r\n`;
   }
 
   rawMessage += `--${boundary}-alt--\r\n`;

@@ -132,7 +132,7 @@ export async function sendWaitlistNotification(data: WaitlistNotificationData): 
 
         <div class="footer">
           <p>This notification was sent because someone joined the ${site.name} waitlist.</p>
-          <p><strong>${site.name} Admin Notifications</strong> • ${new Date().getFullYear()}</p>
+          <p><strong>${site.name} Admin Notifications</strong> &bull; ${new Date().getFullYear()}</p>
         </div>
       </div>
     </body>
@@ -267,7 +267,7 @@ export async function sendWelcomeEmail(email: string, signupId: string): Promise
 
         <div class="footer">
           <p>You're receiving this because you joined the ${site.name} waitlist.</p>
-          <p><strong>${site.name}</strong> by ${site.company} • ${site.companyUrl}</p>
+          <p><strong>${site.name}</strong> by ${site.company} &bull; ${site.companyUrl}</p>
           <p style="font-size: 12px; margin-top: 15px;">Signup ID: ${signupId}</p>
         </div>
       </div>

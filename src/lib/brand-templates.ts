@@ -480,7 +480,7 @@ function buildEmailShell(
       : "";
 
   const unsubHtml = opts.includeUnsubscribe
-    ? ` &nbsp;·&nbsp; <a href="{{unsubscribe_url}}" style="color:${mutedCol};text-decoration:underline;">Unsubscribe</a>`
+    ? ` &nbsp;&middot;&nbsp; <a href="{{unsubscribe_url}}" style="color:${mutedCol};text-decoration:underline;">Unsubscribe</a>`
     : "";
 
   return `<!DOCTYPE html>
@@ -507,10 +507,10 @@ function buildEmailShell(
           </tr>
           <tr>
             <td style="${isMinimal ? "padding:20px 0 8px;" : "padding:20px 32px 26px;"}border-top:1px solid ${borderCol};font-size:12.5px;line-height:1.6;color:${mutedCol};">
-              <div style="margin-bottom:4px;font-weight:500;color:${isDark ? "#a1a1aa" : "#52525b"};">${footerEsc}</div>
+              <div style="margin-bottom:4px;font-weight:500;color:${isDark ? "#a1a1aa" : "#52525b"};">${footerEsc.replace(/©/g, "&copy;").replace(/·/g, "&middot;").replace(/—/g, "&mdash;")}</div>
               <div>
                 Questions? Reply or contact <a href="mailto:${supportEsc}" style="color:${primary};text-decoration:none;">${supportEsc}</a>
-                &nbsp;·&nbsp; <a href="${siteEsc}" style="color:${mutedCol};text-decoration:underline;">Visit website</a>${unsubHtml}
+                &nbsp;&middot;&nbsp; <a href="${siteEsc}" style="color:${mutedCol};text-decoration:underline;">Visit website</a>${unsubHtml}
               </div>
             </td>
           </tr>
@@ -563,13 +563,13 @@ export function buildBrandedTemplate(
             <tr>
               <td style="padding:18px 20px;">
                 <div style="font-size:13px;font-weight:700;color:${strongCol};margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em;">Quick ways to get started</div>
-                <div style="margin-bottom:8px;"><span style="color:${accent};font-weight:700;">1.</span> <strong style="color:${strongCol};">Complete your profile</strong> — tailor ${brandEsc} to your workflow.</div>
-                <div style="margin-bottom:8px;"><span style="color:${accent};font-weight:700;">2.</span> <strong style="color:${strongCol};">Explore your workspace</strong> — launch your first project in minutes.</div>
-                <div><span style="color:${accent};font-weight:700;">3.</span> <strong style="color:${strongCol};">Need a hand?</strong> — reply directly to this email anytime.</div>
+                <div style="margin-bottom:8px;"><span style="color:${accent};font-weight:700;">1.</span> <strong style="color:${strongCol};">Complete your profile</strong> &mdash; tailor ${brandEsc} to your workflow.</div>
+                <div style="margin-bottom:8px;"><span style="color:${accent};font-weight:700;">2.</span> <strong style="color:${strongCol};">Explore your workspace</strong> &mdash; launch your first project in minutes.</div>
+                <div><span style="color:${accent};font-weight:700;">3.</span> <strong style="color:${strongCol};">Need a hand?</strong> &mdash; reply directly to this email anytime.</div>
               </td>
             </tr>
           </table>`,
-        ctaLabel: `Open ${brandEsc} →`,
+        ctaLabel: `Open ${brandEsc} &rarr;`,
         ctaUrl: "{{action_url}}",
         secondaryNoteHtml: `<p style="margin:18px 0 0;font-size:13px;color:${mutedCol};">You're receiving this because you signed up at ${escapeHtml(profile.website_url)}.</p>`,
       });
@@ -723,7 +723,7 @@ export function buildBrandedTemplate(
           <p style="margin:0 0 16px;">Hi {{first_name}},</p>
           <p style="margin:0 0 16px;">{{reminder_body}}</p>
           <p style="margin:0;font-size:14px;color:${mutedCol};">${descEsc}</p>`,
-        ctaLabel: `Continue on ${brandEsc} →`,
+        ctaLabel: `Continue on ${brandEsc} &rarr;`,
         ctaUrl: "{{action_url}}",
       });
       text = `Hi {{first_name}},\n\n{{reminder_title}}\n\n{{reminder_body}}\n\nContinue here: {{action_url}}\n${profile.footer_text}`;

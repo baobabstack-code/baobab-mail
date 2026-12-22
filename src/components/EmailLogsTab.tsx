@@ -16,6 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { repairUtf8Mojibake } from "@/lib/mojibake";
 import { PageHeader } from "./ui/Layout";
 import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "./ui/primitives";
 import StatusBadge from "./ui/StatusBadge";
@@ -772,7 +773,7 @@ export default function EmailLogsTab({
                 <div style={{ display: "flex", justifyContent: "center", background: "var(--bg-code-inset)", padding: 12, borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
                   <iframe
                     title="Email HTML preview"
-                    srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><base target="_blank" /></head><body style="margin:0;padding:12px;background:#ffffff;">${selected.html_content}</body></html>`}
+                    srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><base target="_blank" /></head><body style="margin:0;padding:12px;background:#ffffff;">${repairUtf8Mojibake(selected.html_content)}</body></html>`}
                     sandbox="allow-popups allow-popups-to-escape-sandbox"
                     referrerPolicy="no-referrer"
                     style={{
@@ -787,7 +788,7 @@ export default function EmailLogsTab({
               </div>
             ) : view === "text" && selected.text_content ? (
               <pre className="rs-code-pre" style={{ background: "var(--bg-code)", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>
-                {selected.text_content}
+                {repairUtf8Mojibake(selected.text_content)}
               </pre>
             ) : view === "headers" ? (
               <pre className="rs-code-pre" style={{ background: "var(--bg-code)", borderRadius: 10, border: "1px solid var(--border-subtle)" }}>

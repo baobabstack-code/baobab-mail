@@ -29,6 +29,7 @@ import {
   Webhook,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { repairUtf8Mojibake } from "@/lib/mojibake";
 import { site } from "@/config/site";
 import { PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
@@ -743,17 +744,19 @@ export default function InboxesTab({
       msg.inbox_address && !msg.inbox_address.startsWith("*@")
         ? msg.inbox_address
         : senderOptions[0]?.from || "";
-    const fwdSubject = msg.subject.toLowerCase().startsWith("fwd:")
-      ? msg.subject
-      : `Fwd: ${msg.subject}`;
-    const bodyText =
-      msg.text_content || (msg.html_content ? stripHtmlToText(msg.html_content) : "");
+    const cleanSubject = repairUtf8Mojibake(msg.subject);
+    const fwdSubject = cleanSubject.toLowerCase().startsWith("fwd:")
+      ? cleanSubject
+      : `Fwd: ${cleanSubject}`;
+    const bodyText = repairUtf8Mojibake(
+      msg.text_content || (msg.html_content ? stripHtmlToText(msg.html_content) : "")
+    );
     const quoted = [
       "",
       "---------- Forwarded message ----------",
       `From: ${msg.from_name ? `${msg.from_name} <${msg.from_email}>` : msg.from_email}`,
       `Date: ${new Date(msg.received_at).toLocaleString()}`,
-      `Subject: ${msg.subject}`,
+      `Subject: ${cleanSubject}`,
       `To: ${msg.inbox_address}`,
       "",
       bodyText,
@@ -1285,7 +1288,7 @@ export default function InboxesTab({
                               whiteSpace: "nowrap",
                             }}
                           >
-                            {m.subject}
+                            {repairUtf8Mojibake(m.subject)}
                           </div>
 
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginTop: 2 }}>
@@ -1299,7 +1302,7 @@ export default function InboxesTab({
                                 flex: 1,
                               }}
                             >
-                              {m.snippet || m.from_email}
+                              {repairUtf8Mojibake(m.snippet || m.from_email)}
                             </span>
                             <button
                               type="button"
@@ -1379,7 +1382,7 @@ export default function InboxesTab({
                         </Button>
                         <div style={{ minWidth: 0 }}>
                           <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.3 }}>
-                            {selectedMsg.subject}
+                            {repairUtf8Mojibake(selectedMsg.subject)}
                           </h2>
                           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6, fontSize: 12.5, color: "var(--text-secondary)" }}>
                             <span>
@@ -1521,7 +1524,7 @@ export default function InboxesTab({
                           {msg.html_content && viewMode === "html" ? (
                             <iframe
                               title={`Message ${msg.id}`}
-                              srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><base target="_blank" /><style>html,body{margin:0;padding:12px 14px;background:#ffffff;color:#18181b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;word-break:break-word;overflow-x:auto;}img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}a{cursor:pointer;}</style></head><body>${msg.html_content}</body></html>`}
+                              srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><base target="_blank" /><style>html,body{margin:0;padding:12px 14px;background:#ffffff;color:#18181b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;word-break:break-word;overflow-x:auto;}img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}a{cursor:pointer;}</style></head><body>${repairUtf8Mojibake(msg.html_content)}</body></html>`}
                               sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                               referrerPolicy="no-referrer"
                               onLoad={(e) => {
@@ -1567,7 +1570,7 @@ export default function InboxesTab({
                                 color: "var(--text-primary)",
                               }}
                             >
-                              {msg.text_content || "(empty message body)"}
+                              {repairUtf8Mojibake(msg.text_content || "(empty message body)")}
                             </pre>
                           )}
                         </div>

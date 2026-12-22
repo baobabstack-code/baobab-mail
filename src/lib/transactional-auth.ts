@@ -65,7 +65,7 @@ export async function sendPasswordResetEmail(toEmail: string, resetUrl: string):
             We received a request to reset your password. Click the button below to choose a new password. This link expires in 1 hour.
           </p>
           <a href="${safeResetUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:500;font-size:14px;">
-            Reset password →
+            Reset password &rarr;
           </a>
           <p style="font-size:12px;color:#71717a;margin-top:24px;">
             If you didn&apos;t request this, you can safely ignore this email.
@@ -100,7 +100,7 @@ export async function sendEmailVerificationEmail(toEmail: string, verifyUrl: str
             Welcome to ${safeSiteName}! Click the button below to verify your workspace email address.
           </p>
           <a href="${safeVerifyUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:500;font-size:14px;">
-            Verify email →
+            Verify email &rarr;
           </a>
         </div>
       `,
@@ -164,7 +164,7 @@ export async function sendTeamInviteEmail(
             <strong>${safeInviter}</strong> invited you to collaborate on their ${safeSiteName} workspace as a <strong>${safeRole}</strong>.
           </p>
           <a href="${safeAcceptUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:500;font-size:14px;">
-            Accept invitation →
+            Accept invitation &rarr;
           </a>
           <p style="font-size:12px;color:#71717a;margin-top:24px;">
             If you weren&apos;t expecting this invitation, you can safely ignore this email.
@@ -229,7 +229,7 @@ export function buildPaymentInvoiceEmail(params: PaymentInvoiceEmailParams): {
       ? `${baseUrl}/domains`
       : `${baseUrl}/dashboard`;
   const ctaLabel =
-    params.purpose === "domain_order" ? "Manage your domains →" : "Open your dashboard →";
+    params.purpose === "domain_order" ? "Manage your domains" : "Open your dashboard";
 
   const greetingName = params.customerName?.trim() || "there";
   const safeGreetingName = escapeHtml(greetingName);
@@ -361,7 +361,7 @@ export function buildPaymentInvoiceEmail(params: PaymentInvoiceEmailParams): {
 
           <div style="margin-top:24px;">
             <a href="${safeCtaUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">
-              ${escapeHtml(ctaLabel)}
+              ${escapeHtml(ctaLabel)} &rarr;
             </a>
           </div>
 
@@ -372,7 +372,7 @@ export function buildPaymentInvoiceEmail(params: PaymentInvoiceEmailParams): {
         </div>
       </div>
       <div style="max-width:600px;margin:14px auto 0;text-align:center;font-size:11.5px;color:#71717a;">
-        ${safeSiteName} by ${escapeHtml(site.company)} · ${escapeHtml(site.url)}
+        ${safeSiteName} by ${escapeHtml(site.company)} &middot; ${escapeHtml(site.url)}
       </div>
     </div>
   `;
@@ -453,8 +453,8 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
   const pricingUrl = `${baseUrl}/pricing`;
   const primaryUrl = params.verifyUrl || dashboardUrl;
   const primaryLabel = params.verifyUrl
-    ? "Verify email & open dashboard →"
-    : "Open your dashboard →";
+    ? "Verify email & open dashboard"
+    : "Open your dashboard";
 
   const firstName = params.name?.trim().split(/\s+/)[0] || "there";
   const safeFirstName = escapeHtml(firstName);
@@ -492,12 +492,12 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
           <p style="font-size:14.5px;line-height:1.65;color:#3f3f46;margin:0 0 22px;">
             We&apos;re glad to have you on board. Your workspace is live on our <strong>Free plan</strong> with
             <strong>3,500 emails/month</strong>, <strong>5 custom sending domains</strong>, <strong>5 custom inboxes</strong>,
-            and <strong>1,000 audience contacts</strong> — no credit card required.
+            and <strong>1,000 audience contacts</strong> &mdash; no credit card required.
           </p>
 
           <div style="margin:0 0 24px;">
             <a href="${safePrimaryUrl}" style="display:inline-block;background:#09090b;color:#ffffff;padding:12px 22px;border-radius:9px;text-decoration:none;font-weight:600;font-size:14px;">
-              ${escapeHtml(primaryLabel)}
+              ${escapeHtml(primaryLabel)} &rarr;
             </a>
           </div>
 
@@ -509,25 +509,25 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
               <tr>
                 <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">1.</td>
                 <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
-                  <a href="${safeDomainsTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Add</a> or <a href="${safeRegisterDomainUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">register a domain</a> — automated SPF, DKIM, DMARC &amp; Custom MAIL FROM across <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.za</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.com</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.io</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.dev</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.ai</code> &amp; 78+ auto-registered TLDs.
+                  <a href="${safeDomainsTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Add</a> or <a href="${safeRegisterDomainUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">register a domain</a> &mdash; automated SPF, DKIM, DMARC &amp; Custom MAIL FROM across <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.za</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.com</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.io</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.dev</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.ai</code> &amp; 78+ auto-registered TLDs.
                 </td>
               </tr>
               <tr>
                 <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">2.</td>
                 <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
-                  <a href="${safeApiKeysTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Create an API key</a> — send via REST API, zero-dependency Node.js/Python SDKs, SMTP, or our native MCP server.
+                  <a href="${safeApiKeysTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Create an API key</a> &mdash; send via REST API, zero-dependency Node.js/Python SDKs, SMTP, or our native MCP server.
                 </td>
               </tr>
               <tr>
                 <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">3.</td>
                 <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
-                  <a href="${safeInboxesTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Set up a custom domain inbox</a> — catch-all or dedicated <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">support@</code> / <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">hello@</code> 3-pane webmail.
+                  <a href="${safeInboxesTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Set up a custom domain inbox</a> &mdash; catch-all or dedicated <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">support@</code> / <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">hello@</code> 3-pane webmail.
                 </td>
               </tr>
               <tr>
                 <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">4.</td>
                 <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
-                  <a href="${safeEmailsTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Send your first email or campaign</a> — track live delivery logs, opens, clicks &amp; signed webhooks.
+                  <a href="${safeEmailsTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Send your first email or campaign</a> &mdash; track live delivery logs, opens, clicks &amp; signed webhooks.
                 </td>
               </tr>
             </table>
@@ -535,19 +535,19 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
 
           <p style="font-size:13px;line-height:1.6;color:#52525b;margin:0 0 20px;">
             <strong>Quick links:</strong>
-            <a href="${safeDocsUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">API Docs &amp; Playground</a> ·
-            <a href="${safeDnsCheckerUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Free Email DNS Checker</a> ·
+            <a href="${safeDocsUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">API Docs &amp; Playground</a> &middot;
+            <a href="${safeDnsCheckerUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Free Email DNS Checker</a> &middot;
             <a href="${safePricingUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Pricing</a>
           </p>
 
           <p style="font-size:12px;line-height:1.6;color:#71717a;margin:0;border-top:1px solid #f4f4f5;padding-top:16px;">
             Need a hand setting up DNS or migrating? Just reply to this email or write to
-            <a href="mailto:${safeSupportEmail}" style="color:#18181b;text-decoration:underline;">${safeSupportEmail}</a> — we&apos;re happy to help.
+            <a href="mailto:${safeSupportEmail}" style="color:#18181b;text-decoration:underline;">${safeSupportEmail}</a> &mdash; we&apos;re happy to help.
           </p>
         </div>
       </div>
       <div style="max-width:600px;margin:14px auto 0;text-align:center;font-size:11.5px;color:#71717a;">
-        ${safeSiteName} by ${escapeHtml(site.company)} · ${escapeHtml(site.url)}
+        ${safeSiteName} by ${escapeHtml(site.company)} &middot; ${escapeHtml(site.url)}
       </div>
     </div>
   `;
@@ -687,7 +687,7 @@ export function buildAdminPaymentNotificationEmail(params: AdminPaymentNotificat
       </table>
 
       <a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#09090b;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13.5px;font-weight:600;">
-        View in Super Admin Portal →
+        View in Super Admin Portal &rarr;
       </a>
     </div>
   </div>
