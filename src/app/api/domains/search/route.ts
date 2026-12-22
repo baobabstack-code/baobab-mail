@@ -4,6 +4,7 @@ import { cors } from "@/lib/middleware";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   ensureBlockedAdultTldsPurged,
+  ensureCompetitiveTldPricingApplied,
   ensureNameComTldCataloguePruned,
   getRegistrarProvider,
   isBlockedAdultTld,
@@ -66,7 +67,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    await Promise.all([ensureBlockedAdultTldsPurged(), ensureNameComTldCataloguePruned()]);
+    await Promise.all([
+      ensureBlockedAdultTldsPurged(),
+      ensureNameComTldCataloguePruned(),
+      ensureCompetitiveTldPricingApplied(),
+    ]);
     const pricingRes = await query(
       `SELECT id, tld, wholesale_cost, retail_register_price, retail_renew_price, retail_transfer_price,
               currency, min_years, max_years, is_privacy_available, is_active

@@ -4,6 +4,7 @@ import { cors } from "@/lib/middleware";
 import { isAfricanTld } from "@/lib/registrar/african-tlds";
 import {
   ensureBlockedAdultTldsPurged,
+  ensureCompetitiveTldPricingApplied,
   ensureNameComTldCataloguePruned,
   getRegistrarProvider,
   isBlockedAdultTld,
@@ -21,7 +22,11 @@ export async function OPTIONS() {
  */
 export async function GET() {
   try {
-    await Promise.all([ensureBlockedAdultTldsPurged(), ensureNameComTldCataloguePruned()]);
+    await Promise.all([
+      ensureBlockedAdultTldsPurged(),
+      ensureNameComTldCataloguePruned(),
+      ensureCompetitiveTldPricingApplied(),
+    ]);
     const res = await query(
       `SELECT tld, retail_register_price, retail_renew_price, retail_transfer_price,
               currency, min_years, max_years, is_privacy_available

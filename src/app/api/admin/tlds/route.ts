@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
 import {
+  MAX_SYNC_WHOLESALE_USD,
   NAMECOM_UNSUPPORTED_TLDS,
+  OVERPRICED_NICHE_TLDS,
+  computeCompetitiveRetailPrice,
   ensureBlockedAdultTldsPurged,
+  ensureCompetitiveTldPricingApplied,
   ensureNameComTldCataloguePruned,
   getRegistrarProvider,
   isBlockedAdultTld,
@@ -27,7 +31,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    await Promise.all([ensureBlockedAdultTldsPurged(), ensureNameComTldCataloguePruned()]);
+    await Promise.all([
+      ensureBlockedAdultTldsPurged(),
+      ensureNameComTldCataloguePruned(),
+      ensureCompetitiveTldPricingApplied(),
+    ]);
     const [tldsRes, ordersRes] = await Promise.all([
       query("SELECT * FROM tld_pricing ORDER BY is_active DESC, tld ASC"),
       query(
@@ -89,29 +97,41 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    // Optional action: sync wholesale costs from DomainNameAPI live/OTE TLD catalogue
+    // Optional action: sync wholesale costs from configured live registrar catalogue
     if (body.action === "sync_catalogue") {
       const provider = getRegistrarProvider();
       if (!provider.fetchTldCatalogue) {
         return cors(
           NextResponse.json(
-            { error: "TLD catalogue sync requires DomainNameAPI credentials (DNA_API_KEY + DNA_RESELLER_ID)." },
+            { error: "TLD catalogue sync requires live registrar credentials (Name.com or DomainNameAPI)." },
             { status: 400 }
           )
         );
       }
 
-      const markupMultiplier = Math.max(1.05, Number(body.markupMultiplier) || 1.25);
+      const marginOpts = {
+        percent: typeof body.percent === "number" ? body.percent : undefined,
+        minMarginUsd: typeof body.minMarginUsd === "number" ? body.minMarginUsd : undefined,
+        maxMarginUsd: typeof body.maxMarginUsd === "number" ? body.maxMarginUsd : undefined,
+      };
       const catalogue = await provider.fetchTldCatalogue(body.filterText ? String(body.filterText) : undefined);
       let synced = 0;
 
       for (const item of catalogue.slice(0, 50)) {
-        if (isBlockedAdultTld(item.tld)) continue;
-        if (provider.name === "namecom" && NAMECOM_UNSUPPORTED_TLDS.has(normalizeTld(item.tld))) continue;
-        if (typeof item.wholesaleRegister !== "number" || item.wholesaleRegister <= 0) continue;
-        const reg = Math.round(item.wholesaleRegister * markupMultiplier * 100) / 100;
-        const ren = Math.round((item.wholesaleRenew ?? item.wholesaleRegister) * markupMultiplier * 100) / 100;
-        const trn = Math.round((item.wholesaleTransfer ?? item.wholesaleRegister) * markupMultiplier * 100) / 100;
+        const normalizedTld = normalizeTld(item.tld);
+        if (isBlockedAdultTld(normalizedTld)) continue;
+        if (OVERPRICED_NICHE_TLDS.has(normalizedTld)) continue;
+        if (provider.name === "namecom" && NAMECOM_UNSUPPORTED_TLDS.has(normalizedTld)) continue;
+        if (
+          typeof item.wholesaleRegister !== "number" ||
+          item.wholesaleRegister <= 0 ||
+          item.wholesaleRegister > MAX_SYNC_WHOLESALE_USD
+        ) {
+          continue;
+        }
+        const reg = computeCompetitiveRetailPrice(item.wholesaleRegister, marginOpts);
+        const ren = computeCompetitiveRetailPrice(item.wholesaleRenew ?? item.wholesaleRegister, marginOpts);
+        const trn = computeCompetitiveRetailPrice(item.wholesaleTransfer ?? item.wholesaleRegister, marginOpts);
 
         await query(
           `INSERT INTO tld_pricing
@@ -119,9 +139,9 @@ export async function POST(request: NextRequest) {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
            ON CONFLICT (tld) DO UPDATE SET
              wholesale_cost = EXCLUDED.wholesale_cost,
-             retail_register_price = GREATEST(tld_pricing.retail_register_price, EXCLUDED.retail_register_price),
-             retail_renew_price = GREATEST(tld_pricing.retail_renew_price, EXCLUDED.retail_renew_price),
-             retail_transfer_price = GREATEST(tld_pricing.retail_transfer_price, EXCLUDED.retail_transfer_price),
+             retail_register_price = EXCLUDED.retail_register_price,
+             retail_renew_price = EXCLUDED.retail_renew_price,
+             retail_transfer_price = EXCLUDED.retail_transfer_price,
              min_years = EXCLUDED.min_years,
              max_years = EXCLUDED.max_years,
              is_privacy_available = EXCLUDED.is_privacy_available,

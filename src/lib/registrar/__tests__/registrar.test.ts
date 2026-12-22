@@ -8,7 +8,9 @@ import {
   BLOCKED_ADULT_TLDS,
   DnaRegistrarProvider,
   MockRegistrarProvider,
+  OVERPRICED_NICHE_TLDS,
   RegistrarError,
+  computeCompetitiveRetailPrice,
   isBlockedAdultTld,
   isNeverRetryErrorCode,
 } from "../index";
@@ -332,5 +334,22 @@ describe("Permanent adult-content TLD blocklist", () => {
     expect(isBlockedAdultTld("essex.com")).toBe(false);
     expect(isBlockedAdultTld("middlesex.co.za")).toBe(false);
     expect(isBlockedAdultTld("mysex.com")).toBe(false);
+  });
+});
+
+describe("Competitive capped TLD pricing formula", () => {
+  it("applies +10% margin floored at +$1.50 and capped at +$5.00", () => {
+    expect(computeCompetitiveRetailPrice(8.0)).toBe(9.5); // hits +$1.50 floor
+    expect(computeCompetitiveRetailPrice(20.0)).toBe(22.0); // +10%
+    expect(computeCompetitiveRetailPrice(45.0)).toBe(49.5); // .io +10%
+    expect(computeCompetitiveRetailPrice(92.0)).toBe(97.0); // .ai hits +$5.00 cap
+  });
+
+  it("includes the 4 ultra-overpriced niche TLDs in OVERPRICED_NICHE_TLDS", () => {
+    expect(OVERPRICED_NICHE_TLDS.has(".auto")).toBe(true);
+    expect(OVERPRICED_NICHE_TLDS.has(".audio")).toBe(true);
+    expect(OVERPRICED_NICHE_TLDS.has(".blackfriday")).toBe(true);
+    expect(OVERPRICED_NICHE_TLDS.has(".airforce")).toBe(true);
+    expect(OVERPRICED_NICHE_TLDS.has(".com")).toBe(false);
   });
 });

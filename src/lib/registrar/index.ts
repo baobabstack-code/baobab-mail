@@ -123,6 +123,127 @@ export async function ensureBlockedAdultTldsPurged(): Promise<void> {
   }
 }
 
+/**
+ * Ultra-overpriced niche TLDs hidden from the storefront by default so customers
+ * see clean, affordable developer and business domain options.
+ */
+export const OVERPRICED_NICHE_TLDS = new Set<string>([
+  ".auto",
+  ".audio",
+  ".blackfriday",
+  ".airforce",
+]);
+
+export const MAX_SYNC_WHOLESALE_USD = 120;
+
+const COMPETITIVE_PRICING_FLAG_KEY = "competitive_tld_pricing_v1";
+let competitivePricingApplied = false;
+
+/**
+ * Computes a competitive retail price from wholesale cost:
+ * +10% margin, floored at +$1.50 (covers payment fees + base profit)
+ * and capped at +$5.00 (keeps mid/high TLDs like .io and .ai affordable).
+ */
+export function computeCompetitiveRetailPrice(
+  wholesale: number,
+  opts?: { percent?: number; minMarginUsd?: number; maxMarginUsd?: number }
+): number {
+  const pct = opts?.percent ?? 0.1;
+  const minM = opts?.minMarginUsd ?? 1.5;
+  const maxM = opts?.maxMarginUsd ?? 5.0;
+  const margin = Math.min(maxM, Math.max(minM, wholesale * pct));
+  return Math.round((wholesale + margin) * 100) / 100;
+}
+
+/**
+ * Strictly one-time, idempotent repricing of existing active TLDs from the old
+ * flat 25% markup to the competitive capped margin (+10%, $1.50–$5.00), and
+ * deactivation of ultra-overpriced niche TLDs. Guarded by a `platform_settings`
+ * marker so future manual edits in `/admin` are never overwritten.
+ */
+export async function ensureCompetitiveTldPricingApplied(): Promise<void> {
+  if (competitivePricingApplied) return;
+
+  try {
+    const flagRes = await query("SELECT value FROM platform_settings WHERE key = $1 LIMIT 1", [
+      COMPETITIVE_PRICING_FLAG_KEY,
+    ]);
+    if (flagRes.rows.length > 0) {
+      competitivePricingApplied = true;
+      return;
+    }
+
+    await query(
+      `UPDATE tld_pricing
+          SET is_active = FALSE, updated_at = NOW()
+        WHERE is_active = TRUE
+          AND LOWER(tld) = ANY($1::text[])`,
+      [Array.from(OVERPRICED_NICHE_TLDS)]
+    );
+
+    const rowsRes = await query(
+      `SELECT id, wholesale_cost, retail_register_price, retail_renew_price, retail_transfer_price
+         FROM tld_pricing
+        WHERE is_active = TRUE
+          AND wholesale_cost > 0`
+    );
+
+    for (const row of rowsRes.rows as Array<{
+      id: string;
+      wholesale_cost: string | number;
+      retail_register_price: string | number;
+      retail_renew_price: string | number;
+      retail_transfer_price: string | number;
+    }>) {
+      const wholesale = Number(row.wholesale_cost);
+      const curReg = Number(row.retail_register_price);
+      const curRenew = Number(row.retail_renew_price);
+      const curTransfer = Number(row.retail_transfer_price);
+      if (!Number.isFinite(wholesale) || wholesale <= 0) continue;
+
+      const nextReg = computeCompetitiveRetailPrice(wholesale);
+
+      // Estimate renewal/transfer wholesale safely when higher than 1st-year promo cost
+      const estRenewWholesale = curRenew > wholesale * 1.2 ? curRenew / 1.25 : wholesale;
+      const rawNextRenew = computeCompetitiveRetailPrice(estRenewWholesale);
+      const nextRenew = Math.min(
+        curRenew,
+        Math.max(Math.round((estRenewWholesale + 1.5) * 100) / 100, rawNextRenew)
+      );
+
+      const estTransferWholesale = curTransfer > wholesale * 1.2 ? curTransfer / 1.25 : wholesale;
+      const rawNextTransfer = computeCompetitiveRetailPrice(estTransferWholesale);
+      const nextTransfer = Math.min(
+        curTransfer,
+        Math.max(Math.round((estTransferWholesale + 1.5) * 100) / 100, rawNextTransfer)
+      );
+
+      if (nextReg !== curReg || nextRenew !== curRenew || nextTransfer !== curTransfer) {
+        await query(
+          `UPDATE tld_pricing
+              SET retail_register_price = $2,
+                  retail_renew_price = $3,
+                  retail_transfer_price = $4,
+                  updated_at = NOW()
+            WHERE id = $1`,
+          [row.id, nextReg, nextRenew, nextTransfer]
+        );
+      }
+    }
+
+    await query(
+      `INSERT INTO platform_settings (key, value, updated_by)
+       VALUES ($1, 'true'::jsonb, 'system')
+       ON CONFLICT (key) DO NOTHING`,
+      [COMPETITIVE_PRICING_FLAG_KEY]
+    );
+
+    competitivePricingApplied = true;
+  } catch {
+    // Non-fatal in unmigrated or test environments without platform_settings
+  }
+}
+
 export function normalizeTld(tld: string): string {
   const clean = tld.trim().toLowerCase();
   return clean.startsWith(".") ? clean : `.${clean}`;

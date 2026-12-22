@@ -503,10 +503,10 @@ class ApiClient {
     return this.request("/admin/tlds", { method: "POST", body: JSON.stringify(data) });
   }
 
-  async syncAdminTldsFromDna(markupMultiplier = 1.25) {
+  async syncAdminTldsFromDna(opts?: { percent?: number; minMarginUsd?: number; maxMarginUsd?: number }) {
     return this.request("/admin/tlds", {
       method: "POST",
-      body: JSON.stringify({ action: "sync_catalogue", markupMultiplier }),
+      body: JSON.stringify({ action: "sync_catalogue", ...(opts || {}) }),
     });
   }
 

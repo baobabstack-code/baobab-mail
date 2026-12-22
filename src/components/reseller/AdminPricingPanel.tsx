@@ -153,8 +153,8 @@ export default function AdminPricingPanel({ embedded = false }: { embedded?: boo
   const handleSyncDna = async () => {
     setSyncing(true);
     try {
-      const res = await api.syncAdminTldsFromDna(1.25);
-      notify.success(`Synced ${res.synced ?? 0} TLDs from DomainNameAPI catalogue`);
+      const res = await api.syncAdminTldsFromDna();
+      notify.success(`Synced ${res.synced ?? 0} TLDs with competitive pricing (+10%, $1.50–$5 cap)`);
       load();
     } catch (err) {
       notify.error("Catalogue sync failed", errorMessage(err));
@@ -197,7 +197,7 @@ export default function AdminPricingPanel({ embedded = false }: { embedded?: boo
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {meta?.canSyncCatalogue ? (
                 <Button variant="secondary" loading={syncing} onClick={handleSyncDna}>
-                  <RefreshCw size={14} /> Sync DNA Catalogue (25% markup)
+                  <RefreshCw size={14} /> Sync Registrar Pricing (+10%, $1.50–$5 cap)
                 </Button>
               ) : null}
               <Link href="/domains" className="rs-btn rs-btn-secondary" style={{ textDecoration: "none" }}>
