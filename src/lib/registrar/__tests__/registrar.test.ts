@@ -5,9 +5,11 @@ jest.mock("@/lib/database", () => ({
 }));
 
 import {
+  BLOCKED_ADULT_TLDS,
   DnaRegistrarProvider,
   MockRegistrarProvider,
   RegistrarError,
+  isBlockedAdultTld,
   isNeverRetryErrorCode,
 } from "../index";
 
@@ -307,5 +309,28 @@ describe("DnaRegistrarProvider (DNA REST API v1 compliance)", () => {
       wholesaleRenew: 99.9,
       wholesaleTransfer: 99.9,
     });
+  });
+});
+
+describe("Permanent adult-content TLD blocklist", () => {
+  it("blocks all prohibited adult TLDs and domains case-insensitively", () => {
+    expect(BLOCKED_ADULT_TLDS.size).toBe(10);
+    for (const blocked of [".adult", ".porn", ".sex", ".sexy", ".xxx", ".cams", ".webcam", ".erotica", ".escort", ".strip"]) {
+      expect(isBlockedAdultTld(blocked)).toBe(true);
+    }
+    expect(isBlockedAdultTld("example.adult")).toBe(true);
+    expect(isBlockedAdultTld("site.PORN")).toBe(true);
+    expect(isBlockedAdultTld("test.sex")).toBe(true);
+    expect(isBlockedAdultTld("test.sex.")).toBe(true);
+  });
+
+  it("does not falsely block legitimate domains containing similar substrings", () => {
+    expect(isBlockedAdultTld(".com")).toBe(false);
+    expect(isBlockedAdultTld(".co.za")).toBe(false);
+    expect(isBlockedAdultTld(".dev")).toBe(false);
+    expect(isBlockedAdultTld(".io")).toBe(false);
+    expect(isBlockedAdultTld("essex.com")).toBe(false);
+    expect(isBlockedAdultTld("middlesex.co.za")).toBe(false);
+    expect(isBlockedAdultTld("mysex.com")).toBe(false);
   });
 });

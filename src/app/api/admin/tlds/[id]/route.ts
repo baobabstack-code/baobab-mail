@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
-import { isResellerAdmin } from "@/lib/registrar";
+import { isBlockedAdultTld, isResellerAdmin } from "@/lib/registrar";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -22,6 +22,15 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await request.json();
+
+    const existing = await query("SELECT tld FROM tld_pricing WHERE id = $1 LIMIT 1", [id]);
+    const existingTld = (existing.rows[0] as { tld?: string } | undefined)?.tld;
+    if (existingTld && isBlockedAdultTld(existingTld)) {
+      await query("DELETE FROM tld_pricing WHERE id = $1", [id]);
+      return cors(
+        NextResponse.json({ error: "Adult-content TLDs are permanently blocked." }, { status: 400 })
+      );
+    }
 
     const upd = await query(
       `UPDATE tld_pricing

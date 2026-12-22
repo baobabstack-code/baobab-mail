@@ -77,6 +77,52 @@ export async function ensureNameComTldCataloguePruned(): Promise<void> {
   }
 }
 
+/**
+ * Permanently prohibited adult-content TLDs across the entire Baobab Mail platform
+ * (storefront, search, checkout, admin sync/manual upsert, and sending domains).
+ */
+export const BLOCKED_ADULT_TLDS = new Set<string>([
+  ".adult",
+  ".porn",
+  ".sex",
+  ".sexy",
+  ".xxx",
+  ".cams",
+  ".webcam",
+  ".erotica",
+  ".escort",
+  ".strip",
+]);
+
+let adultTldsPurged = false;
+
+export function isBlockedAdultTld(tldOrDomain: string): boolean {
+  const normalized = (tldOrDomain || "").trim().toLowerCase().replace(/\.+$/, "");
+  if (!normalized) return false;
+  const withLeadingDot = normalized.startsWith(".") ? normalized : `.${normalized}`;
+  if (BLOCKED_ADULT_TLDS.has(withLeadingDot)) return true;
+  for (const blocked of BLOCKED_ADULT_TLDS) {
+    if (normalized.endsWith(blocked)) return true;
+  }
+  return false;
+}
+
+/**
+ * Deletes any adult-content TLDs from `tld_pricing` once per cold start so they
+ * can never appear on the storefront or in the admin panel.
+ */
+export async function ensureBlockedAdultTldsPurged(): Promise<void> {
+  if (adultTldsPurged) return;
+  try {
+    await query("DELETE FROM tld_pricing WHERE LOWER(tld) = ANY($1::text[])", [
+      Array.from(BLOCKED_ADULT_TLDS),
+    ]);
+    adultTldsPurged = true;
+  } catch {
+    // Non-fatal in unmigrated or test environments
+  }
+}
+
 export function normalizeTld(tld: string): string {
   const clean = tld.trim().toLowerCase();
   return clean.startsWith(".") ? clean : `.${clean}`;

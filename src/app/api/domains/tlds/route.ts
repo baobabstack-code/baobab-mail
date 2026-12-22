@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { cors } from "@/lib/middleware";
 import { isAfricanTld } from "@/lib/registrar/african-tlds";
-import { ensureNameComTldCataloguePruned, getRegistrarProvider } from "@/lib/registrar";
+import {
+  ensureBlockedAdultTldsPurged,
+  ensureNameComTldCataloguePruned,
+  getRegistrarProvider,
+  isBlockedAdultTld,
+} from "@/lib/registrar";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +21,7 @@ export async function OPTIONS() {
  */
 export async function GET() {
   try {
-    await ensureNameComTldCataloguePruned();
+    await Promise.all([ensureBlockedAdultTldsPurged(), ensureNameComTldCataloguePruned()]);
     const res = await query(
       `SELECT tld, retail_register_price, retail_renew_price, retail_transfer_price,
               currency, min_years, max_years, is_privacy_available
@@ -45,17 +50,19 @@ export async function GET() {
       min_years: number;
       max_years: number;
       is_privacy_available: boolean;
-    }>).map((r) => ({
-      tld: r.tld,
-      retail_register_price: Number(r.retail_register_price),
-      retail_renew_price: Number(r.retail_renew_price),
-      retail_transfer_price: Number(r.retail_transfer_price),
-      currency: r.currency || "USD",
-      min_years: Number(r.min_years || 1),
-      max_years: Number(r.max_years || 10),
-      is_privacy_available: Boolean(r.is_privacy_available),
-      is_african: isAfricanTld(r.tld),
-    }));
+    }>)
+      .filter((r) => !isBlockedAdultTld(r.tld))
+      .map((r) => ({
+        tld: r.tld,
+        retail_register_price: Number(r.retail_register_price),
+        retail_renew_price: Number(r.retail_renew_price),
+        retail_transfer_price: Number(r.retail_transfer_price),
+        currency: r.currency || "USD",
+        min_years: Number(r.min_years || 1),
+        max_years: Number(r.max_years || 10),
+        is_privacy_available: Boolean(r.is_privacy_available),
+        is_african: isAfricanTld(r.tld),
+      }));
 
     const registrar = getRegistrarProvider();
 

@@ -3,8 +3,10 @@ import { query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
 import {
   NAMECOM_UNSUPPORTED_TLDS,
+  ensureBlockedAdultTldsPurged,
   ensureNameComTldCataloguePruned,
   getRegistrarProvider,
+  isBlockedAdultTld,
   isResellerAdmin,
   normalizeTld,
 } from "@/lib/registrar";
@@ -25,7 +27,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    await ensureNameComTldCataloguePruned();
+    await Promise.all([ensureBlockedAdultTldsPurged(), ensureNameComTldCataloguePruned()]);
     const [tldsRes, ordersRes] = await Promise.all([
       query("SELECT * FROM tld_pricing ORDER BY is_active DESC, tld ASC"),
       query(
@@ -62,7 +64,7 @@ export async function GET(request: NextRequest) {
           provider: provider.name,
           mode: provider.mode,
           canSyncCatalogue: typeof provider.fetchTldCatalogue === "function",
-          tlds: tldsRes.rows,
+          tlds: (tldsRes.rows as Array<{ tld: string }>).filter((row) => !isBlockedAdultTld(row.tld)),
           recentOrders: ordersRes.rows,
         },
       })
@@ -104,6 +106,7 @@ export async function POST(request: NextRequest) {
       let synced = 0;
 
       for (const item of catalogue.slice(0, 50)) {
+        if (isBlockedAdultTld(item.tld)) continue;
         if (provider.name === "namecom" && NAMECOM_UNSUPPORTED_TLDS.has(normalizeTld(item.tld))) continue;
         if (typeof item.wholesaleRegister !== "number" || item.wholesaleRegister <= 0) continue;
         const reg = Math.round(item.wholesaleRegister * markupMultiplier * 100) / 100;
@@ -144,6 +147,9 @@ export async function POST(request: NextRequest) {
     const tld = normalizeTld(String(body.tld || ""));
     if (!/^\.[a-z0-9-]+(\.[a-z0-9-]+)?$/.test(tld)) {
       return cors(NextResponse.json({ error: "Enter a valid TLD such as .com or .co.zw" }, { status: 400 }));
+    }
+    if (isBlockedAdultTld(tld)) {
+      return cors(NextResponse.json({ error: "Adult-content TLDs are permanently blocked." }, { status: 400 }));
     }
 
     const wholesale_cost = Number(body.wholesale_cost);

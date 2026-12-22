@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { cors } from "@/lib/middleware";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { ensureNameComTldCataloguePruned, getRegistrarProvider, normalizeTld } from "@/lib/registrar";
+import {
+  ensureBlockedAdultTldsPurged,
+  ensureNameComTldCataloguePruned,
+  getRegistrarProvider,
+  isBlockedAdultTld,
+  normalizeTld,
+} from "@/lib/registrar";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -42,6 +48,15 @@ export async function GET(request: NextRequest) {
     const q = request.nextUrl.searchParams.get("q") || "";
     const { sld, requestedTld } = sanitizeLabel(q);
 
+    if (requestedTld && isBlockedAdultTld(requestedTld)) {
+      return cors(
+        NextResponse.json(
+          { error: "Adult-content domains are not permitted on Baobab Mail." },
+          { status: 400 }
+        )
+      );
+    }
+
     if (!sld || sld.length < 2 || sld.length > 63 || sld.startsWith("-") || sld.endsWith("-")) {
       return cors(
         NextResponse.json(
@@ -51,7 +66,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    await ensureNameComTldCataloguePruned();
+    await Promise.all([ensureBlockedAdultTldsPurged(), ensureNameComTldCataloguePruned()]);
     const pricingRes = await query(
       `SELECT id, tld, wholesale_cost, retail_register_price, retail_renew_price, retail_transfer_price,
               currency, min_years, max_years, is_privacy_available, is_active
@@ -76,7 +91,7 @@ export async function GET(request: NextRequest) {
         END, tld ASC`
     );
 
-    const activeTlds = pricingRes.rows as Array<{
+    const activeTlds = (pricingRes.rows as Array<{
       id: string;
       tld: string;
       wholesale_cost: string;
@@ -87,7 +102,7 @@ export async function GET(request: NextRequest) {
       min_years: number;
       max_years: number;
       is_privacy_available: boolean;
-    }>;
+    }>).filter((row) => !isBlockedAdultTld(row.tld));
 
     if (activeTlds.length === 0) {
       return cors(

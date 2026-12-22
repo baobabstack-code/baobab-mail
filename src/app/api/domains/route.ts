@@ -4,6 +4,7 @@ import { resolveRequestAuth, cors } from "@/lib/middleware";
 import { addDomain, getUserDomains } from "@/lib/domains";
 import { ensureDefaultInboxForDomain } from "@/lib/inboxes";
 import { assertCanAddDomain, QuotaExceededError } from "@/lib/plans";
+import { isBlockedAdultTld } from "@/lib/registrar";
 
 const addDomainSchema = z.object({
   domain: z.string().min(1, "Domain is required"),
@@ -61,6 +62,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validatedData = addDomainSchema.parse(body);
     const { domain } = validatedData;
+
+    if (isBlockedAdultTld(domain)) {
+      return cors(
+        NextResponse.json(
+          { error: "Adult-content domains are not permitted on Baobab Mail." },
+          { status: 400 }
+        )
+      );
+    }
 
     try {
       await assertCanAddDomain(auth.userId, domain);

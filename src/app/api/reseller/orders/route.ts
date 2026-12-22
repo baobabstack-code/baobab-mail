@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db, query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
-import { extractTld, getRegistrarProvider } from "@/lib/registrar";
+import { extractTld, getRegistrarProvider, isBlockedAdultTld } from "@/lib/registrar";
 import { site } from "@/config/site";
 
 export async function OPTIONS() {
@@ -76,6 +76,15 @@ export async function POST(request: NextRequest) {
     if (rawItems.length === 0 || rawItems.length > 20) {
       return cors(
         NextResponse.json({ error: "Provide between 1 and 20 domains in your order." }, { status: 400 })
+      );
+    }
+
+    if (rawItems.some((it) => isBlockedAdultTld(String(it.domainName || "")))) {
+      return cors(
+        NextResponse.json(
+          { error: "Adult-content domains are not permitted on Baobab Mail." },
+          { status: 400 }
+        )
       );
     }
 
