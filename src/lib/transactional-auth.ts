@@ -509,7 +509,7 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
               <tr>
                 <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">1.</td>
                 <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
-                  <a href="${safeDomainsTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Add</a> or <a href="${safeRegisterDomainUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">register a domain</a> &mdash; automated SPF, DKIM, DMARC &amp; Custom MAIL FROM across <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.za</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.com</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.io</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.dev</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.ai</code> &amp; 78+ auto-registered TLDs.
+                  <a href="${safeDomainsTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Add</a> or <a href="${safeRegisterDomainUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">register a domain</a> &mdash; automated SPF, DKIM, DMARC &amp; Custom MAIL FROM across <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.za</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.com</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.io</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.dev</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.ai</code> &amp; 70+ auto-registered TLDs.
                 </td>
               </tr>
               <tr>
@@ -560,7 +560,7 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
     `${primaryLabel.replace(" →", "")}: ${primaryUrl}`,
     "",
     "4 Steps to Get Started:",
-    `1. Add (${domainsTabUrl}) or register a domain (${registerDomainUrl}) — automated SPF, DKIM, DMARC & Custom MAIL FROM across .co.za, .com, .io, .dev, .ai & 78+ auto-registered TLDs.`,
+    `1. Add (${domainsTabUrl}) or register a domain (${registerDomainUrl}) — automated SPF, DKIM, DMARC & Custom MAIL FROM across .co.za, .com, .io, .dev, .ai & 70+ auto-registered TLDs.`,
     `2. Create an API key (${apiKeysTabUrl}) — send via REST API, Node.js/Python SDKs, SMTP, or our native MCP server.`,
     `3. Set up a custom domain inbox (${inboxesTabUrl}) — catch-all or dedicated support@ / hello@ 3-pane webmail.`,
     `4. Send your first email or campaign (${emailsTabUrl}) — track live delivery logs, opens, clicks & signed webhooks.`,

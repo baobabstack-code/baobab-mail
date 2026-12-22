@@ -14,6 +14,7 @@ import {
 import { site } from "@/config/site";
 import { getEffectivePlans } from "@/lib/plans";
 import { calculateCheckoutFees, getCheckoutFeeConfig } from "@/lib/checkout-fees";
+import { getPlatformSettings } from "@/lib/admin-portal";
 
 export const dynamic = "force-dynamic";
 
@@ -35,12 +36,17 @@ export async function OPTIONS() {
 }
 
 export async function GET() {
-  const fees = await getCheckoutFeeConfig();
+  const [fees, settings] = await Promise.all([
+    getCheckoutFeeConfig(),
+    getPlatformSettings().catch(() => null),
+  ]);
+  const paused = settings?.pesepay_enabled === false;
   return cors(
     NextResponse.json({
       success: true,
       data: {
-        configured: isPesepayConfigured(),
+        configured: isPesepayConfigured() && !paused,
+        paused,
         sandbox: process.env.PESEPAY_SANDBOX === "true",
         fees,
       },
@@ -55,6 +61,16 @@ export async function POST(request: NextRequest) {
   const auth = await resolveRequestAuth(request);
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
+  }
+
+  const settings = await getPlatformSettings().catch(() => null);
+  if (settings?.pesepay_enabled === false) {
+    return cors(
+      NextResponse.json(
+        { error: "Online checkout is temporarily paused by platform administration. Please try again shortly." },
+        { status: 503 }
+      )
+    );
   }
 
   if (!isPesepayConfigured()) {

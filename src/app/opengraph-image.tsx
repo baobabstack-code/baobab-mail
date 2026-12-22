@@ -125,7 +125,7 @@ export default function OpenGraphImage() {
             <div style={{ display: "flex", color: "#a1a1aa" }}>API, custom inboxes &amp; domains.</div>
           </div>
           <div style={{ display: "flex", fontSize: 24, lineHeight: 1.45, color: "#d4d4d8" }}>
-            107-endpoint REST API, zero-dependency JS &amp; Python SDKs, SMTP, MCP server, 3-pane domain inboxes, scheduled campaigns &amp; 83 auto-registered TLDs.
+            107-endpoint REST API, zero-dependency JS &amp; Python SDKs, SMTP, MCP server, 3-pane domain inboxes, scheduled campaigns &amp; 76 auto-registered TLDs.
           </div>
         </div>
 

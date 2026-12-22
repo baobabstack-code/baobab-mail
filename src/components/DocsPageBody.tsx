@@ -180,16 +180,16 @@ const ENDPOINTS = [
     method: "GET",
     path: "/api/domains/search?q=baobabcloud",
     title: "Domain Reseller search (Beta)",
-    summary: "Public live ICANN domain availability & pricing lookup across active TLDs powered by DomainNameAPI.",
+    summary: "Public live ICANN domain availability & pricing lookup across active TLDs powered by Name.com.",
     body: {
       query: "baobabcloud",
     },
     response: {
       success: true,
       data: {
-        provider: "dna",
+        provider: "namecom",
         mode: "live",
-        results: [{ domainName: "baobabcloud.com", status: "AVAILABLE", registerPrice: 14.99, renewPrice: 15.99 }],
+        results: [{ domainName: "baobabcloud.com", status: "AVAILABLE", registerPrice: 13.49, renewPrice: 14.49 }],
       },
     },
   },
@@ -242,7 +242,7 @@ export default function DocsPageBody() {
               {site.name} API Reference
             </h1>
             <p className="rs-lead">
-              Modern transactional REST API, domain-linked inbound email, DomainNameAPI reseller endpoints, and SMTP relay. Authenticate with a <code className="rs-mono">bm_...</code>{" "}
+              Modern transactional REST API, domain-linked inbound email, Name.com reseller endpoints, and SMTP relay. Authenticate with a <code className="rs-mono">bm_...</code>{" "}
               Bearer token from your dashboard or test live inside Swagger UI.
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>

@@ -80,8 +80,9 @@ export default function PrivacyPage() {
                 {site.name} uses trusted cloud subprocessors strictly to deliver the service: <strong>Vercel</strong>{" "}
                 (application hosting), <strong>Neon PostgreSQL</strong> (encrypted database storage),{" "}
                 <strong>Amazon Web Services (SES &amp; SNS)</strong> (email transport and delivery events),{" "}
-                <strong>DomainNameAPI</strong> (ICANN domain registrar operations when you purchase domains), and{" "}
-                <strong>Stripe</strong> (payment processing when billing is enabled). We never sell your data or your
+                <strong>Name.com</strong> (ICANN domain registrar operations when you purchase domains), and{" "}
+                <strong>Pesepay</strong> (payment processing for EcoCash, InnBucks, O&apos;mari, Zimswitch, Visa, and
+                Mastercard). We never sell your data or your
                 recipients&apos; email addresses to third parties.
               </p>
             </div>

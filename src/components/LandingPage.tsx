@@ -257,7 +257,7 @@ const FEATURES = [
     icon: <Globe size={18} />,
     title: "African & Global Domain Storefront",
     description:
-      "Register .co.zw, .co.za, .africa, .co.ke, .com.ng, .com, and 29+ TLDs with instant automated SPF, 2048-bit DKIM, and DMARC provisioning.",
+      "Register .co.za, .com, .io, .dev, .ai, .app, and 70+ TLDs with instant automated SPF, 2048-bit DKIM, and DMARC provisioning.",
   },
   {
     icon: <FileCode2 size={18} />,
@@ -296,7 +296,7 @@ const PLAN_HIGHLIGHTS = [
   { feature: "API, SDKs, SMTP & MCP", detail: "OpenAPI 3.0.3 REST API, SMTP relay, JS/TS & Python SDKs, Interactive Playground, and MCP Server" },
   { feature: "Custom Inboxes & Apps", detail: "Two-way domain webmail, auto-forwarding, auto-reply, plus 3-step Gmail/Apple Mail/Outlook setup" },
   { feature: "Campaigns & Audiences", detail: "Live preview composer, test sends, scheduled launches, CSV import, and open/click funnel analytics" },
-  { feature: "Domains & DNS", detail: "Register 29+ African & global TLDs (.co.zw, .co.za, .africa, .com) with automated SPF, DKIM & DMARC" },
+  { feature: "Domains & DNS", detail: "Register 75+ global & African TLDs (.co.za, .com, .io, .dev, .ai) with automated SPF, DKIM & DMARC" },
   { feature: "Security & Deliverability", detail: "Custom MAIL FROM, enforced TLS, reputation circuit breakers, GitHub/Google OAuth & Team Invites" },
   { feature: "Flexible Payments", detail: "Pay in-app via EcoCash, InnBucks, O'mari, Visa, Mastercard & Zimswitch — Pro $15/mo, Scale $49/mo" },
 ];
@@ -958,9 +958,9 @@ export default function LandingPage() {
                   African &amp; Global Domains — Email-Ready in Minutes
                 </h2>
                 <p style={{ margin: "6px 0 0", color: "var(--text-secondary)", fontSize: 13.5 }}>
-                  Search and register <code className="rs-mono">.co.zw</code>, <code className="rs-mono">.co.za</code>,{" "}
-                  <code className="rs-mono">.africa</code>, <code className="rs-mono">.co.ke</code>,{" "}
-                  <code className="rs-mono">.com.ng</code>, and <code className="rs-mono">.com</code> domains with
+                  Search and register <code className="rs-mono">.co.za</code>, <code className="rs-mono">.com</code>,{" "}
+                  <code className="rs-mono">.io</code>, <code className="rs-mono">.dev</code>,{" "}
+                  <code className="rs-mono">.ai</code>, and <code className="rs-mono">.app</code> domains with
                   EcoCash, InnBucks, Visa, or Mastercard — auto-configured for SPF, DKIM &amp; DMARC.
                 </p>
               </div>

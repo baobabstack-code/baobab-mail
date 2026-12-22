@@ -8,8 +8,19 @@ import {
   verifySnsMessageSignature,
 } from "@/lib/ses-events";
 import { buildWelcomeAccountEmail, escapeHtml } from "@/lib/transactional-auth";
+import { AccountSuspendedError } from "@/lib/auth";
 
 describe("Security hardening helpers", () => {
+  describe("AccountSuspendedError", () => {
+    it("is an Error subclass with a clear support contact message", () => {
+      const err = new AccountSuspendedError();
+      expect(err).toBeInstanceOf(Error);
+      expect(err.name).toBe("AccountSuspendedError");
+      expect(err.message).toMatch(/suspended/i);
+      expect(err.message).toContain("support@baobabmail.dev");
+    });
+  });
+
   describe("escapeHtml", () => {
     it("escapes script tags, quotes, and ampersands", () => {
       const payload = `<img src=x onerror="alert('xss')">&"`;
@@ -29,6 +40,7 @@ describe("Security hardening helpers", () => {
       expect(mail.subject).toContain("Welcome to Baobab Mail");
       expect(mail.html).toContain("Thank you for joining Baobab Mail");
       expect(mail.html).toContain("3,500 emails/month");
+      expect(mail.html).toContain("70+ auto-registered TLDs");
       expect(mail.html).toContain("Verify email &amp; open dashboard");
       expect(mail.html).toContain("/?tab=domains");
       expect(mail.html).toContain("/?tab=api-keys");
@@ -37,6 +49,7 @@ describe("Security hardening helpers", () => {
       expect(mail.html).not.toContain("<b>Nyasha</b>");
       expect(mail.html).toContain("&lt;b&gt;Nyasha&lt;/b&gt;");
       expect(mail.text).toContain("https://baobabmail.dev/verify-email?token=abc");
+      expect(mail.text).toContain("70+ auto-registered TLDs");
     });
   });
 

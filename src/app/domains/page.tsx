@@ -5,7 +5,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import { DEFAULT_OG_IMAGES, buildBreadcrumbJsonLd } from "@/lib/seo";
 
 const title = "Domain Search & Registration — .co.za, .com, .io, .dev, .ai";
-const description = `Search and register 83 auto-registrable ICANN domains including .co.za, .com, .io, .dev, and .ai with instant email DNS setup on ${site.name}.`;
+const description = `Search and register 76 auto-registrable ICANN domains including .co.za, .com, .io, .dev, and .ai with instant email DNS setup on ${site.name}.`;
 
 export const metadata: Metadata = {
   title,

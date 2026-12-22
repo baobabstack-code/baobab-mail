@@ -6,6 +6,7 @@ import {
   isOAuthProvider,
 } from "@/lib/oauth";
 import { site } from "@/config/site";
+import { getPlatformSettings } from "@/lib/admin-portal";
 
 export async function GET(
   request: NextRequest,
@@ -17,10 +18,20 @@ export async function GET(
   }
 
   const enabled = getEnabledOAuthProviders();
-  if (!enabled[provider]) {
+  const settings = await getPlatformSettings().catch(() => null);
+  const toggleEnabled =
+    provider === "github"
+      ? settings?.github_oauth_enabled !== false
+      : settings?.google_oauth_enabled !== false;
+
+  if (!enabled[provider] || !toggleEnabled) {
     const base = (process.env.NEXTAUTH_URL || request.nextUrl.origin || site.url).replace(/\/$/, "");
+    const label = provider === "github" ? "GitHub" : "Google";
+    const msg = !enabled[provider]
+      ? `${label} sign-in is not configured yet.`
+      : `${label} sign-in is currently paused by platform administration.`;
     return NextResponse.redirect(
-      `${base}/login?oauth_error=${encodeURIComponent(`${provider} sign-in is not configured yet.`)}`
+      `${base}/login?oauth_error=${encodeURIComponent(msg)}`
     );
   }
 

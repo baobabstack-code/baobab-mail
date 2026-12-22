@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
     const totalAmount =
       Math.round(resolvedItems.reduce((sum, it) => sum + it.price, 0) * 100) / 100;
     const idempotencyKey = `ord-${crypto.randomUUID()}`;
-    const providerMode = provider.name === "dna" ? `dna-${provider.mode}` : "mock";
+    const providerMode = provider.name === "mock" ? "mock" : `${provider.name}-${provider.mode}`;
 
     const client = await db.connect();
     let orderRow: Record<string, unknown>;

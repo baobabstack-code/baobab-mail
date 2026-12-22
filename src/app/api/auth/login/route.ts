@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { authenticateUser, generateJWT } from "@/lib/auth";
+import { authenticateUser, AccountSuspendedError, generateJWT } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 const loginSchema = z.object({
@@ -48,6 +48,12 @@ export async function POST(request: NextRequest) {
       },
     }));
   } catch (error: unknown) {
+    if (error instanceof AccountSuspendedError) {
+      return cors(NextResponse.json(
+        { error: error.message },
+        { status: 403 }
+      ));
+    }
     const errorObj = error as { errors?: unknown; message?: string };
     if (errorObj.errors || errorObj.message?.includes('validation') || errorObj.message?.includes('parse')) {
       return cors(NextResponse.json(

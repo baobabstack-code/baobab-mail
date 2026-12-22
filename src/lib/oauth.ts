@@ -4,6 +4,7 @@ import { query } from "./database";
 import { isSuperAdminEmail } from "./superadmin";
 import { isDisposableEmail } from "./reputation-guard";
 import { sendWelcomeAccountEmail } from "./transactional-auth";
+import { getPlatformSettings } from "./admin-portal";
 
 export type OAuthProvider = "github" | "google";
 
@@ -173,20 +174,32 @@ export async function findOrCreateOAuthUser(
   name: string
 ): Promise<{ token: string; userId: string }> {
   const cleanEmail = email.trim().toLowerCase();
-  if (isDisposableEmail(cleanEmail)) {
+  const settings = await getPlatformSettings().catch(() => null);
+  const superAdmin = isSuperAdminEmail(cleanEmail);
+
+  if (!superAdmin && (!settings || settings.block_disposable_signups !== false) && isDisposableEmail(cleanEmail)) {
     throw new Error("Disposable email addresses are not permitted");
   }
 
-  const existing = await query("SELECT id, email, name FROM users WHERE LOWER(email) = $1 LIMIT 1", [
-    cleanEmail,
-  ]);
-  const superAdmin = isSuperAdminEmail(cleanEmail);
+  const existing = await query(
+    "SELECT id, email, name, COALESCE(is_suspended, FALSE) AS is_suspended FROM users WHERE LOWER(email) = $1 LIMIT 1",
+    [cleanEmail]
+  );
 
   if (existing.rows.length > 0) {
-    const u = existing.rows[0] as { id: string; email: string; name?: string | null };
+    const u = existing.rows[0] as { id: string; email: string; name?: string | null; is_suspended?: boolean };
+    if (!superAdmin && u.is_suspended) {
+      throw new Error(
+        "Your account has been suspended by platform administration. Please contact support@baobabmail.dev."
+      );
+    }
     await query("UPDATE users SET email_verified = TRUE WHERE id = $1", [u.id]).catch(() => {});
     const token = generateJWT({ id: u.id, email: u.email, name: u.name || name });
     return { token, userId: u.id };
+  }
+
+  if (!superAdmin && settings && settings.signups_enabled === false) {
+    throw new Error("New account signups are currently paused by platform administration.");
   }
 
   const randomPassword = crypto.randomBytes(32).toString("hex");

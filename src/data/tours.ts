@@ -339,7 +339,7 @@ export const FEATURE_TOURS: Record<string, TourDefinition> = {
         placement: "bottom",
         section: "Domain Store",
         title: "Register Global & African Domains",
-        body: "Search live ICANN & African ccTLD availability (.com, .dev, .io, .co.zw, .co.za) powered by Name.com Core API v1.",
+        body: "Search live ICANN & African ccTLD availability (.com, .dev, .io, .ai, .co.za) powered by Name.com Core API v1.",
         tip: "Domains registered here can be verified for sending in a single click.",
         icon: "store",
       },

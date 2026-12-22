@@ -2,8 +2,18 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { query } from "./database";
 import type { User } from "./database";
+import { isSuperAdminEmail } from "./superadmin";
 
 const JWT_SECRET = process.env.NEXTAUTH_SECRET!;
+
+export class AccountSuspendedError extends Error {
+  constructor(
+    message = "Your account has been suspended by platform administration. Please contact support@baobabmail.dev."
+  ) {
+    super(message);
+    this.name = "AccountSuspendedError";
+  }
+}
 
 export interface AuthUser {
   id: string;
@@ -78,8 +88,8 @@ export async function authenticateUser(
   password: string
 ): Promise<AuthUser | null> {
   try {
-    const result = await query("SELECT * FROM users WHERE email = $1 LIMIT 1", [
-      email,
+    const result = await query("SELECT * FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1", [
+      email.trim(),
     ]);
 
     if (result.rows.length === 0) {
@@ -92,12 +102,19 @@ export async function authenticateUser(
       return null;
     }
 
+    if (user.is_suspended && !isSuperAdminEmail(user.email)) {
+      throw new AccountSuspendedError();
+    }
+
     return {
       id: user.id,
       email: user.email,
       name: user.name,
     };
   } catch (error) {
+    if (error instanceof AccountSuspendedError) {
+      throw error;
+    }
     console.error("Authentication error:", error);
     return null;
   }

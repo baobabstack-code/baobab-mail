@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cors } from "@/lib/middleware";
 import { getEffectivePlans } from "@/lib/plans";
+import { getPlatformSettings } from "@/lib/admin-portal";
 
 export const dynamic = "force-dynamic";
 
@@ -11,15 +12,24 @@ export async function OPTIONS() {
 /**
  * GET /api/plans
  * Public endpoint returning live platform plan pricing, email quotas, domain/inbox limits,
- * and retention windows directly from PostgreSQL (platform_settings).
+ * retention windows, and active maintenance banner directly from PostgreSQL (platform_settings).
  */
 export async function GET() {
   try {
-    const plans = await getEffectivePlans();
+    const [plans, settings] = await Promise.all([
+      getEffectivePlans(),
+      getPlatformSettings().catch(() => null),
+    ]);
     return cors(
       NextResponse.json({
         success: true,
-        data: { plans },
+        data: {
+          plans,
+          maintenance: {
+            enabled: Boolean(settings?.maintenance_mode),
+            banner: settings?.maintenance_banner || "",
+          },
+        },
       })
     );
   } catch (error) {

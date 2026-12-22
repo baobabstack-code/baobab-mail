@@ -385,7 +385,7 @@ export default function DomainStorefrontBody() {
                   type="text"
                   className="rs-input rs-input-with-left"
                   style={{ height: 44, fontSize: 15 }}
-                  placeholder="Search domains (e.g. mybrand or acme.co.zw)"
+                  placeholder="Search domains (e.g. mybrand or acme.co.za)"
                   value={queryText}
                   onChange={(e) => setQueryText(e.target.value)}
                 />
@@ -777,13 +777,19 @@ export default function DomainStorefrontBody() {
               if (fb && fb.taxUsd > 0) feeNotes.push(`${fb.taxLabel}: $${fb.taxUsd.toFixed(2)}`);
               if (fb?.pesepayCustomerPaysFee) feeNotes.push("gateway fee added on method selection");
 
+              const modeLabel = pendingOrder.providerMode.endsWith("-live")
+                ? "Live ICANN registry"
+                : pendingOrder.providerMode.endsWith("-dev") || pendingOrder.providerMode.endsWith("-ote")
+                ? "Test registry"
+                : "Sandbox mode";
+
               return (
                 <>
                   <Alert intent="info" title="Pending Order Ready for Payment">
                     Order <code>{pendingOrder.orderId.slice(0, 8)}</code> · Total{" "}
                     <strong>${payable.toFixed(2)} USD</strong>
                     {hasFees ? ` (incl. ${feeNotes.join(", ")})` : fb?.pesepayCustomerPaysFee ? " (+ gateway fee on selection)" : ""}{" "}
-                    · {pendingOrder.providerMode} mode.
+                    · {modeLabel}.
                   </Alert>
                   {pendingOrder.sandboxCheckoutEnabled ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

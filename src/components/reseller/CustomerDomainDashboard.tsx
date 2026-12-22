@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CalendarClock,
+  CreditCard,
   Globe,
   Lock,
+  Mail,
   Plus,
   RefreshCw,
   Server,
@@ -60,6 +63,7 @@ function daysUntil(dateIso: string): number {
 export default function CustomerDomainDashboard() {
   const { user, loading: authLoading } = useAuth();
   const notify = useNotify();
+  const router = useRouter();
 
   const [domains, setDomains] = useState<RegisteredDomain[]>([]);
   const [orders, setOrders] = useState<ResellerOrder[]>([]);
@@ -76,9 +80,9 @@ export default function CustomerDomainDashboard() {
   const [renewTarget, setRenewTarget] = useState<RegisteredDomain | null>(null);
   const [renewYears, setRenewYears] = useState(1);
   const [renewing, setRenewing] = useState(false);
-  const [renewCheckout, setRenewCheckout] = useState<{
+  const [orderCheckout, setOrderCheckout] = useState<{
     orderId: string;
-    domainName: string;
+    title: string;
     totalAmount: number;
   } | null>(null);
 
@@ -196,9 +200,9 @@ export default function CustomerDomainDashboard() {
       }
       if (data?.order?.id) {
         setRenewTarget(null);
-        setRenewCheckout({
+        setOrderCheckout({
           orderId: data.order.id,
-          domainName: renewTarget.domain_name,
+          title: `Renew ${renewTarget.domain_name}`,
           totalAmount: Number(data.totalAmount ?? data.order.total_amount ?? 0),
         });
         loadData();
@@ -211,6 +215,28 @@ export default function CustomerDomainDashboard() {
       notify.error("Renewal failed", errorMessage(err));
     } finally {
       setRenewing(false);
+    }
+  };
+
+  const handleConnectEmail = async (dom: RegisteredDomain) => {
+    setBusyId(`${dom.id}:email`);
+    try {
+      await api.addDomain(dom.domain_name);
+      notify.success(
+        "Connected to Baobab Mail",
+        `${dom.domain_name} is ready for DNS verification and custom inboxes.`
+      );
+      router.push("/?tab=domains");
+    } catch (err) {
+      const msg = errorMessage(err);
+      if (/already exists|already added|duplicate/i.test(msg)) {
+        notify.info("Already connected", `${dom.domain_name} is already in your sending domains.`);
+        router.push("/?tab=domains");
+      } else {
+        notify.error("Could not connect domain", msg);
+      }
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -395,6 +421,16 @@ export default function CustomerDomainDashboard() {
                               </td>
                               <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                                 <div style={{ display: "inline-flex", gap: 6 }}>
+                                  {dom.status === "active" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      loading={busyId === `${dom.id}:email`}
+                                      onClick={() => void handleConnectEmail(dom)}
+                                    >
+                                      <Mail size={13} /> Use for Email
+                                    </Button>
+                                  ) : null}
                                   <Button size="sm" variant="secondary" onClick={() => openNsModal(dom)}>
                                     <Server size={13} /> Nameservers
                                   </Button>
@@ -473,19 +509,36 @@ export default function CustomerDomainDashboard() {
                               </td>
                               <td style={{ fontWeight: 600 }}>${Number(ord.total_amount).toFixed(2)}</td>
                               <td>
-                                <Badge tone={ord.payment_status === "paid" ? "success" : "warning"}>
-                                  {ord.payment_status}
-                                </Badge>
+                                <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                                  <Badge tone={ord.payment_status === "paid" ? "success" : "warning"}>
+                                    {ord.payment_status}
+                                  </Badge>
+                                  {ord.payment_status === "pending" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      onClick={() =>
+                                        setOrderCheckout({
+                                          orderId: ord.id,
+                                          title: `Domain Order #${ord.id.slice(0, 8)}`,
+                                          totalAmount: Number(ord.total_amount),
+                                        })
+                                      }
+                                    >
+                                      <CreditCard size={12} /> Pay Now
+                                    </Button>
+                                  ) : null}
+                                </div>
                               </td>
                               <td>
                                 {ord.refund_flagged ? (
                                   <Badge tone="danger">Refund flagged</Badge>
+                                ) : ord.payment_status !== "paid" ? (
+                                  <Badge tone="neutral">Awaiting payment</Badge>
+                                ) : (ord.items || []).every((i) => i.provisioning_status === "completed") ? (
+                                  <Badge tone="success">Completed</Badge>
                                 ) : (
-                                  <Badge tone="success">
-                                    {(ord.items || []).every((i) => i.provisioning_status === "completed")
-                                      ? "Completed"
-                                      : "In progress"}
-                                  </Badge>
+                                  <Badge tone="info">In progress</Badge>
                                 )}
                               </td>
                             </tr>
@@ -602,15 +655,15 @@ export default function CustomerDomainDashboard() {
       </Modal>
 
       <PesepayCheckoutModal
-        open={Boolean(renewCheckout)}
-        onClose={() => setRenewCheckout(null)}
-        title={renewCheckout ? `Renew ${renewCheckout.domainName}` : "Renew Domain"}
-        amountUsd={renewCheckout?.totalAmount ?? 0}
+        open={Boolean(orderCheckout)}
+        onClose={() => setOrderCheckout(null)}
+        title={orderCheckout?.title || "Domain Payment"}
+        amountUsd={orderCheckout?.totalAmount ?? 0}
         purpose="domain_order"
-        orderId={renewCheckout?.orderId}
+        orderId={orderCheckout?.orderId}
         onSuccess={() => {
-          setRenewCheckout(null);
-          notify.success("Renewal paid!", "Your domain renewal is being processed.");
+          setOrderCheckout(null);
+          notify.success("Payment confirmed!", "Your domain order is being processed.");
           loadData();
         }}
       />

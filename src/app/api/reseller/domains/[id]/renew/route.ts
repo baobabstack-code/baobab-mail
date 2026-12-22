@@ -63,7 +63,7 @@ export async function POST(
         : Math.round(baseRenew * years * 100) / 100;
 
     const idempotencyKey = `ren-${crypto.randomUUID()}`;
-    const providerMode = provider.name === "dna" ? `dna-${provider.mode}` : "mock";
+    const providerMode = provider.name === "mock" ? "mock" : `${provider.name}-${provider.mode}`;
 
     const client = await db.connect();
     let orderRow: Record<string, unknown>;

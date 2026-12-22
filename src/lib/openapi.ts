@@ -55,7 +55,7 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
       title: `${site.name} API`,
       version: "1.0.0",
       description: [
-        `**${site.name}** by ${site.company} — modern developer email SaaS, domain-linked inbound webmail, branded template generator, and DomainNameAPI reseller platform.`,
+        `**${site.name}** by ${site.company} — modern developer email SaaS, domain-linked inbound webmail, branded template generator, and Name.com domain reseller platform.`,
         "",
         "### Authentication",
         "- **API Keys (`bm_...`)**: Pass `Authorization: Bearer bm_your_api_key` on programmatic endpoints (supports both Full Access and domain-scoped Sending Access keys).",
@@ -77,7 +77,7 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
       { name: "Emails", description: "Single, batch, scheduled, and templated transactional email sending." },
       { name: "Inboxes", description: "Domain-linked inbound mailboxes, catch-all routing, auto-forwarding, auto-replies, and inline SES replies." },
       { name: "Domains & DNS", description: "Sending domain verification, SPF/DKIM/DMARC/MX DNS checks, provider auto-DNS, Entri Connect, and SMTP relay credentials." },
-      { name: "Domain Reseller (Beta)", description: "Live ICANN domain search, ICANN contacts, checkout orders, domain management, and admin TLD pricing powered by DomainNameAPI." },
+      { name: "Domain Reseller (Beta)", description: "Live ICANN domain search, ICANN contacts, checkout orders, domain management, and admin TLD pricing powered by Name.com." },
       { name: "Templates", description: "Reusable HTML/text email templates with automatic `{{variable}}` interpolation." },
       { name: "Audiences & Contacts", description: "Subscriber audiences, contact CRUD, and RFC 4180 CSV bulk import." },
       { name: "Broadcasts", description: "Bulk email campaigns with audience targeting and RFC 8058 one-click unsubscribe headers." },
@@ -951,7 +951,7 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
         get: {
           tags: ["Domain Reseller (Beta)"],
           summary: "Search live domain availability & pricing across active TLDs",
-          description: "Public endpoint backed by DomainNameAPI (`api.domainresellerapi.com` or OTE) or Mock sandbox.",
+          description: "Public endpoint backed by Name.com Core API (production or dev sandbox) or Mock sandbox.",
           parameters: [
             {
               name: "q",
@@ -1231,7 +1231,7 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
         },
         post: {
           tags: ["Domain Reseller (Beta)"],
-          summary: "Admin: create/update TLD pricing or sync wholesale catalogue from DomainNameAPI",
+          summary: "Admin: create/update TLD pricing or sync wholesale catalogue from Name.com",
           security: bearerAuth,
           requestBody: {
             required: true,
@@ -1622,7 +1622,7 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
         post: {
           tags: ["Webhooks"],
           summary: "Domain reseller payment confirmation & idempotent provisioning webhook",
-          description: "Verifies `stripe-signature` in live mode (or authenticated user ownership in Mock/OTE sandbox mode), locks the order row, provisions domains with DomainNameAPI, and flags failed items for refund.",
+          description: "Verifies `stripe-signature` in live mode (or authenticated user ownership in Mock/OTE sandbox mode), locks the order row, provisions domains with Name.com, and flags failed items for refund. Primary live billing uses `/api/webhooks/pesepay`.",
           responses: {
             "200": okResponse("Order provisioned", { type: "object" }),
             "403": errRef("Live mode requires verified Stripe signature"),
