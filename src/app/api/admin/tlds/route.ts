@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
-import { getRegistrarProvider, isResellerAdmin, normalizeTld } from "@/lib/registrar";
+import {
+  NAMECOM_UNSUPPORTED_TLDS,
+  ensureNameComTldCataloguePruned,
+  getRegistrarProvider,
+  isResellerAdmin,
+  normalizeTld,
+} from "@/lib/registrar";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -19,6 +25,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    await ensureNameComTldCataloguePruned();
     const [tldsRes, ordersRes] = await Promise.all([
       query("SELECT * FROM tld_pricing ORDER BY is_active DESC, tld ASC"),
       query(
@@ -97,6 +104,7 @@ export async function POST(request: NextRequest) {
       let synced = 0;
 
       for (const item of catalogue.slice(0, 50)) {
+        if (provider.name === "namecom" && NAMECOM_UNSUPPORTED_TLDS.has(normalizeTld(item.tld))) continue;
         if (typeof item.wholesaleRegister !== "number" || item.wholesaleRegister <= 0) continue;
         const reg = Math.round(item.wholesaleRegister * markupMultiplier * 100) / 100;
         const ren = Math.round((item.wholesaleRenew ?? item.wholesaleRegister) * markupMultiplier * 100) / 100;

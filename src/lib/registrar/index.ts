@@ -2,13 +2,16 @@ import { query } from "@/lib/database";
 import { isSuperAdminEmail } from "@/lib/superadmin";
 import { DnaRegistrarProvider } from "./dna-provider";
 import { MockRegistrarProvider } from "./mock-provider";
-import { NameComRegistrarProvider } from "./namecom-provider";
+import { NAMECOM_UNSUPPORTED_TLDS, NameComRegistrarProvider } from "./namecom-provider";
 import type { RegistrarProvider } from "./types";
 
 export * from "./types";
 export { MockRegistrarProvider } from "./mock-provider";
 export { DnaRegistrarProvider } from "./dna-provider";
-export { NameComRegistrarProvider } from "./namecom-provider";
+export { NAMECOM_UNSUPPORTED_TLDS, NameComRegistrarProvider } from "./namecom-provider";
+
+const NAMECOM_PRUNE_FLAG_KEY = "namecom_unsupported_tlds_pruned_v1";
+let nameComTldsPruned = false;
 
 /**
  * Returns the active RegistrarProvider.
@@ -33,6 +36,45 @@ export function getRegistrarProvider(): RegistrarProvider {
     return new NameComRegistrarProvider();
   }
   return new MockRegistrarProvider();
+}
+
+/**
+ * Strictly one-time, idempotent deactivation of the 26 TLDs not auto-registrable
+ * via Name.com Core API v1. Guarded by a `platform_settings` marker so any future
+ * manual re-enable in `/admin` is never overwritten.
+ */
+export async function ensureNameComTldCataloguePruned(): Promise<void> {
+  if (nameComTldsPruned) return;
+  if (getRegistrarProvider().name !== "namecom") return;
+
+  try {
+    const flagRes = await query("SELECT value FROM platform_settings WHERE key = $1 LIMIT 1", [
+      NAMECOM_PRUNE_FLAG_KEY,
+    ]);
+    if (flagRes.rows.length > 0) {
+      nameComTldsPruned = true;
+      return;
+    }
+
+    await query(
+      `UPDATE tld_pricing
+          SET is_active = FALSE, updated_at = NOW()
+        WHERE is_active = TRUE
+          AND tld = ANY($1::text[])`,
+      [Array.from(NAMECOM_UNSUPPORTED_TLDS)]
+    );
+
+    await query(
+      `INSERT INTO platform_settings (key, value, updated_by)
+       VALUES ($1, 'true'::jsonb, 'system')
+       ON CONFLICT (key) DO NOTHING`,
+      [NAMECOM_PRUNE_FLAG_KEY]
+    );
+
+    nameComTldsPruned = true;
+  } catch {
+    // Non-fatal in unmigrated or test environments without platform_settings
+  }
 }
 
 export function normalizeTld(tld: string): string {

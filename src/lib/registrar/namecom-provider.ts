@@ -1,5 +1,4 @@
 import crypto from "crypto";
-import dns from "dns/promises";
 import {
   type DomainAvailabilityResult,
   type RegisterDomainInput,
@@ -18,91 +17,43 @@ const NAMECOM_SANDBOX_BASE_URL = "https://api.dev.name.com";
 const NAMECOM_LIVE_BASE_URL = "https://api.name.com";
 const CATALOGUE_TTL_MS = 60 * 60 * 1000;
 
-async function probeDomainViaDns(domainName: string): Promise<DomainAvailabilityResult> {
-  const tld = domainName.split(".").slice(1).join(".");
-  const withTimeout = <T,>(p: Promise<T>, ms = 2500): Promise<T> =>
-    Promise.race([
-      p,
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("DNS_TIMEOUT")), ms)),
-    ]);
-
-  try {
-    const ns = await withTimeout(dns.resolveNs(domainName));
-    if (Array.isArray(ns) && ns.length > 0) {
-      return {
-        domainName,
-        tld,
-        status: "NOTAVAILABLE",
-        available: false,
-        isPremium: false,
-        isDocumentRequired: false,
-        currency: "USD",
-        period: 1,
-        reason: "Active nameservers found",
-      };
-    }
-  } catch (err: unknown) {
-    const code = (err as { code?: string })?.code;
-    if (code === "ENOTFOUND" || code === "NXDOMAIN") {
-      return {
-        domainName,
-        tld,
-        status: "AVAILABLE",
-        available: true,
-        isPremium: false,
-        isDocumentRequired: false,
-        currency: "USD",
-        period: 1,
-        reason: "Live DNS registry check",
-      };
-    }
-    if (code === "ENODATA") {
-      try {
-        const soa = await withTimeout(dns.resolveSoa(domainName));
-        if (soa) {
-          return {
-            domainName,
-            tld,
-            status: "NOTAVAILABLE",
-            available: false,
-            isPremium: false,
-            isDocumentRequired: false,
-            currency: "USD",
-            period: 1,
-            reason: "Active zone SOA found",
-          };
-        }
-      } catch (soaErr: unknown) {
-        const soaCode = (soaErr as { code?: string })?.code;
-        if (soaCode === "ENOTFOUND" || soaCode === "NXDOMAIN" || soaCode === "ENODATA") {
-          return {
-            domainName,
-            tld,
-            status: "AVAILABLE",
-            available: true,
-            isPremium: false,
-            isDocumentRequired: false,
-            currency: "USD",
-            period: 1,
-            reason: "Live DNS registry check",
-          };
-        }
-      }
-    }
-  }
-
-  return {
-    domainName,
-    tld,
-    status: "UNKNOWN",
-    available: false,
-    isPremium: false,
-    isDocumentRequired: false,
-    currency: "USD",
-    period: 1,
-    reason: "Registry lookup unavailable",
-  };
-}
+/**
+ * TLDs that are not natively auto-registrable via the live name.com Core API v1:
+ * - 18 African ccTLDs omitted by name.com availability lookups
+ * - 5 non-African TLDs omitted by name.com availability lookups
+ * - 3 API-restricted TLDs returning NOTAVAILABLE at name.com
+ */
+export const NAMECOM_UNSUPPORTED_TLDS = new Set<string>([
+  // 18 DNS-probed African ccTLDs
+  ".co.zw",
+  ".ac.zw",
+  ".org.zw",
+  ".africa",
+  ".co.ke",
+  ".ke",
+  ".com.ng",
+  ".ng",
+  ".co.bw",
+  ".co.tz",
+  ".co.ug",
+  ".co.zm",
+  ".com.gh",
+  ".na",
+  ".rw",
+  ".net.za",
+  ".org.za",
+  ".web.za",
+  // 5 DNS-probed non-African TLDs
+  ".as",
+  ".com.tr",
+  ".ist",
+  ".org.ge",
+  ".tr",
+  // 3 API-restricted TLDs at name.com
+  ".aero",
+  ".net.co",
+  ".ru",
+]);
 
 interface NameComErrorBody {
   message?: string;
@@ -261,15 +212,6 @@ export class NameComRegistrarProvider implements RegistrarProvider {
         if (err instanceof RegistrarError && err.httpStatus === 401) {
           throw err;
         }
-      }
-    }
-
-    // Probe any regional ccTLDs omitted by name.com via live DNS
-    const omitted = clean.filter((d) => !resultMap.has(d));
-    if (omitted.length > 0 && process.env.NODE_ENV !== "test") {
-      const probed = await Promise.all(omitted.map((d) => probeDomainViaDns(d)));
-      for (const item of probed) {
-        resultMap.set(item.domainName, item);
       }
     }
 

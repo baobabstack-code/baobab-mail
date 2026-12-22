@@ -165,4 +165,40 @@ describe("NameComRegistrarProvider (name.com Core API v1)", () => {
     expect(sync.failed).toHaveLength(0);
     expect(fetchMock.mock.calls[0][0]).toBe("https://api.dev.name.com/core/v1/domains/example.com/records");
   });
+
+  it("lists the exact 26 unsupported TLDs and never marks omitted domains as available", async () => {
+    const { NAMECOM_UNSUPPORTED_TLDS } = await import("../namecom-provider");
+    expect(NAMECOM_UNSUPPORTED_TLDS.size).toBe(26);
+    expect(NAMECOM_UNSUPPORTED_TLDS.has(".co.zw")).toBe(true);
+    expect(NAMECOM_UNSUPPORTED_TLDS.has(".africa")).toBe(true);
+    expect(NAMECOM_UNSUPPORTED_TLDS.has(".aero")).toBe(true);
+    expect(NAMECOM_UNSUPPORTED_TLDS.has(".net.co")).toBe(true);
+    expect(NAMECOM_UNSUPPORTED_TLDS.has(".ru")).toBe(true);
+    expect(NAMECOM_UNSUPPORTED_TLDS.has(".co.za")).toBe(false);
+    expect(NAMECOM_UNSUPPORTED_TLDS.has(".com")).toBe(false);
+
+    const provider = new NameComRegistrarProvider({
+      username: "baobab-test",
+      apiToken: "secret-token",
+    });
+
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          results: [
+            { domainName: "example.com", tld: "com", purchasable: true, premium: false, purchasePrice: 10.99 },
+          ],
+        }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const results = await provider.checkAvailability(["example.com", "example.co.zw"]);
+    expect(results).toHaveLength(2);
+    expect(results[0].available).toBe(true);
+    expect(results[1].available).toBe(false);
+    expect(results[1].status).toBe("UNKNOWN");
+    expect(results[1].reason).toMatch(/Not returned by name\.com/i);
+  });
 });

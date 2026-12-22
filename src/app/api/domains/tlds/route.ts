@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { cors } from "@/lib/middleware";
 import { isAfricanTld } from "@/lib/registrar/african-tlds";
-import { getRegistrarProvider } from "@/lib/registrar";
+import { ensureNameComTldCataloguePruned, getRegistrarProvider } from "@/lib/registrar";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,7 @@ export async function OPTIONS() {
  */
 export async function GET() {
   try {
+    await ensureNameComTldCataloguePruned();
     const res = await query(
       `SELECT tld, retail_register_price, retail_renew_price, retail_transfer_price,
               currency, min_years, max_years, is_privacy_available

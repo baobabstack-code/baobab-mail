@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { cors } from "@/lib/middleware";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { getRegistrarProvider, normalizeTld } from "@/lib/registrar";
+import { ensureNameComTldCataloguePruned, getRegistrarProvider, normalizeTld } from "@/lib/registrar";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -51,6 +51,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    await ensureNameComTldCataloguePruned();
     const pricingRes = await query(
       `SELECT id, tld, wholesale_cost, retail_register_price, retail_renew_price, retail_transfer_price,
               currency, min_years, max_years, is_privacy_available, is_active
