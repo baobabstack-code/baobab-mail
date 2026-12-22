@@ -198,7 +198,7 @@ export async function findOrCreateOAuthUser(
     [created.id]
   ).catch(() => {});
 
-  void sendWelcomeAccountEmail({ toEmail: created.email, name: created.name });
+  await sendWelcomeAccountEmail({ toEmail: created.email, name: created.name });
 
   const token = generateJWT({ id: created.id, email: created.email, name: created.name });
   return { token, userId: created.id };

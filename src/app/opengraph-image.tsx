@@ -11,7 +11,7 @@ export const contentType = "image/png";
 const PILLS = [
   "Free 3,500 emails/mo",
   "5 Domains & 5 Inboxes",
-  "Campaigns & MCP Server",
+  "REST · SDKs · MCP",
   "EcoCash · InnBucks · Cards",
 ];
 
@@ -38,8 +38,8 @@ export default function OpenGraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "56px 68px",
-          background:
-            "radial-gradient(circle at 88% 22%, rgba(16, 185, 129, 0.22) 0%, rgba(9, 9, 11, 0) 48%), linear-gradient(135deg, #050507 0%, #09090b 55%, #061410 100%)",
+          background: "linear-gradient(135deg, #09090b 0%, #111114 60%, #18181b 100%)",
+          border: "1px solid rgba(255,255,255,0.1)",
           color: "#fafafa",
           fontFamily: "sans-serif",
         }}
@@ -97,9 +97,9 @@ export default function OpenGraphImage() {
               alignItems: "center",
               padding: "10px 20px",
               borderRadius: 999,
-              border: "1px solid rgba(16, 185, 129, 0.45)",
-              background: "rgba(16, 185, 129, 0.14)",
-              color: "#34d399",
+              border: "1px solid rgba(255, 255, 255, 0.2)",
+              background: "rgba(255, 255, 255, 0.06)",
+              color: "#f4f4f5",
               fontSize: 19,
               fontWeight: 600,
             }}
@@ -122,10 +122,10 @@ export default function OpenGraphImage() {
             }}
           >
             <div style={{ display: "flex", color: "#ffffff" }}>Email for developers.</div>
-            <div style={{ display: "flex", color: "#94a3b8" }}>Transactional email, your domain.</div>
+            <div style={{ display: "flex", color: "#a1a1aa" }}>API, custom inboxes &amp; domains.</div>
           </div>
           <div style={{ display: "flex", fontSize: 24, lineHeight: 1.45, color: "#d4d4d8" }}>
-            REST API, JS &amp; Python SDKs, SMTP, MCP for AI Agents, custom domain inboxes, scheduled campaigns, and African &amp; global domains.
+            107-endpoint REST API, zero-dependency JS &amp; Python SDKs, SMTP, MCP server, 3-pane domain inboxes, scheduled campaigns &amp; 83 auto-registered TLDs.
           </div>
         </div>
 

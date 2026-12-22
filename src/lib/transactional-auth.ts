@@ -444,6 +444,13 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
   const baseUrl = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
   const dashboardUrl = `${baseUrl}/dashboard`;
   const docsUrl = `${baseUrl}/docs`;
+  const domainsTabUrl = `${baseUrl}/?tab=domains`;
+  const registerDomainUrl = `${baseUrl}/domains`;
+  const apiKeysTabUrl = `${baseUrl}/?tab=api-keys`;
+  const inboxesTabUrl = `${baseUrl}/?tab=inboxes`;
+  const emailsTabUrl = `${baseUrl}/?tab=emails`;
+  const dnsCheckerUrl = `${baseUrl}/tools/email-dns-checker`;
+  const pricingUrl = `${baseUrl}/pricing`;
   const primaryUrl = params.verifyUrl || dashboardUrl;
   const primaryLabel = params.verifyUrl
     ? "Verify email & open dashboard →"
@@ -454,9 +461,16 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
   const safeSiteName = escapeHtml(site.name);
   const safePrimaryUrl = escapeHtml(primaryUrl);
   const safeDocsUrl = escapeHtml(docsUrl);
+  const safeDomainsTabUrl = escapeHtml(domainsTabUrl);
+  const safeRegisterDomainUrl = escapeHtml(registerDomainUrl);
+  const safeApiKeysTabUrl = escapeHtml(apiKeysTabUrl);
+  const safeInboxesTabUrl = escapeHtml(inboxesTabUrl);
+  const safeEmailsTabUrl = escapeHtml(emailsTabUrl);
+  const safeDnsCheckerUrl = escapeHtml(dnsCheckerUrl);
+  const safePricingUrl = escapeHtml(pricingUrl);
   const safeSupportEmail = escapeHtml(site.supportEmail);
 
-  const subject = `Welcome to ${site.name} — let's send your first email`;
+  const subject = `Welcome to ${site.name} — thank you for joining!`;
 
   const html = `
     <div style="background:#f4f4f5;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111113;">
@@ -466,17 +480,17 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
             <div style="font-size:19px;font-weight:700;letter-spacing:-0.02em;">${safeSiteName}</div>
             <div style="font-size:12px;color:#a1a1aa;margin-top:2px;">Modern Email Infrastructure &amp; Inboxes</div>
           </div>
-          <span style="display:inline-block;background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(52,211,153,0.35);font-size:11px;font-weight:700;letter-spacing:0.06em;padding:5px 10px;border-radius:999px;text-transform:uppercase;">
+          <span style="display:inline-block;border:1px solid rgba(255,255,255,0.2);color:#e4e4e7;background:rgba(255,255,255,0.08);font-size:11px;font-weight:700;letter-spacing:0.06em;padding:5px 10px;border-radius:999px;text-transform:uppercase;">
             WELCOME
           </span>
         </div>
 
         <div style="padding:28px;">
           <h1 style="font-size:22px;font-weight:600;margin:0 0 10px;letter-spacing:-0.02em;">
-            Welcome to ${safeSiteName}, ${safeFirstName}!
+            Thank you for joining ${safeSiteName}, ${safeFirstName}!
           </h1>
           <p style="font-size:14.5px;line-height:1.65;color:#3f3f46;margin:0 0 22px;">
-            Your workspace is live and ready. You&apos;re starting on our generous <strong>Free plan</strong> with
+            We&apos;re glad to have you on board. Your workspace is live on our <strong>Free plan</strong> with
             <strong>3,500 emails/month</strong>, <strong>5 custom sending domains</strong>, <strong>5 custom inboxes</strong>,
             and <strong>1,000 audience contacts</strong> — no credit card required.
           </p>
@@ -489,32 +503,41 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
 
           <div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;padding:18px 20px;margin-bottom:22px;">
             <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#71717a;margin-bottom:12px;">
-              3 Steps to Get Started
+              4 Steps to Get Started
             </div>
             <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
               <tr>
-                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#10b981;font-size:13.5px;">1.</td>
+                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">1.</td>
                 <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
-                  <strong>Add or register a domain</strong> — verify SPF, DKIM &amp; DMARC in minutes (including African TLDs like <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.zw</code> &amp; <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.za</code>).
+                  <a href="${safeDomainsTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Add</a> or <a href="${safeRegisterDomainUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">register a domain</a> — automated SPF, DKIM, DMARC &amp; Custom MAIL FROM across <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.co.za</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.com</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.io</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.dev</code>, <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">.ai</code> &amp; 78+ auto-registered TLDs.
                 </td>
               </tr>
               <tr>
-                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#10b981;font-size:13.5px;">2.</td>
+                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">2.</td>
                 <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
-                  <strong>Create an API key or custom inbox</strong> — send via REST API, Node/Python SDKs, SMTP, or receive mail directly in your workspace.
+                  <a href="${safeApiKeysTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Create an API key</a> — send via REST API, zero-dependency Node.js/Python SDKs, SMTP, or our native MCP server.
                 </td>
               </tr>
               <tr>
-                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#10b981;font-size:13.5px;">3.</td>
+                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">3.</td>
                 <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
-                  <strong>Launch emails &amp; campaigns</strong> — track live deliveries, opens, clicks, and webhooks in real time.
+                  <a href="${safeInboxesTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Set up a custom domain inbox</a> — catch-all or dedicated <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">support@</code> / <code style="background:#f4f4f5;padding:1px 4px;border-radius:4px;">hello@</code> 3-pane webmail.
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:6px 0;vertical-align:top;width:26px;font-weight:700;color:#09090b;font-size:13.5px;">4.</td>
+                <td style="padding:6px 0;font-size:13.5px;line-height:1.5;color:#27272a;">
+                  <a href="${safeEmailsTabUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Send your first email or campaign</a> — track live delivery logs, opens, clicks &amp; signed webhooks.
                 </td>
               </tr>
             </table>
           </div>
 
           <p style="font-size:13px;line-height:1.6;color:#52525b;margin:0 0 20px;">
-            Explore our <a href="${safeDocsUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">API Docs &amp; Interactive Playground</a> to test your first API call in seconds.
+            <strong>Quick links:</strong>
+            <a href="${safeDocsUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">API Docs &amp; Playground</a> ·
+            <a href="${safeDnsCheckerUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Free Email DNS Checker</a> ·
+            <a href="${safePricingUrl}" style="color:#09090b;font-weight:600;text-decoration:underline;">Pricing</a>
           </p>
 
           <p style="font-size:12px;line-height:1.6;color:#71717a;margin:0;border-top:1px solid #f4f4f5;padding-top:16px;">
@@ -530,18 +553,21 @@ export function buildWelcomeAccountEmail(params: WelcomeAccountEmailParams): {
   `;
 
   const text = [
-    `Welcome to ${site.name}, ${firstName}!`,
+    `Thank you for joining ${site.name}, ${firstName}!`,
     "",
-    "Your workspace is live on our generous Free plan: 3,500 emails/month, 5 sending domains, 5 custom inboxes, and 1,000 audience contacts.",
+    "We're glad to have you on board. Your workspace is live on our Free plan: 3,500 emails/month, 5 custom sending domains, 5 custom inboxes, and 1,000 audience contacts — no credit card required.",
     "",
     `${primaryLabel.replace(" →", "")}: ${primaryUrl}`,
     "",
-    "3 Steps to Get Started:",
-    "1. Add or register a domain (with automated SPF/DKIM/DMARC).",
-    "2. Create an API key or custom inbox (REST API, Node/Python SDKs, SMTP, or MCP).",
-    "3. Launch transactional emails or marketing campaigns with live tracking.",
+    "4 Steps to Get Started:",
+    `1. Add (${domainsTabUrl}) or register a domain (${registerDomainUrl}) — automated SPF, DKIM, DMARC & Custom MAIL FROM across .co.za, .com, .io, .dev, .ai & 78+ auto-registered TLDs.`,
+    `2. Create an API key (${apiKeysTabUrl}) — send via REST API, Node.js/Python SDKs, SMTP, or our native MCP server.`,
+    `3. Set up a custom domain inbox (${inboxesTabUrl}) — catch-all or dedicated support@ / hello@ 3-pane webmail.`,
+    `4. Send your first email or campaign (${emailsTabUrl}) — track live delivery logs, opens, clicks & signed webhooks.`,
     "",
-    `Docs & API Playground: ${docsUrl}`,
+    `API Docs & Playground: ${docsUrl}`,
+    `Free Email DNS Checker: ${dnsCheckerUrl}`,
+    `Pricing: ${pricingUrl}`,
     `Need help? Reply to this email or contact ${site.supportEmail}.`,
     "",
     `${site.name} by ${site.company}`,

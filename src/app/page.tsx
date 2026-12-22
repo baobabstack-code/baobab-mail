@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { site } from "@/config/site";
-import { buildSoftwareApplicationJsonLd } from "@/lib/seo";
+import { buildSoftwareApplicationJsonLd, DEFAULT_OG_IMAGES } from "@/lib/seo";
 import JsonLd from "@/components/seo/JsonLd";
 import HomeGate from "@/components/HomeGate";
 import LandingPage from "@/components/LandingPage";
@@ -16,12 +16,15 @@ export const metadata: Metadata = {
     description: site.description,
     url: site.url,
     siteName: site.name,
+    locale: "en_US",
     type: "website",
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
     title: `${site.name} — Email for Developers`,
     description: site.description,
+    images: DEFAULT_OG_IMAGES,
   },
 };
 

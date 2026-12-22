@@ -4,8 +4,8 @@ import DomainStorefrontBody from "@/components/reseller/DomainStorefrontBody";
 import JsonLd from "@/components/seo/JsonLd";
 import { DEFAULT_OG_IMAGES, buildBreadcrumbJsonLd } from "@/lib/seo";
 
-const title = "African & Global Domain Search — .co.zw, .co.za, .africa, .com";
-const description = `Search and register African and global domains including .co.zw, .co.za, .africa, .co.ke, .com.ng, .co.bw, .com, .io, and .dev with instant email DNS setup on ${site.name}.`;
+const title = "Domain Search & Registration — .co.za, .com, .io, .dev, .ai";
+const description = `Search and register 83 auto-registrable ICANN domains including .co.za, .com, .io, .dev, and .ai with instant email DNS setup on ${site.name}.`;
 
 export const metadata: Metadata = {
   title,

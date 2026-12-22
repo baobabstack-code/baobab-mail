@@ -53,13 +53,13 @@ export async function POST(request: NextRequest) {
         "UPDATE users SET plan = 'enterprise', is_admin = TRUE, email_verified = TRUE WHERE id = $1",
         [user.id]
       ).catch(() => {});
-      void sendWelcomeAccountEmail({ toEmail: user.email, name: user.name });
+      await sendWelcomeAccountEmail({ toEmail: user.email, name: user.name });
     } else {
       // Send rich Welcome + Email Verification onboarding email
       const verifyToken = crypto.randomBytes(32).toString("hex");
       await query("UPDATE users SET verification_token = $1 WHERE id = $2", [verifyToken, user.id]).catch(() => {});
       const base = (process.env.NEXTAUTH_URL || site.url).replace(/\/$/, "");
-      void sendWelcomeAccountEmail({
+      await sendWelcomeAccountEmail({
         toEmail: user.email,
         name: user.name,
         verifyUrl: `${base}/verify-email?token=${encodeURIComponent(verifyToken)}`,

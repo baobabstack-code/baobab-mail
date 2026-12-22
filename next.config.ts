@@ -12,6 +12,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["pg"],
+  htmlLimitedBots: /.*/,
   images: {
     unoptimized: true,
   },

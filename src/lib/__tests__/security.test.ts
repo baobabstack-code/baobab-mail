@@ -27,8 +27,13 @@ describe("Security hardening helpers", () => {
         verifyUrl: "https://baobabmail.dev/verify-email?token=abc",
       });
       expect(mail.subject).toContain("Welcome to Baobab Mail");
+      expect(mail.html).toContain("Thank you for joining Baobab Mail");
       expect(mail.html).toContain("3,500 emails/month");
       expect(mail.html).toContain("Verify email &amp; open dashboard");
+      expect(mail.html).toContain("/?tab=domains");
+      expect(mail.html).toContain("/?tab=api-keys");
+      expect(mail.html).toContain("/?tab=inboxes");
+      expect(mail.html).toContain("/docs");
       expect(mail.html).not.toContain("<b>Nyasha</b>");
       expect(mail.html).toContain("&lt;b&gt;Nyasha&lt;/b&gt;");
       expect(mail.text).toContain("https://baobabmail.dev/verify-email?token=abc");
