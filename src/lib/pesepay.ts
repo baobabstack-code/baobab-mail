@@ -7,6 +7,7 @@ import {
   sendPaymentInvoiceEmail,
   type PaymentInvoiceItem,
 } from "./transactional-auth";
+import { roundUsd } from "./checkout-fees";
 
 export type PesepayPurpose = "plan_upgrade" | "domain_order";
 
@@ -23,11 +24,20 @@ export interface PesepayTransactionResult {
   transactionStatusCode?: number;
   transactionStatusDescription?: string;
   merchantReference?: string;
+  chargeType?: string;
   amountDetails?: {
     amount?: number;
     currencyCode?: string;
     defaultCurrencyAmount?: number;
     defaultCurrencyCode?: string;
+    transactionServiceFee?: number;
+    customerPayableAmount?: number;
+    totalTransactionAmount?: number;
+    merchantAmount?: number;
+  };
+  customerAmountPaid?: {
+    amountPaid?: number;
+    currencyCode?: string;
   };
   transactionMetadata?: Record<string, string>;
 }
@@ -129,6 +139,12 @@ export async function ensurePesepayTable(): Promise<void> {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await query(`ALTER TABLE pesepay_transactions ADD COLUMN IF NOT EXISTS subtotal_amount NUMERIC(12, 2)`);
+  await query(`ALTER TABLE pesepay_transactions ADD COLUMN IF NOT EXISTS bank_fee_amount NUMERIC(12, 2) NOT NULL DEFAULT 0`);
+  await query(`ALTER TABLE pesepay_transactions ADD COLUMN IF NOT EXISTS tax_amount NUMERIC(12, 2) NOT NULL DEFAULT 0`);
+  await query(`ALTER TABLE pesepay_transactions ADD COLUMN IF NOT EXISTS gateway_fee_amount NUMERIC(12, 2) NOT NULL DEFAULT 0`);
+  await query(`ALTER TABLE pesepay_transactions ADD COLUMN IF NOT EXISTS bank_fee_label TEXT`);
+  await query(`ALTER TABLE pesepay_transactions ADD COLUMN IF NOT EXISTS tax_label TEXT`);
 }
 
 export async function initiatePesepayTransaction(params: {
@@ -259,6 +275,12 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
     target_plan: string | null;
     order_id: string | null;
     amount: string;
+    subtotal_amount: string | null;
+    bank_fee_amount: string | null;
+    tax_amount: string | null;
+    gateway_fee_amount: string | null;
+    bank_fee_label: string | null;
+    tax_label: string | null;
     currency: string;
     payment_mode: string | null;
     payment_method_code: string | null;
@@ -310,10 +332,25 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
     return { status: "AMOUNT_MISMATCH", fulfilled: false };
   }
 
+  // Detect any gateway fee Pesepay charged directly to the customer on top of expectedAmount
+  const customerPaid =
+    live.amountDetails?.customerPayableAmount ??
+    live.customerAmountPaid?.amountPaid ??
+    live.amountDetails?.totalTransactionAmount;
+  let gatewayFeeAmount = 0;
+  if (customerPaid !== undefined && Number.isFinite(Number(customerPaid)) && Number(customerPaid) > expectedAmount + 0.005) {
+    gatewayFeeAmount = roundUsd(Number(customerPaid) - expectedAmount);
+  } else if (
+    live.chargeType === "TRANSACTIONAL_CHARGE_FOR_CUSTOMER" &&
+    Number(live.amountDetails?.transactionServiceFee) > 0
+  ) {
+    gatewayFeeAmount = roundUsd(Number(live.amountDetails?.transactionServiceFee));
+  }
+
   // Claim idempotently
   const claim = await query(
-    "UPDATE pesepay_transactions SET fulfilled_at = NOW(), status = 'SUCCESS', updated_at = NOW() WHERE id = $1 AND fulfilled_at IS NULL RETURNING id",
-    [row.id]
+    "UPDATE pesepay_transactions SET fulfilled_at = NOW(), status = 'SUCCESS', gateway_fee_amount = $2, updated_at = NOW() WHERE id = $1 AND fulfilled_at IS NULL RETURNING id",
+    [row.id, gatewayFeeAmount]
   );
   if (claim.rows.length === 0) {
     return {
@@ -361,6 +398,14 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
         (row.payment_method_code && methodLabels[row.payment_method_code]) ||
         (row.payment_mode === "seamless" ? "Mobile Money (Pesepay)" : "Card / Pesepay");
 
+      const subtotalAmount =
+        row.subtotal_amount !== null && row.subtotal_amount !== undefined && Number.isFinite(Number(row.subtotal_amount))
+          ? roundUsd(Number(row.subtotal_amount))
+          : roundUsd(expectedAmount);
+      const bankFeeAmount = roundUsd(Number(row.bank_fee_amount) || 0);
+      const taxAmount = roundUsd(Number(row.tax_amount) || 0);
+      const totalCharged = roundUsd(expectedAmount + gatewayFeeAmount);
+
       const items: PaymentInvoiceItem[] = [];
       let planName: string | null = null;
 
@@ -369,12 +414,12 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
         items.push({
           description: `Baobab Mail ${planName} Plan — Monthly Subscription`,
           quantity: 1,
-          unitAmount: expectedAmount,
-          totalAmount: expectedAmount,
+          unitAmount: subtotalAmount,
+          totalAmount: subtotalAmount,
         });
       } else if (row.purpose === "domain_order" && row.order_id) {
         const orderItemsRes = await query(
-          "SELECT domain_name, action, years, unit_price, total_price FROM order_items WHERE order_id = $1 ORDER BY created_at ASC",
+          "SELECT domain_name, action, years, price FROM order_items WHERE order_id = $1 ORDER BY created_at ASC",
           [row.order_id]
         ).catch(() => ({ rows: [] }));
 
@@ -382,12 +427,11 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
           domain_name: string;
           action?: string;
           years?: number;
-          unit_price?: string | number;
-          total_price?: string | number;
+          price?: string | number;
         }>) {
           const yrs = Number(oi.years) || 1;
           const act = oi.action === "renew" ? "Renewal" : oi.action === "transfer" ? "Transfer" : "Registration";
-          const total = Number(oi.total_price ?? oi.unit_price ?? expectedAmount);
+          const total = roundUsd(Number(oi.price ?? subtotalAmount));
           items.push({
             description: `${oi.domain_name} — Domain ${act} (${yrs} ${yrs === 1 ? "year" : "years"})`,
             quantity: 1,
@@ -402,8 +446,35 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
           description:
             row.purpose === "domain_order" ? "Domain Registration Order" : "Baobab Mail Subscription",
           quantity: 1,
-          unitAmount: expectedAmount,
-          totalAmount: expectedAmount,
+          unitAmount: subtotalAmount,
+          totalAmount: subtotalAmount,
+        });
+      }
+
+      if (bankFeeAmount > 0) {
+        items.push({
+          description: row.bank_fee_label?.trim() || "Bank & settlement fee",
+          quantity: 1,
+          unitAmount: bankFeeAmount,
+          totalAmount: bankFeeAmount,
+        });
+      }
+
+      if (taxAmount > 0) {
+        items.push({
+          description: row.tax_label?.trim() || "VAT / Tax",
+          quantity: 1,
+          unitAmount: taxAmount,
+          totalAmount: taxAmount,
+        });
+      }
+
+      if (gatewayFeeAmount > 0) {
+        items.push({
+          description: "Payment processing fee (Pesepay)",
+          quantity: 1,
+          unitAmount: gatewayFeeAmount,
+          totalAmount: gatewayFeeAmount,
         });
       }
 
@@ -415,7 +486,7 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
           referenceNumber,
           paymentMethod,
           currency: expectedCurrency,
-          totalAmount: expectedAmount,
+          totalAmount: totalCharged,
           paidAt: now,
           purpose: row.purpose,
           planName,
@@ -429,7 +500,7 @@ export async function reconcilePesepayTransaction(referenceNumber: string): Prom
           referenceNumber,
           paymentMethod,
           currency: expectedCurrency,
-          totalAmount: expectedAmount,
+          totalAmount: totalCharged,
           paidAt: now,
           purpose: row.purpose,
           planName,

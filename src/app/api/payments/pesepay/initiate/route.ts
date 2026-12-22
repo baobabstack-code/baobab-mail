@@ -13,6 +13,7 @@ import {
 } from "@/lib/pesepay";
 import { site } from "@/config/site";
 import { getEffectivePlans } from "@/lib/plans";
+import { calculateCheckoutFees, getCheckoutFeeConfig } from "@/lib/checkout-fees";
 
 export const dynamic = "force-dynamic";
 
@@ -34,12 +35,14 @@ export async function OPTIONS() {
 }
 
 export async function GET() {
+  const fees = await getCheckoutFeeConfig();
   return cors(
     NextResponse.json({
       success: true,
       data: {
         configured: isPesepayConfigured(),
         sandbox: process.env.PESEPAY_SANDBOX === "true",
+        fees,
       },
     })
   );
@@ -73,7 +76,7 @@ export async function POST(request: NextRequest) {
     const userRes = await query("SELECT email, name FROM users WHERE id = $1 LIMIT 1", [auth.userId]);
     const user = (userRes.rows[0] || {}) as { email?: string; name?: string };
 
-    let amount = 0;
+    let subtotal = 0;
     let reasonForPayment = "";
     let targetPlan: string | null = null;
     let orderId: string | null = null;
@@ -85,7 +88,7 @@ export async function POST(request: NextRequest) {
       }
       targetPlan = body.plan;
       const effectivePlans = await getEffectivePlans();
-      amount = effectivePlans[body.plan]?.priceMonthly ?? getPlanUpgradeAmountUsd(body.plan);
+      subtotal = effectivePlans[body.plan]?.priceMonthly ?? getPlanUpgradeAmountUsd(body.plan);
       reasonForPayment = `${site.name} ${body.plan === "scale" ? "Scale" : "Pro"} Plan Monthly`;
       returnPath = "/dashboard";
     } else {
@@ -104,14 +107,19 @@ export async function POST(request: NextRequest) {
         return cors(NextResponse.json({ error: "This order is already paid." }, { status: 409 }));
       }
       orderId = ord.id;
-      amount = Number(ord.total_amount);
+      // orders.total_amount always stores the domain items subtotal; fees are applied once here.
+      subtotal = Number(ord.total_amount);
       reasonForPayment = `${site.name} Domain Order ${ord.id.slice(0, 8)}`;
       returnPath = "/domains";
     }
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!Number.isFinite(subtotal) || subtotal <= 0) {
       return cors(NextResponse.json({ error: "Invalid payment amount." }, { status: 400 }));
     }
+
+    const feeConfig = await getCheckoutFeeConfig();
+    const feeBreakdown = calculateCheckoutFees(subtotal, feeConfig);
+    const amount = feeBreakdown.totalBeforeGatewayUsd;
 
     const baseUrl = (process.env.NEXTAUTH_URL || request.nextUrl.origin || site.url).replace(/\/$/, "");
     const resultUrl = `${baseUrl}/api/webhooks/pesepay`;
@@ -147,8 +155,8 @@ export async function POST(request: NextRequest) {
 
       await query(
         `INSERT INTO pesepay_transactions
-          (reference_number, merchant_reference, user_id, purpose, target_plan, order_id, amount, currency, payment_mode, payment_method_code, status, poll_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'USD','seamless',$8,$9,$10)`,
+          (reference_number, merchant_reference, user_id, purpose, target_plan, order_id, amount, subtotal_amount, bank_fee_amount, tax_amount, bank_fee_label, tax_label, currency, payment_mode, payment_method_code, status, poll_url)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'USD','seamless',$13,$14,$15)`,
         [
           tx.referenceNumber,
           merchantReference,
@@ -157,6 +165,11 @@ export async function POST(request: NextRequest) {
           targetPlan,
           orderId,
           amount,
+          feeBreakdown.subtotalUsd,
+          feeBreakdown.bankFeeUsd,
+          feeBreakdown.taxUsd,
+          feeBreakdown.bankFeeLabel,
+          feeBreakdown.taxLabel,
           methodCode,
           tx.transactionStatus || "PROCESSING",
           tx.pollUrl || null,
@@ -173,6 +186,7 @@ export async function POST(request: NextRequest) {
             description: tx.transactionStatusDescription || "Approve the prompt on your phone to complete payment.",
             amount,
             currency: "USD",
+            feeBreakdown,
           },
         })
       );
@@ -190,8 +204,8 @@ export async function POST(request: NextRequest) {
 
     await query(
       `INSERT INTO pesepay_transactions
-        (reference_number, merchant_reference, user_id, purpose, target_plan, order_id, amount, currency, payment_mode, status, poll_url, redirect_url)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,'USD','embedded','INITIATED',$8,$9)`,
+        (reference_number, merchant_reference, user_id, purpose, target_plan, order_id, amount, subtotal_amount, bank_fee_amount, tax_amount, bank_fee_label, tax_label, currency, payment_mode, status, poll_url, redirect_url)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'USD','embedded','INITIATED',$13,$14)`,
       [
         init.referenceNumber,
         merchantReference,
@@ -200,6 +214,11 @@ export async function POST(request: NextRequest) {
         targetPlan,
         orderId,
         amount,
+        feeBreakdown.subtotalUsd,
+        feeBreakdown.bankFeeUsd,
+        feeBreakdown.taxUsd,
+        feeBreakdown.bankFeeLabel,
+        feeBreakdown.taxLabel,
         init.pollUrl || null,
         init.redirectUrl || null,
       ]
@@ -215,6 +234,7 @@ export async function POST(request: NextRequest) {
           amount,
           currency: "USD",
           sandbox: process.env.PESEPAY_SANDBOX === "true",
+          feeBreakdown,
         },
       })
     );

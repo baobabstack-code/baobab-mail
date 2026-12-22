@@ -4,6 +4,7 @@ import { db, query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
 import { extractTld, getRegistrarProvider, isBlockedAdultTld } from "@/lib/registrar";
 import { site } from "@/config/site";
+import { calculateCheckoutFees, getCheckoutFeeConfig } from "@/lib/checkout-fees";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -192,6 +193,8 @@ export async function POST(request: NextRequest) {
       client.release();
     }
 
+    const feeBreakdown = calculateCheckoutFees(totalAmount, await getCheckoutFeeConfig());
+
     // Optionally create a Stripe Checkout Session if STRIPE_SECRET_KEY is configured
     let checkoutUrl: string | null = null;
     const stripeKey = process.env.STRIPE_SECRET_KEY;
@@ -205,15 +208,32 @@ export async function POST(request: NextRequest) {
       form.set("metadata[user_id]", auth.userId);
       form.set("client_reference_id", String(orderRow.id));
 
-      resolvedItems.forEach((item, idx) => {
-        form.set(`line_items[${idx}][price_data][currency]`, "usd");
+      let lineIdx = 0;
+      resolvedItems.forEach((item) => {
+        form.set(`line_items[${lineIdx}][price_data][currency]`, "usd");
         form.set(
-          `line_items[${idx}][price_data][product_data][name]`,
+          `line_items[${lineIdx}][price_data][product_data][name]`,
           `${item.action === "renew" ? "Renew" : "Register"} ${item.domainName} (${item.years} yr)`
         );
-        form.set(`line_items[${idx}][price_data][unit_amount]`, String(Math.round(item.price * 100)));
-        form.set(`line_items[${idx}][quantity]`, "1");
+        form.set(`line_items[${lineIdx}][price_data][unit_amount]`, String(Math.round(item.price * 100)));
+        form.set(`line_items[${lineIdx}][quantity]`, "1");
+        lineIdx += 1;
       });
+
+      if (feeBreakdown.bankFeeUsd > 0) {
+        form.set(`line_items[${lineIdx}][price_data][currency]`, "usd");
+        form.set(`line_items[${lineIdx}][price_data][product_data][name]`, feeBreakdown.bankFeeLabel);
+        form.set(`line_items[${lineIdx}][price_data][unit_amount]`, String(Math.round(feeBreakdown.bankFeeUsd * 100)));
+        form.set(`line_items[${lineIdx}][quantity]`, "1");
+        lineIdx += 1;
+      }
+
+      if (feeBreakdown.taxUsd > 0) {
+        form.set(`line_items[${lineIdx}][price_data][currency]`, "usd");
+        form.set(`line_items[${lineIdx}][price_data][product_data][name]`, feeBreakdown.taxLabel);
+        form.set(`line_items[${lineIdx}][price_data][unit_amount]`, String(Math.round(feeBreakdown.taxUsd * 100)));
+        form.set(`line_items[${lineIdx}][quantity]`, "1");
+      }
 
       const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
@@ -241,6 +261,7 @@ export async function POST(request: NextRequest) {
           data: {
             order: orderRow,
             items: resolvedItems,
+            feeBreakdown,
             checkoutUrl,
             sandboxCheckoutEnabled: provider.mode !== "live",
             providerMode,

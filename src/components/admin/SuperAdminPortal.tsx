@@ -139,6 +139,13 @@ interface PlatformSettings {
   scale_price_usd: number;
   scale_monthly_limit: number;
   scale_contact_limit: number;
+  pass_fees_to_customer: boolean;
+  pesepay_customer_pays_fee: boolean;
+  bank_fee_percent: number;
+  bank_fee_flat_usd: number;
+  bank_fee_label: string;
+  tax_rate_percent: number;
+  tax_label: string;
 }
 
 interface AuditLogRow {
@@ -1542,6 +1549,194 @@ export default function SuperAdminPortal() {
                         </Button>
                       </div>
                     </div>
+
+                    {(() => {
+                      const exSub = Number(settings.pro_price_usd) || 15;
+                      const exActive = Boolean(settings.pass_fees_to_customer);
+                      const exBankPct = exActive ? Math.max(0, Number(settings.bank_fee_percent) || 0) : 0;
+                      const exBankFlat = exActive ? Math.max(0, Number(settings.bank_fee_flat_usd) || 0) : 0;
+                      const exTaxPct = exActive ? Math.max(0, Number(settings.tax_rate_percent) || 0) : 0;
+                      const exBankFee = Math.round(((exSub * exBankPct) / 100 + exBankFlat) * 100) / 100;
+                      const exTax = Math.round(((exSub * exTaxPct) / 100) * 100) / 100;
+                      const exTotal = Math.round((exSub + exBankFee + exTax) * 100) / 100;
+
+                      return (
+                        <div
+                          className="rs-card"
+                          style={{
+                            marginTop: 18,
+                            padding: 16,
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 14,
+                            background: "var(--bg-subtle)",
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                            <div>
+                              <strong style={{ fontSize: 14 }}>Customer Fees, Bank Charges &amp; Tax Pass-Through</strong>
+                              <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--text-muted)" }}>
+                                Added automatically at checkout and itemized on customer receipts so you keep 100% of plan and domain revenue.
+                              </p>
+                            </div>
+                            <Badge tone={settings.pass_fees_to_customer ? "success" : "neutral"}>
+                              {settings.pass_fees_to_customer ? "Passing to Customer" : "Merchant Absorbs"}
+                            </Badge>
+                          </div>
+
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
+                            <label
+                              style={{
+                                display: "flex",
+                                alignItems: "flex-start",
+                                gap: 10,
+                                padding: 12,
+                                borderRadius: 8,
+                                border: "1px solid var(--border-subtle)",
+                                background: "var(--bg-card)",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={Boolean(settings.pass_fees_to_customer)}
+                                onChange={(e) =>
+                                  setSettings((s) => (s ? { ...s, pass_fees_to_customer: e.target.checked } : s))
+                                }
+                                style={{ marginTop: 2 }}
+                              />
+                              <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                <strong style={{ fontSize: 13 }}>Pass bank charges &amp; taxes to customers</strong>
+                                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                                  Applies your bank/settlement fee and tax rates to every plan upgrade and domain order.
+                                </span>
+                              </span>
+                            </label>
+
+                            <label
+                              style={{
+                                display: "flex",
+                                alignItems: "flex-start",
+                                gap: 10,
+                                padding: 12,
+                                borderRadius: 8,
+                                border: "1px solid var(--border-subtle)",
+                                background: "var(--bg-card)",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={Boolean(settings.pesepay_customer_pays_fee)}
+                                onChange={(e) =>
+                                  setSettings((s) => (s ? { ...s, pesepay_customer_pays_fee: e.target.checked } : s))
+                                }
+                                style={{ marginTop: 2 }}
+                              />
+                              <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                <strong style={{ fontSize: 13 }}>Pesepay adds gateway fee to customer (2%–3%)</strong>
+                                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                                  Keep enabled when Pesepay Dashboard → Application → Charge Type is set to Customer. If Pesepay bills you instead, uncheck and add ~3% to Bank Fee %.
+                                </span>
+                              </span>
+                            </label>
+                          </div>
+
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+                            <Field label="Bank / Settlement Fee (%)">
+                              <input
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                max="25"
+                                className="rs-input rs-mono"
+                                value={settings.bank_fee_percent}
+                                onChange={(e) =>
+                                  setSettings((s) => (s ? { ...s, bank_fee_percent: Number(e.target.value) } : s))
+                                }
+                              />
+                            </Field>
+                            <Field label="Flat Bank Fee (USD)">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max="50"
+                                className="rs-input rs-mono"
+                                value={settings.bank_fee_flat_usd}
+                                onChange={(e) =>
+                                  setSettings((s) => (s ? { ...s, bank_fee_flat_usd: Number(e.target.value) } : s))
+                                }
+                              />
+                            </Field>
+                            <Field label="Bank Fee Label">
+                              <input
+                                type="text"
+                                maxLength={60}
+                                className="rs-input"
+                                value={settings.bank_fee_label}
+                                onChange={(e) =>
+                                  setSettings((s) => (s ? { ...s, bank_fee_label: e.target.value } : s))
+                                }
+                              />
+                            </Field>
+                            <Field label="Tax / VAT Rate (%)" hint="Set to 15 when VAT-registered.">
+                              <input
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                max="40"
+                                className="rs-input rs-mono"
+                                value={settings.tax_rate_percent}
+                                onChange={(e) =>
+                                  setSettings((s) => (s ? { ...s, tax_rate_percent: Number(e.target.value) } : s))
+                                }
+                              />
+                            </Field>
+                            <Field label="Tax Label">
+                              <input
+                                type="text"
+                                maxLength={40}
+                                className="rs-input"
+                                value={settings.tax_label}
+                                onChange={(e) =>
+                                  setSettings((s) => (s ? { ...s, tax_label: e.target.value } : s))
+                                }
+                              />
+                            </Field>
+                          </div>
+
+                          <div
+                            style={{
+                              padding: "10px 14px",
+                              borderRadius: 8,
+                              border: "1px dashed var(--border-subtle)",
+                              background: "var(--bg-card)",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 12,
+                              flexWrap: "wrap",
+                              fontSize: 12.5,
+                            }}
+                          >
+                            <span style={{ color: "var(--text-secondary)" }}>
+                              Example Pro order (<strong className="rs-mono">${exSub.toFixed(2)}</strong>): Bank fee{" "}
+                              <strong className="rs-mono">${exBankFee.toFixed(2)}</strong> · Tax{" "}
+                              <strong className="rs-mono">${exTax.toFixed(2)}</strong>
+                            </span>
+                            <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                              Submitted to Pesepay: <span className="rs-mono">${exTotal.toFixed(2)}</span>
+                              {settings.pesepay_customer_pays_fee ? (
+                                <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>
+                                  {" "}+ Pesepay method fee (2%–3%)
+                                </span>
+                              ) : null}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
                       <Button type="submit" variant="primary" loading={savingSettings}>

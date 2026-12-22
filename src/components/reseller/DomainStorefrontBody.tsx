@@ -125,6 +125,15 @@ export default function DomainStorefrontBody() {
   const [pendingOrder, setPendingOrder] = useState<{
     orderId: string;
     totalAmount: number;
+    feeBreakdown?: {
+      subtotalUsd: number;
+      bankFeeUsd: number;
+      bankFeeLabel: string;
+      taxUsd: number;
+      taxLabel: string;
+      totalBeforeGatewayUsd: number;
+      pesepayCustomerPaysFee: boolean;
+    } | null;
     checkoutUrl: string | null;
     sandboxCheckoutEnabled: boolean;
     providerMode: string;
@@ -288,6 +297,7 @@ export default function DomainStorefrontBody() {
       setPendingOrder({
         orderId: orderData.order.id,
         totalAmount: Number(orderData.order.total_amount),
+        feeBreakdown: orderData.feeBreakdown || null,
         checkoutUrl: orderData.checkoutUrl || null,
         sandboxCheckoutEnabled: Boolean(orderData.sandboxCheckoutEnabled),
         providerMode: orderData.providerMode || "mock",
@@ -751,38 +761,54 @@ export default function DomainStorefrontBody() {
           </div>
         ) : pendingOrder ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <Alert intent="info" title="Pending Order Ready for Payment">
-              Order <code>{pendingOrder.orderId.slice(0, 8)}</code> · Total{" "}
-              <strong>${pendingOrder.totalAmount.toFixed(2)} USD</strong> ({pendingOrder.providerMode} mode).
-            </Alert>
-            {pendingOrder.sandboxCheckoutEnabled ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-                  Pay directly in-app via EcoCash, InnBucks, Visa, Mastercard, or Zimswitch — or complete a sandbox test
-                  payment in Beta mode.
-                </p>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
-                  <Button variant="secondary" onClick={() => setPendingOrder(null)} disabled={confirmingSandbox}>
-                    Back
-                  </Button>
-                  <Button variant="primary" onClick={() => setPesepayOpen(true)}>
-                    Pay with EcoCash / Card (${pendingOrder.totalAmount.toFixed(2)})
-                  </Button>
-                  <Button variant="secondary" loading={confirmingSandbox} onClick={handleSandboxPay}>
-                    Sandbox Test Pay
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                <Button variant="secondary" onClick={() => setPendingOrder(null)}>
-                  Back
-                </Button>
-                <Button variant="primary" onClick={() => setPesepayOpen(true)}>
-                  Pay with EcoCash / Card (${pendingOrder.totalAmount.toFixed(2)})
-                </Button>
-              </div>
-            )}
+            {(() => {
+              const fb = pendingOrder.feeBreakdown;
+              const payable = fb?.totalBeforeGatewayUsd ?? pendingOrder.totalAmount;
+              const hasFees = Boolean(fb && (fb.bankFeeUsd > 0 || fb.taxUsd > 0));
+              const feeNotes: string[] = [];
+              if (fb && fb.bankFeeUsd > 0) feeNotes.push(`${fb.bankFeeLabel}: $${fb.bankFeeUsd.toFixed(2)}`);
+              if (fb && fb.taxUsd > 0) feeNotes.push(`${fb.taxLabel}: $${fb.taxUsd.toFixed(2)}`);
+              if (fb?.pesepayCustomerPaysFee) feeNotes.push("gateway fee added on method selection");
+
+              return (
+                <>
+                  <Alert intent="info" title="Pending Order Ready for Payment">
+                    Order <code>{pendingOrder.orderId.slice(0, 8)}</code> · Total{" "}
+                    <strong>${payable.toFixed(2)} USD</strong>
+                    {hasFees ? ` (incl. ${feeNotes.join(", ")})` : fb?.pesepayCustomerPaysFee ? " (+ gateway fee on selection)" : ""}{" "}
+                    · {pendingOrder.providerMode} mode.
+                  </Alert>
+                  {pendingOrder.sandboxCheckoutEnabled ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
+                        Pay directly in-app via EcoCash, InnBucks, Visa, Mastercard, or Zimswitch — or complete a sandbox test
+                        payment in Beta mode.
+                      </p>
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
+                        <Button variant="secondary" onClick={() => setPendingOrder(null)} disabled={confirmingSandbox}>
+                          Back
+                        </Button>
+                        <Button variant="primary" onClick={() => setPesepayOpen(true)}>
+                          Pay with EcoCash / Card (${payable.toFixed(2)})
+                        </Button>
+                        <Button variant="secondary" loading={confirmingSandbox} onClick={handleSandboxPay}>
+                          Sandbox Test Pay
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                      <Button variant="secondary" onClick={() => setPendingOrder(null)}>
+                        Back
+                      </Button>
+                      <Button variant="primary" onClick={() => setPesepayOpen(true)}>
+                        Pay with EcoCash / Card (${payable.toFixed(2)})
+                      </Button>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
             <PesepayCheckoutModal
               open={pesepayOpen}
               onClose={() => setPesepayOpen(false)}

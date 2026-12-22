@@ -43,6 +43,13 @@ export interface PlatformSettingsMap {
   scale_price_usd: number;
   scale_monthly_limit: number;
   scale_contact_limit: number;
+  pass_fees_to_customer: boolean;
+  pesepay_customer_pays_fee: boolean;
+  bank_fee_percent: number;
+  bank_fee_flat_usd: number;
+  bank_fee_label: string;
+  tax_rate_percent: number;
+  tax_label: string;
 }
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsMap = {
@@ -66,6 +73,13 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsMap = {
   scale_price_usd: 49,
   scale_monthly_limit: 250000,
   scale_contact_limit: 100000,
+  pass_fees_to_customer: true,
+  pesepay_customer_pays_fee: true,
+  bank_fee_percent: 2,
+  bank_fee_flat_usd: 0,
+  bank_fee_label: "Bank & settlement fee",
+  tax_rate_percent: 0,
+  tax_label: "VAT / Tax",
 };
 
 let tablesReady = false;

@@ -17,6 +17,7 @@ import {
 import BrandLogo from "../ui/BrandLogo";
 import { Alert, Button, Spinner } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
+import type { CheckoutFeeBreakdown } from "@/lib/checkout-fees";
 
 declare global {
   interface Window {
@@ -251,6 +252,12 @@ export default function PesepayCheckoutModal({
   const [paid, setPaid] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
   const [livePlanHighlights, setLivePlanHighlights] = useState<string[] | null>(null);
+  const [feeBreakdown, setFeeBreakdown] = useState<CheckoutFeeBreakdown | null>(null);
+  const [liveGatewayFee, setLiveGatewayFee] = useState<{
+    fee: number;
+    total: number;
+    methodCode: string | null;
+  } | null>(null);
 
   useEffect(() => {
     if (!open || purpose !== "plan_upgrade" || !plan) return;
@@ -337,6 +344,8 @@ export default function PesepayCheckoutModal({
     setStatusMessage("");
     setFallbackUrl(null);
     setReferenceNumber(null);
+    setFeeBreakdown(null);
+    setLiveGatewayFee(null);
 
     try {
       mountedCheckoutRef.current?.unmount?.();
@@ -365,6 +374,9 @@ export default function PesepayCheckoutModal({
 
       const refNum = String(json?.data?.referenceNumber || "");
       const redirectUrl = String(json?.data?.redirectUrl || "");
+      if (json?.data?.feeBreakdown) {
+        setFeeBreakdown(json.data.feeBreakdown as CheckoutFeeBreakdown);
+      }
       setReferenceNumber(refNum);
       setFallbackUrl(redirectUrl || null);
 
@@ -378,6 +390,23 @@ export default function PesepayCheckoutModal({
           theme,
         });
         mountedCheckoutRef.current = checkout;
+
+        checkout.on("change", (ev) => {
+          const amt = ev?.amount as { value?: unknown; fee?: unknown; total?: unknown } | null | undefined;
+          if (amt && typeof amt === "object") {
+            const feeNum = Number(amt.fee);
+            const totalNum = Number(amt.total);
+            if (Number.isFinite(feeNum) && Number.isFinite(totalNum) && totalNum > 0) {
+              setLiveGatewayFee({
+                fee: Math.max(0, feeNum),
+                total: totalNum,
+                methodCode: typeof ev.paymentMethodCode === "string" ? ev.paymentMethodCode : null,
+              });
+              return;
+            }
+          }
+          setLiveGatewayFee(null);
+        });
 
         checkout.on("finished", async (ev) => {
           if (ev.outcome === "succeeded") {
@@ -460,6 +489,8 @@ export default function PesepayCheckoutModal({
       setFallbackUrl(null);
       setPaid(false);
       setCopiedRef(false);
+      setFeeBreakdown(null);
+      setLiveGatewayFee(null);
       return;
     }
 
@@ -522,6 +553,13 @@ export default function PesepayCheckoutModal({
           "Auto-configured SPF, DKIM & DMARC ready",
           "Official invoice & receipt emailed",
         ];
+
+  const subtotal = feeBreakdown?.subtotalUsd ?? amountUsd;
+  const bankFeeUsd = feeBreakdown?.bankFeeUsd ?? 0;
+  const taxUsd = feeBreakdown?.taxUsd ?? 0;
+  const totalBeforeGateway = feeBreakdown?.totalBeforeGatewayUsd ?? amountUsd;
+  const displayedTotal = liveGatewayFee ? liveGatewayFee.total : totalBeforeGateway;
+  const gatewayFeePending = Boolean(feeBreakdown?.pesepayCustomerPaysFee && !liveGatewayFee);
 
   return (
     <div
@@ -591,15 +629,20 @@ export default function PesepayCheckoutModal({
                     lineHeight: 1,
                   }}
                 >
-                  US${amountUsd.toFixed(2)}
+                  US${displayedTotal.toFixed(2)}
                 </span>
                 <span style={{ fontSize: 12.5, color: "var(--text-secondary)", fontWeight: 500 }}>
                   due today
                 </span>
               </div>
+              {gatewayFeePending ? (
+                <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>
+                  + payment method fee calculated on selection
+                </div>
+              ) : null}
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
                 {purpose === "plan_upgrade"
-                  ? `Then US$${amountUsd.toFixed(2)} per month · Cancel anytime`
+                  ? `Then US$${subtotal.toFixed(2)}/mo plus applicable fees & taxes · Cancel anytime`
                   : "One-time registration payment · Instant provisioning"}
               </div>
             </div>
@@ -623,7 +666,7 @@ export default function PesepayCheckoutModal({
                   </div>
                 </div>
                 <span className="rs-mono" style={{ fontWeight: 600, color: "var(--text-primary)" }}>
-                  US${amountUsd.toFixed(2)}
+                  US${subtotal.toFixed(2)}
                 </span>
               </div>
 
@@ -665,26 +708,65 @@ export default function PesepayCheckoutModal({
             >
               <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
                 <span>Subtotal</span>
-                <span className="rs-mono">US${amountUsd.toFixed(2)}</span>
+                <span className="rs-mono">US${subtotal.toFixed(2)}</span>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
-                <span>Platform fee</span>
-                <span className="rs-mono">US$0.00</span>
-              </div>
+              {bankFeeUsd > 0 && feeBreakdown ? (
+                <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)", gap: 10 }}>
+                  <span>
+                    {feeBreakdown.bankFeeLabel}
+                    {feeBreakdown.bankFeePercent > 0 ? ` (${feeBreakdown.bankFeePercent}%)` : ""}
+                  </span>
+                  <span className="rs-mono">US${bankFeeUsd.toFixed(2)}</span>
+                </div>
+              ) : null}
+              {taxUsd > 0 && feeBreakdown ? (
+                <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)", gap: 10 }}>
+                  <span>
+                    {feeBreakdown.taxLabel}
+                    {feeBreakdown.taxRatePercent > 0 ? ` (${feeBreakdown.taxRatePercent}%)` : ""}
+                  </span>
+                  <span className="rs-mono">US${taxUsd.toFixed(2)}</span>
+                </div>
+              ) : null}
+              {liveGatewayFee && liveGatewayFee.fee > 0 ? (
+                <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)", gap: 10 }}>
+                  <span>Payment gateway fee</span>
+                  <span className="rs-mono">US${liveGatewayFee.fee.toFixed(2)}</span>
+                </div>
+              ) : feeBreakdown?.pesepayCustomerPaysFee ? (
+                <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)", gap: 10 }}>
+                  <span>Payment gateway fee</span>
+                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>2%–3% on selection</span>
+                </div>
+              ) : bankFeeUsd === 0 && taxUsd === 0 ? (
+                <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
+                  <span>Processing &amp; bank fees</span>
+                  <span className="rs-mono">US$0.00</span>
+                </div>
+              ) : null}
               <div
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
+                  alignItems: "baseline",
                   paddingTop: 10,
                   marginTop: 2,
                   borderTop: "1px solid var(--border-subtle)",
                   fontWeight: 700,
                   fontSize: 14.5,
                   color: "var(--text-primary)",
+                  gap: 10,
                 }}
               >
                 <span>Total due today</span>
-                <span className="rs-mono">US${amountUsd.toFixed(2)}</span>
+                <span className="rs-mono" style={{ textAlign: "right" }}>
+                  US${displayedTotal.toFixed(2)}
+                  {gatewayFeePending ? (
+                    <span style={{ display: "block", fontSize: 10.5, fontWeight: 400, color: "var(--text-muted)" }}>
+                      + gateway fee
+                    </span>
+                  ) : null}
+                </span>
               </div>
             </div>
           </div>

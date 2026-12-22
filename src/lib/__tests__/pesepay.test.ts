@@ -75,4 +75,36 @@ describe("Pesepay AES-256-CBC Client & Helpers", () => {
     expect(email.text).toContain("INV-20261209-ABC123");
     expect(email.text).toContain("Total Paid: $15.00 USD");
   });
+
+  it("renders itemized bank fee, tax, and gateway fee lines in invoice emails", () => {
+    const email = buildPaymentInvoiceEmail({
+      toEmail: "billing@acme.co.zw",
+      customerName: "Acme Ltd",
+      invoiceNumber: "INV-20261222-FEE001",
+      referenceNumber: "PSP-REF-777",
+      paymentMethod: "EcoCash",
+      currency: "USD",
+      totalAmount: 17.86,
+      paidAt: "2026-12-22T12:00:00.000Z",
+      purpose: "plan_upgrade",
+      planName: "Pro",
+      items: [
+        { description: "Baobab Mail Pro Plan — Monthly Subscription", quantity: 1, unitAmount: 15, totalAmount: 15 },
+        { description: "Bank & settlement fee", quantity: 1, unitAmount: 0.3, totalAmount: 0.3 },
+        { description: "VAT / Tax", quantity: 1, unitAmount: 2.25, totalAmount: 2.25 },
+        { description: "Payment processing fee (Pesepay)", quantity: 1, unitAmount: 0.31, totalAmount: 0.31 },
+      ],
+    });
+
+    expect(email.html).toContain("Bank &amp; settlement fee");
+    expect(email.html).toContain("$0.30 USD");
+    expect(email.html).toContain("VAT / Tax");
+    expect(email.html).toContain("$2.25 USD");
+    expect(email.html).toContain("Payment processing fee (Pesepay)");
+    expect(email.html).toContain("$0.31 USD");
+    expect(email.html).toContain("$17.86 USD");
+    expect(email.text).toContain("Bank & settlement fee");
+    expect(email.text).toContain("Payment processing fee (Pesepay)");
+    expect(email.text).toContain("Total Paid: $17.86 USD");
+  });
 });

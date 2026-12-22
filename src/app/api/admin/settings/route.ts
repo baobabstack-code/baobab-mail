@@ -31,6 +31,13 @@ const patchSettingsSchema = z.object({
   scale_price_usd: z.number().min(1).max(9999).optional(),
   scale_monthly_limit: z.number().int().min(5000).max(20_000_000).optional(),
   scale_contact_limit: z.number().int().min(1000).max(20_000_000).optional(),
+  pass_fees_to_customer: z.boolean().optional(),
+  pesepay_customer_pays_fee: z.boolean().optional(),
+  bank_fee_percent: z.number().min(0).max(25).optional(),
+  bank_fee_flat_usd: z.number().min(0).max(50).optional(),
+  bank_fee_label: z.string().trim().min(1).max(60).optional(),
+  tax_rate_percent: z.number().min(0).max(40).optional(),
+  tax_label: z.string().trim().min(1).max(40).optional(),
 });
 
 export async function OPTIONS() {

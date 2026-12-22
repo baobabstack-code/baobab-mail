@@ -18,6 +18,7 @@ import { SiteShell } from "../ui/SiteChrome";
 import { Container, PanelCard } from "../ui/Layout";
 import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
 import { errorMessage, useNotify } from "../ui/toast";
+import PesepayCheckoutModal from "../payments/PesepayCheckoutModal";
 
 interface RegisteredDomain {
   id: string;
@@ -75,6 +76,11 @@ export default function CustomerDomainDashboard() {
   const [renewTarget, setRenewTarget] = useState<RegisteredDomain | null>(null);
   const [renewYears, setRenewYears] = useState(1);
   const [renewing, setRenewing] = useState(false);
+  const [renewCheckout, setRenewCheckout] = useState<{
+    orderId: string;
+    domainName: string;
+    totalAmount: number;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     if (!user) return;
@@ -185,6 +191,16 @@ export default function CustomerDomainDashboard() {
           `Extended by ${renewYears} year${renewYears === 1 ? "" : "s"} (sandbox).`
         );
         setRenewTarget(null);
+        loadData();
+        return;
+      }
+      if (data?.order?.id) {
+        setRenewTarget(null);
+        setRenewCheckout({
+          orderId: data.order.id,
+          domainName: renewTarget.domain_name,
+          totalAmount: Number(data.totalAmount ?? data.order.total_amount ?? 0),
+        });
         loadData();
         return;
       }
@@ -584,6 +600,20 @@ export default function CustomerDomainDashboard() {
           ) : null}
         </form>
       </Modal>
+
+      <PesepayCheckoutModal
+        open={Boolean(renewCheckout)}
+        onClose={() => setRenewCheckout(null)}
+        title={renewCheckout ? `Renew ${renewCheckout.domainName}` : "Renew Domain"}
+        amountUsd={renewCheckout?.totalAmount ?? 0}
+        purpose="domain_order"
+        orderId={renewCheckout?.orderId}
+        onSuccess={() => {
+          setRenewCheckout(null);
+          notify.success("Renewal paid!", "Your domain renewal is being processed.");
+          loadData();
+        }}
+      />
     </SiteShell>
   );
 }

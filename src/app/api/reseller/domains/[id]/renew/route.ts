@@ -4,6 +4,7 @@ import { db, query } from "@/lib/database";
 import { resolveRequestAuth, cors } from "@/lib/middleware";
 import { extractTld, getRegistrarProvider } from "@/lib/registrar";
 import { site } from "@/config/site";
+import { calculateCheckoutFees, getCheckoutFeeConfig } from "@/lib/checkout-fees";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -88,6 +89,8 @@ export async function POST(
       client.release();
     }
 
+    const feeBreakdown = calculateCheckoutFees(totalAmount, await getCheckoutFeeConfig());
+
     // Create Stripe checkout session if Stripe is configured
     let checkoutUrl: string | null = null;
     const stripeKey = process.env.STRIPE_SECRET_KEY;
@@ -103,6 +106,22 @@ export async function POST(
       form.set("line_items[0][price_data][product_data][name]", `Renew ${domain.domain_name} (${years} yr)`);
       form.set("line_items[0][price_data][unit_amount]", String(Math.round(totalAmount * 100)));
       form.set("line_items[0][quantity]", "1");
+
+      let lineIdx = 1;
+      if (feeBreakdown.bankFeeUsd > 0) {
+        form.set(`line_items[${lineIdx}][price_data][currency]`, "usd");
+        form.set(`line_items[${lineIdx}][price_data][product_data][name]`, feeBreakdown.bankFeeLabel);
+        form.set(`line_items[${lineIdx}][price_data][unit_amount]`, String(Math.round(feeBreakdown.bankFeeUsd * 100)));
+        form.set(`line_items[${lineIdx}][quantity]`, "1");
+        lineIdx += 1;
+      }
+
+      if (feeBreakdown.taxUsd > 0) {
+        form.set(`line_items[${lineIdx}][price_data][currency]`, "usd");
+        form.set(`line_items[${lineIdx}][price_data][product_data][name]`, feeBreakdown.taxLabel);
+        form.set(`line_items[${lineIdx}][price_data][unit_amount]`, String(Math.round(feeBreakdown.taxUsd * 100)));
+        form.set(`line_items[${lineIdx}][quantity]`, "1");
+      }
 
       const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
@@ -126,6 +145,7 @@ export async function POST(
           success: true,
           data: {
             order: orderRow,
+            feeBreakdown,
             checkoutUrl,
             sandboxCheckoutEnabled: provider.mode !== "live",
             totalAmount,
