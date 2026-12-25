@@ -32,6 +32,7 @@ import { Badge, Button } from "./ui/primitives";
 import { copyText } from "./ui/CopyField";
 import { useNotify } from "./ui/toast";
 import { site } from "@/config/site";
+import { HOMEPAGE_FAQS } from "@/data/homepage-faqs";
 
 const API_BASE = `${site.url}/api`;
 
@@ -612,20 +613,22 @@ export default function LandingPage() {
                 <span style={{ color: "var(--text-secondary)" }}>Transactional email, your domain.</span>
               </h1>
               <p className="rs-lead" style={{ maxWidth: 560 }}>
-                {site.name} is the all-in-one email platform by {site.company}. Send transactional emails, run scheduled
-                campaigns, host custom domain inboxes, register African &amp; global domains, and connect AI agents via
-                MCP — all from one clean workspace.
+                Transactional email API, custom domain inboxes, campaigns, and 76 ICANN domains in one workspace.
+                Built for developers and African &amp; global teams — with native MCP for AI agents and EcoCash,
+                InnBucks, Visa &amp; Mastercard billing.
               </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-                <LinkButton href="/login?mode=signup" variant="primary" size="lg" icon={<ArrowRight size={16} />} iconPosition="after">
-                  Get started
-                </LinkButton>
-                <LinkButton href="/login" variant="secondary" size="lg">
-                  Sign in
-                </LinkButton>
-                <LinkButton href="/pricing" variant="ghost" size="lg">
-                  See pricing
-                </LinkButton>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+                  <LinkButton href="/login?mode=signup" variant="primary" size="lg" icon={<ArrowRight size={16} />} iconPosition="after">
+                    Start sending free — 3,500/mo
+                  </LinkButton>
+                  <LinkButton href="/pricing" variant="secondary" size="lg">
+                    See pricing
+                  </LinkButton>
+                </div>
+                <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-muted)" }}>
+                  No credit card required · Verify a domain in under 2 minutes
+                </p>
               </div>
               <div
                 style={{
@@ -1014,6 +1017,64 @@ export default function LandingPage() {
         </div>
       </Section>
 
+      {/* FAQ — matches FAQPage JSON-LD schema emitted by src/app/page.tsx */}
+      <Section id="faq" alt>
+        <div style={{ maxWidth: 680, margin: "0 auto 36px", textAlign: "center" }}>
+          <Eyebrow>FAQ</Eyebrow>
+          <h2 className="rs-h2" style={{ marginTop: 10 }}>
+            Common questions
+          </h2>
+          <p style={{ margin: "10px 0 0", color: "var(--text-secondary)", fontSize: 15 }}>
+            Straight answers on pricing, payments, custom inboxes, MCP, and domains.
+          </p>
+        </div>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+            gap: 16,
+            maxWidth: 960,
+            margin: "0 auto",
+          }}
+        >
+          {HOMEPAGE_FAQS.map((item) => (
+            <details
+              key={item.q}
+              className="rs-card"
+              open
+              style={{
+                padding: "18px 20px",
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
+              <summary
+                style={{
+                  fontWeight: 600,
+                  fontSize: 14.5,
+                  color: "var(--text-primary)",
+                  cursor: "pointer",
+                  listStyle: "none",
+                }}
+              >
+                {item.q}
+              </summary>
+              <p
+                style={{
+                  margin: "8px 0 0",
+                  fontSize: 13.5,
+                  lineHeight: 1.6,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {item.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </Section>
+
       {/* Final CTA */}
       <section
         style={{
@@ -1041,7 +1102,7 @@ export default function LandingPage() {
               <Mail size={20} />
             </div>
             <h2 id="cta-title" className="rs-h2">
-              Email reimagined. Available today.
+              Send your first email in 5 minutes — free up to 3,500/mo.
             </h2>
             <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 15.5, maxWidth: 560 }}>
               Start free with 3,500 emails/month, 5 domains, and 5 custom inboxes. Compare plans on our{" "}

@@ -1,0 +1,71 @@
+# Baobab Mail
+
+> Transactional email API, domain-linked inbound webmail, campaigns, branded templates, native MCP server, and 76 ICANN domains in one workspace — built by Baobab Stack.
+
+Baobab Mail (https://baobabmail.dev) is a cloud email infrastructure platform for developers, SaaS teams, agencies, and AI agent builders in Africa and worldwide. It supports single, batch, and scheduled transactional emails, 3-pane custom domain inboxes, RFC 8058 broadcasts, and built-in domain registration with local and global payment rails.
+
+## Key Capabilities
+
+- **Developer Email API & OpenAPI 3.0.3**: 107 REST endpoints authenticated via scoped `bm_...` Bearer API keys (Full Access or domain-scoped Sending Access) with idempotency keys and HMAC-SHA256 signed webhooks.
+- **Zero-Dependency SDKs & SMTP Relay**: Official Node.js/TypeScript and Python SDKs plus SMTP Port 587 STARTTLS relay.
+- **Native MCP Server for AI Agents**: Streamable HTTP endpoint at `https://baobabmail.dev/api/mcp` for Claude, Cursor, and autonomous workflows.
+- **Custom Domain Inboxes**: Create `hello@`, `support@`, or catch-all mailboxes with 3-pane webmail, replies, auto-forwarding, and auto-replies.
+- **Campaigns Studio & Branded Templates**: Website brand-kit extraction, reusable HTML templates with `{{variable}}` substitution, CSV bulk import, bounce/complaint suppressions, scheduled launches, and open/click analytics.
+- **Domain Storefront (76 Clean TLDs)**: Live ICANN domain search and registration powered by Name.com (`.co.za`, `.com`, `.io`, `.dev`, `.ai`, `.app`, `.org`, `.net`, `.xyz`, and more; zero adult TLDs) with 1-click connection to Baobab Mail email DNS.
+- **Local & Global Billing**: In-app checkout via Pesepay supporting EcoCash, InnBucks, O'mari, Zimswitch, Visa, and Mastercard with itemized emailed invoices.
+
+## Pricing Summary (USD)
+
+- **Free ($0/month)**: 3,500 emails/month (150/day), 5 verified domains, 5 custom inboxes, 1,000 contacts, 30-day log retention, no forced footer branding, no credit card required.
+- **Pro ($15/month)**: 75,000 emails/month (unlimited daily), 25 verified domains, 25 custom inboxes, 25,000 contacts, 60-day log retention.
+- **Scale ($49/month)**: 250,000 emails/month (unlimited daily), unlimited verified domains and inboxes, 100,000 contacts, 180-day log retention.
+- **Enterprise (Custom)**: Custom volume, dedicated IP pool, custom SLA, and 365-day log retention.
+
+Full machine-readable pricing: https://baobabmail.dev/pricing.md
+
+## SDK Quickstart
+
+### REST (cURL)
+```bash
+curl -X POST "https://baobabmail.dev/api/emails" \
+  -H "Authorization: Bearer $BAOBAB_MAIL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"from":"hello@yourdomain.com","to":["user@example.com"],"subject":"Hello","html":"<strong>It works!</strong>"}'
+```
+
+### MCP Server Configuration
+```json
+{
+  "mcpServers": {
+    "baobab-mail": {
+      "url": "https://baobabmail.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BAOBAB_MAIL_API_KEY"
+      }
+    }
+  }
+}
+```
+
+## Public Pages & Machine-Readable Endpoints
+
+- [Homepage](https://baobabmail.dev/)
+- [Pricing & Competitor Comparison](https://baobabmail.dev/pricing)
+- [Structured Pricing (Markdown)](https://baobabmail.dev/pricing.md)
+- [Domain Storefront (76 TLDs)](https://baobabmail.dev/domains)
+- [API Documentation](https://baobabmail.dev/docs)
+- [Interactive Swagger UI](https://baobabmail.dev/docs/swagger)
+- [OpenAPI 3.0.3 JSON](https://baobabmail.dev/api/openapi.json)
+- [Free Email DNS Readiness Checker](https://baobabmail.dev/tools/email-dns-checker)
+- [Security & Deliverability](https://baobabmail.dev/security)
+- [Changelog](https://baobabmail.dev/changelog)
+- [System Status](https://baobabmail.dev/status)
+- [Privacy Policy](https://baobabmail.dev/privacy)
+- [Terms & Anti-Spam Policy](https://baobabmail.dev/terms)
+
+## Contact
+
+- **Company**: Baobab Stack (https://www.baobabstack.co.zw)
+- **Support**: support@baobabmail.dev
+- **Sales**: sales@baobabmail.dev
+- **GitHub**: https://github.com/baobabstack-code/baobab-mail

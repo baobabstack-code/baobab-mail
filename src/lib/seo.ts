@@ -37,6 +37,7 @@ export function buildOrganizationJsonLd() {
         availableLanguage: ["English"],
       },
     ],
+    sameAs: [site.companyUrl, "https://github.com/baobabstack-code/baobab-mail"],
   };
 }
 
@@ -97,7 +98,8 @@ export function buildSoftwareApplicationJsonLd() {
       "Domain Brand Kit Scanner & Branded HTML Email Template Generator",
       "Audiences, Contacts CSV Bulk Import & RFC 8058 Broadcast Campaigns",
       "HMAC-SHA256 Signed Delivery, Bounce, Open & Click Webhooks",
-      "ICANN Domain Search & Registration Storefront",
+      "76 Auto-Registered Global & African ICANN TLDs",
+      "Local & Global Billing (EcoCash, InnBucks, O'mari, Zimswitch, Visa, Mastercard)",
     ],
   };
 }

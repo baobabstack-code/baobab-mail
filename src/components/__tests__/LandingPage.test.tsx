@@ -31,15 +31,17 @@ describe("LandingPage", () => {
   });
 
   it("points the main calls to action at signup, pricing, login, and DNS checker", () => {
-    renderWithTheme(<LandingPage />);
+    const { container } = renderWithTheme(<LandingPage />);
 
-    expect(screen.getByRole("link", { name: /get started/i })).toHaveAttribute("href", "/login?mode=signup");
+    expect(screen.getByRole("link", { name: /start sending free/i })).toHaveAttribute("href", "/login?mode=signup");
     expect(screen.getByRole("link", { name: /see pricing/i })).toHaveAttribute("href", "/pricing");
-    expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: /^login$/i })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: /check a domain/i })).toHaveAttribute(
       "href",
       "/tools/email-dns-checker"
     );
+    expect(container.querySelector("section#faq")).not.toBeNull();
+    expect(screen.getByRole("heading", { name: /common questions/i })).toBeInTheDocument();
   });
 
   it("shows a copyable code sample", () => {

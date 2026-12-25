@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { site } from "@/config/site";
-import { buildSoftwareApplicationJsonLd, DEFAULT_OG_IMAGES } from "@/lib/seo";
+import { buildFaqJsonLd, buildSoftwareApplicationJsonLd, DEFAULT_OG_IMAGES } from "@/lib/seo";
+import { HOMEPAGE_FAQS } from "@/data/homepage-faqs";
 import JsonLd from "@/components/seo/JsonLd";
 import HomeGate from "@/components/HomeGate";
 import LandingPage from "@/components/LandingPage";
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <>
-      <JsonLd data={buildSoftwareApplicationJsonLd()} />
+      <JsonLd data={[buildSoftwareApplicationJsonLd(), buildFaqJsonLd(HOMEPAGE_FAQS)]} />
       <HomeGate>
         <LandingPage />
       </HomeGate>
