@@ -4,7 +4,13 @@ import { query } from "./database";
 import type { User } from "./database";
 import { isSuperAdminEmail } from "./superadmin";
 
-const JWT_SECRET = process.env.NEXTAUTH_SECRET!;
+function getJwtSecret(): string {
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret || secret.trim().length === 0) {
+    throw new Error("NEXTAUTH_SECRET is not configured");
+  }
+  return secret;
+}
 
 export class AccountSuspendedError extends Error {
   constructor(
@@ -19,6 +25,7 @@ export interface AuthUser {
   id: string;
   email: string;
   name?: string;
+  impersonatedBy?: string;
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -32,25 +39,35 @@ export async function verifyPassword(
   return bcrypt.compare(password, hash);
 }
 
-export function generateJWT(user: AuthUser): string {
-  return jwt.sign(
-    {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-    },
-    JWT_SECRET,
-    { expiresIn: "7d" }
-  );
+export function generateJWT(
+  user: AuthUser,
+  options?: { expiresIn?: jwt.SignOptions["expiresIn"]; impersonatedBy?: string }
+): string {
+  const payload: Record<string, unknown> = {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+  };
+  if (options?.impersonatedBy || user.impersonatedBy) {
+    payload.impersonatedBy = options?.impersonatedBy || user.impersonatedBy;
+  }
+  return jwt.sign(payload, getJwtSecret(), {
+    algorithm: "HS256",
+    expiresIn: options?.expiresIn ?? "7d",
+  });
 }
 
 export function verifyJWT(token: string): AuthUser | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; email: string; name?: string };
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: ["HS256"],
+    }) as { id?: string; email?: string; name?: string; impersonatedBy?: string };
+    if (!decoded?.id || !decoded?.email) return null;
     return {
       id: decoded.id,
       email: decoded.email,
       name: decoded.name,
+      ...(decoded.impersonatedBy ? { impersonatedBy: decoded.impersonatedBy } : {}),
     };
   } catch {
     return null;

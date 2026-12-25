@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { getDomainById, refreshDomainDnsRecords } from "@/lib/domains";
 
 export async function OPTIONS() {
@@ -24,6 +24,8 @@ export async function POST(
         )
       );
     }
+    const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+    if (sendingKeyDenied) return sendingKeyDenied;
 
     const { id } = await params;
     const domain = await getDomainById(id);

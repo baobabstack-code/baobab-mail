@@ -44,6 +44,36 @@ export async function transaction<T>(
   }
 }
 
+/**
+ * Executes a callback inside a transaction scoped to the given tenant user ID
+ * (`app.current_user_id`), activating PostgreSQL Row-Level Security policies on
+ * all tenant-owned tables when connected under a non-superuser app role.
+ */
+export async function withTenantContext<T>(
+  userId: string,
+  callback: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  return transaction(async (client) => {
+    await client.query("SELECT set_config('app.bypass_rls', 'false', true)");
+    await client.query("SELECT set_config('app.current_user_id', $1, true)", [userId]);
+    return callback(client);
+  });
+}
+
+/**
+ * Executes a callback inside a transaction with explicit platform-admin RLS
+ * bypass (`app.bypass_rls = 'true'`). Use strictly inside verified Super Admin
+ * or webhook/system workflows.
+ */
+export async function withAdminBypassContext<T>(
+  callback: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  return transaction(async (client) => {
+    await client.query("SELECT set_config('app.bypass_rls', 'true', true)");
+    return callback(client);
+  });
+}
+
 // Database types (kept from Supabase version)
 export type PlanTier = "free" | "pro" | "scale" | "enterprise";
 

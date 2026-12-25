@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   ensurePesepayTable,
@@ -22,6 +22,8 @@ export async function GET(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   const referenceNumber = (request.nextUrl.searchParams.get("referenceNumber") || "").trim();
   if (!referenceNumber) {

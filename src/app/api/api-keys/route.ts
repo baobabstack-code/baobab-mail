@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { generateApiKey, getUserApiKeys } from "@/lib/api-keys";
 import { getDomainById } from "@/lib/domains";
 
@@ -24,6 +24,8 @@ export async function GET(request: NextRequest) {
     if (!auth) {
       return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
     }
+    const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+    if (sendingKeyDenied) return sendingKeyDenied;
 
     const apiKeys = await getUserApiKeys(auth.userId);
     return cors(NextResponse.json({ success: true, data: { apiKeys } }));
@@ -39,6 +41,8 @@ export async function POST(request: NextRequest) {
     if (!auth) {
       return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
     }
+    const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+    if (sendingKeyDenied) return sendingKeyDenied;
 
     const body = await request.json();
     const parsed = createApiKeySchema.parse(body);

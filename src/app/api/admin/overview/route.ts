@@ -63,21 +63,28 @@ export async function GET(request: NextRequest) {
       ).catch(() => ({ rows: [] })),
     ]);
 
+    const canReadUsers = actor.isOwnerSuperAdmin || actor.permissions.includes("*") || actor.permissions.includes("users:read");
+    const canReadPayments = actor.isOwnerSuperAdmin || actor.permissions.includes("*") || actor.permissions.includes("payments:read");
+
+    const stats = {
+      ...usersRes.rows[0],
+      ...domainsRes.rows[0],
+      ...inboxesRes.rows[0],
+      ...emailsRes.rows[0],
+      ...campaignsRes.rows[0],
+      ...(canReadPayments
+        ? paymentsRes.rows[0]
+        : { total_transactions: 0, successful_transactions: 0, total_revenue_usd: null }),
+    };
+
     return cors(
       NextResponse.json({
         success: true,
         data: {
           actor,
-          stats: {
-            ...usersRes.rows[0],
-            ...domainsRes.rows[0],
-            ...inboxesRes.rows[0],
-            ...emailsRes.rows[0],
-            ...campaignsRes.rows[0],
-            ...paymentsRes.rows[0],
-          },
-          recentUsers: recentUsersRes.rows,
-          recentPayments: recentPaymentsRes.rows,
+          stats,
+          recentUsers: canReadUsers ? recentUsersRes.rows : [],
+          recentPayments: canReadPayments ? recentPaymentsRes.rows : [],
         },
       })
     );

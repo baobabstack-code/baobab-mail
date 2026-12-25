@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
-import { isSuperAdminUser } from "@/lib/superadmin";
+import { cors } from "@/lib/middleware";
+import { requireAdminActor } from "@/lib/admin-portal";
 import { getLiveOperatingCostsSnapshot } from "@/lib/operating-costs";
 
 export async function OPTIONS() {
@@ -8,14 +8,9 @@ export async function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await resolveRequestAuth(request);
-  if (!auth) {
-    return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
-  }
-
-  const isSuperAdmin = await isSuperAdminUser(auth.userId);
-  if (!isSuperAdmin) {
-    return cors(NextResponse.json({ error: "Super Admin access required" }, { status: 403 }));
+  const actor = await requireAdminActor(request, "costs:read");
+  if (!actor) {
+    return cors(NextResponse.json({ error: "Forbidden: requires costs:read permission" }, { status: 403 }));
   }
 
   try {

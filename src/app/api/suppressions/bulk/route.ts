@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { addSuppression } from "@/lib/suppressions";
 import { parseCsvObjects } from "@/lib/bulk-csv";
 import type { SuppressionReason } from "@/lib/database";
@@ -19,6 +19,8 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const body = await request.json();

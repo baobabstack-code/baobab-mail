@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { query } from "@/lib/database";
 
 const updateBroadcastSchema = z.object({
@@ -51,6 +51,8 @@ export async function PATCH(
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
   const { id } = await params;
 
   try {
@@ -110,6 +112,8 @@ export async function DELETE(
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
   const { id } = await params;
 
   const result = await query("DELETE FROM broadcasts WHERE id = $1 AND user_id = $2 RETURNING id", [id, auth.userId]);

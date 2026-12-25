@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { query } from "@/lib/database";
 import { site } from "@/config/site";
 
@@ -13,6 +13,8 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const secretKey = process.env.STRIPE_SECRET_KEY;

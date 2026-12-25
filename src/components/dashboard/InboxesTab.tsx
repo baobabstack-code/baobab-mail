@@ -29,6 +29,7 @@ import {
   Webhook,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { sanitizeEmailHtml } from "@/lib/html-sanitize";
 import { repairUtf8Mojibake } from "@/lib/mojibake";
 import { site } from "@/config/site";
 import { PanelCard } from "../ui/Layout";
@@ -1524,7 +1525,7 @@ export default function InboxesTab({
                           {msg.html_content && viewMode === "html" ? (
                             <iframe
                               title={`Message ${msg.id}`}
-                              srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><base target="_blank" /><style>html,body{margin:0;padding:12px 14px;background:#ffffff;color:#18181b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;word-break:break-word;overflow-x:auto;}img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}a{cursor:pointer;}</style></head><body>${repairUtf8Mojibake(msg.html_content)}</body></html>`}
+                              srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8" /><base target="_blank" /><style>html,body{margin:0;padding:12px 14px;background:#ffffff;color:#18181b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;word-break:break-word;overflow-x:auto;}img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}a{cursor:pointer;}</style></head><body>${sanitizeEmailHtml(repairUtf8Mojibake(msg.html_content))}</body></html>`}
                               sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                               referrerPolicy="no-referrer"
                               onLoad={(e) => {
@@ -1537,6 +1538,8 @@ export default function InboxesTab({
                                       if (/^https?:\/\//i.test(href)) {
                                         a.setAttribute("target", "_blank");
                                         a.setAttribute("rel", "noopener noreferrer");
+                                      } else if (!/^(mailto:|#)/i.test(href)) {
+                                        a.setAttribute("href", "#");
                                       }
                                     });
                                     const h = Math.max(
@@ -2143,7 +2146,7 @@ export default function InboxesTab({
                 <iframe
                   title="Inbox compose preview"
                   srcDoc={
-                    renderedCompose.html ||
+                    sanitizeEmailHtml(renderedCompose.html || "") ||
                     "<p style='color:#71717a;font-family:sans-serif;'>Select a template or write your message to preview it here.</p>"
                   }
                   sandbox=""

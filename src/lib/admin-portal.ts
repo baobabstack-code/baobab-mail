@@ -186,15 +186,24 @@ export async function requireAdminActor(
   requiredPermission?: string
 ): Promise<SuperAdminActor | null> {
   const auth = await resolveRequestAuth(request);
-  if (!auth) return null;
+  // Admin portal endpoints strictly require a signed-in dashboard JWT session, never an API key.
+  if (!auth || !auth.user) return null;
 
   await ensureAdminPortalTables();
 
-  const uRes = await query("SELECT id, email, name, is_admin FROM users WHERE id = $1 LIMIT 1", [auth.userId]);
-  const user = uRes.rows[0] as { id: string; email?: string; name?: string; is_admin?: boolean } | undefined;
+  const uRes = await query(
+    "SELECT id, email, name, is_admin, COALESCE(is_suspended, FALSE) AS is_suspended FROM users WHERE id = $1 LIMIT 1",
+    [auth.userId]
+  );
+  const user = uRes.rows[0] as
+    | { id: string; email?: string; name?: string; is_admin?: boolean; is_suspended?: boolean }
+    | undefined;
   if (!user?.email) return null;
 
-  const isOwner = isSuperAdminEmail(user.email) || Boolean(user.is_admin);
+  const isConfiguredOwner = isSuperAdminEmail(user.email);
+  if (user.is_suspended && !isConfiguredOwner) return null;
+
+  const isOwner = isConfiguredOwner || Boolean(user.is_admin);
   if (isOwner) {
     return {
       userId: user.id,

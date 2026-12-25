@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { getDomainById, type DNSRecord } from "@/lib/domains";
 import { formatRelativeHost } from "@/lib/dns-providers";
 
@@ -53,6 +53,8 @@ export async function POST(
     if (!auth) {
       return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
     }
+    const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+    if (sendingKeyDenied) return sendingKeyDenied;
 
     const applicationId = (process.env.ENTRI_APPLICATION_ID || "").trim();
     const secret = (process.env.ENTRI_SECRET || "").trim();

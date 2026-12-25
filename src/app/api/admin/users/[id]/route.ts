@@ -53,6 +53,49 @@ export async function PATCH(
       return cors(NextResponse.json({ error: "Cannot suspend a Super Admin account" }, { status: 400 }));
     }
 
+    const targetIsSuperAdmin = isSuperAdminEmail(target.email) || Boolean(target.is_admin);
+    if (!actor.isOwnerSuperAdmin && targetIsSuperAdmin) {
+      return cors(
+        NextResponse.json({ error: "Only an Owner Super Admin can modify a Super Admin account" }, { status: 403 })
+      );
+    }
+
+    if (body.is_admin !== undefined && body.is_admin !== target.is_admin && !actor.isOwnerSuperAdmin) {
+      return cors(
+        NextResponse.json({ error: "Only an Owner Super Admin can change Super Admin status" }, { status: 403 })
+      );
+    }
+
+    if (body.role_ids !== undefined) {
+      if (!actor.isOwnerSuperAdmin && !actor.permissions.includes("roles:manage")) {
+        return cors(
+          NextResponse.json({ error: "Assigning admin roles requires roles:manage permission" }, { status: 403 })
+        );
+      }
+      if (!actor.isOwnerSuperAdmin && id === actor.userId) {
+        return cors(
+          NextResponse.json({ error: "Cannot modify your own admin role assignments" }, { status: 403 })
+        );
+      }
+      if (body.role_ids.length > 0 && !actor.isOwnerSuperAdmin) {
+        const rolesCheck = await query(
+          "SELECT id, permissions FROM admin_roles WHERE id = ANY($1::uuid[])",
+          [body.role_ids]
+        );
+        const hasWildcard = (rolesCheck.rows as Array<{ permissions?: unknown }>).some(
+          (r) => Array.isArray(r.permissions) && r.permissions.includes("*")
+        );
+        if (hasWildcard) {
+          return cors(
+            NextResponse.json(
+              { error: "Only an Owner Super Admin can assign a role with full (*) permissions" },
+              { status: 403 }
+            )
+          );
+        }
+      }
+    }
+
     const nextPlan = body.plan ?? target.plan;
     const nextVerified = body.email_verified !== undefined ? body.email_verified : target.email_verified;
     const nextAdmin = body.is_admin !== undefined ? body.is_admin : target.is_admin;

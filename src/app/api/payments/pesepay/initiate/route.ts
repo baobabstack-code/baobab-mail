@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { query } from "@/lib/database";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   ensurePesepayTable,
@@ -62,6 +62,8 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   const settings = await getPlatformSettings().catch(() => null);
   if (settings?.pesepay_enabled === false) {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { query } from "@/lib/database";
+import { hashPassword } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const hash = await bcrypt.hash(password, 10);
+    const hash = await hashPassword(password);
     await query(
       `UPDATE users
           SET password_hash = $1,

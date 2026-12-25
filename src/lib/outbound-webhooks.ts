@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { query } from "./database";
+import { assertSafePublicUrl } from "./ssrf";
 
 export const WEBHOOK_EVENTS = [
   "email.sent",
@@ -70,10 +71,15 @@ export async function deliverWebhook(
   let success = false;
 
   try {
+    const safeUrl = await assertSafePublicUrl(webhook.endpoint_url, {
+      allowHttp: process.env.NODE_ENV !== "production",
+    });
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(webhook.endpoint_url, {
+    const res = await fetch(safeUrl.toString(), {
       method: "POST",
+      redirect: "manual",
       headers: {
         "Content-Type": "application/json",
         "User-Agent": "BaobabMail-Webhooks/1.0",
@@ -87,8 +93,13 @@ export async function deliverWebhook(
     });
     clearTimeout(timeout);
     responseStatus = res.status;
-    responseBody = (await res.text()).slice(0, 2000);
-    success = res.ok;
+    if (res.status >= 300 && res.status < 400) {
+      responseBody = "Webhook redirects are not followed for security reasons.";
+      success = false;
+    } else {
+      responseBody = (await res.text()).slice(0, 2000);
+      success = res.ok;
+    }
   } catch (err) {
     responseBody = err instanceof Error ? err.message : String(err);
     success = false;

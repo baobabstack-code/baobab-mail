@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { deliverInboundMessage } from "@/lib/inboxes";
 
 export async function OPTIONS() {
@@ -16,6 +16,8 @@ export async function GET(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const sp = request.nextUrl.searchParams;
@@ -88,6 +90,8 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const body = await request.json();

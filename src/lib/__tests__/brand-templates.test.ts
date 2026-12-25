@@ -2,11 +2,11 @@
 import {
   TEMPLATE_BLUEPRINTS,
   buildBrandedTemplate,
-  extractBrandFromWebsite,
   inferBrandNameFromDomain,
   normalizeBrandProfile,
   type BrandTheme,
 } from "../brand-templates";
+import { extractBrandFromWebsite } from "../brand-extractor";
 import { parseCsvObjects, parseSimpleList } from "../bulk-csv";
 
 describe("Brand Templates & Website Brand Scanner", () => {

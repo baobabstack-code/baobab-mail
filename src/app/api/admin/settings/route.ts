@@ -45,7 +45,7 @@ export async function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
-  const actor = await requireAdminActor(request);
+  const actor = await requireAdminActor(request, "settings:manage");
   if (!actor) {
     return cors(NextResponse.json({ error: "Forbidden" }, { status: 403 }));
   }

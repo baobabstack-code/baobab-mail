@@ -21,7 +21,13 @@ export async function OPTIONS() {
 
 export async function GET(request: NextRequest) {
   const actor = await requireAdminActor(request);
-  if (!actor) {
+  if (
+    !actor ||
+    (!actor.isOwnerSuperAdmin &&
+      !actor.permissions.includes("*") &&
+      !actor.permissions.includes("roles:manage") &&
+      !actor.permissions.includes("users:write"))
+  ) {
     return cors(NextResponse.json({ error: "Forbidden" }, { status: 403 }));
   }
 
@@ -68,6 +74,14 @@ export async function POST(request: NextRequest) {
     const cleanPerms = Array.from(new Set(body.permissions.filter((p) => allowedKeys.has(p))));
     if (cleanPerms.length === 0) {
       return cors(NextResponse.json({ error: "Select at least one valid permission" }, { status: 400 }));
+    }
+    if (cleanPerms.includes("*") && !actor.isOwnerSuperAdmin) {
+      return cors(
+        NextResponse.json(
+          { error: "Only an Owner Super Admin can grant the wildcard (*) permission" },
+          { status: 403 }
+        )
+      );
     }
 
     const res = await query(

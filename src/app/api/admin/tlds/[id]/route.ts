@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
-import { isBlockedAdultTld, isResellerAdmin } from "@/lib/registrar";
+import { cors } from "@/lib/middleware";
+import { recordAdminAudit, requireAdminActor } from "@/lib/admin-portal";
+import { isBlockedAdultTld } from "@/lib/registrar";
 
 export async function OPTIONS() {
   return cors(new NextResponse(null, { status: 200 }));
@@ -11,12 +12,9 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveRequestAuth(request);
-  if (!auth) {
-    return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
-  }
-  if (!(await isResellerAdmin(auth.userId))) {
-    return cors(NextResponse.json({ error: "Admin access required" }, { status: 403 }));
+  const actor = await requireAdminActor(request, "tlds:manage");
+  if (!actor) {
+    return cors(NextResponse.json({ error: "Admin access required (tlds:manage)" }, { status: 403 }));
   }
 
   try {
@@ -58,6 +56,15 @@ export async function PATCH(
       return cors(NextResponse.json({ error: "TLD not found" }, { status: 404 }));
     }
 
+    await recordAdminAudit({
+      actorUserId: actor.userId,
+      actorEmail: actor.email,
+      action: "tld.updated",
+      targetType: "tld_pricing",
+      targetId: id,
+      metadata: { tld: existingTld, changes: body },
+    });
+
     return cors(NextResponse.json({ success: true, data: { tld: upd.rows[0] } }));
   } catch (error) {
     console.error("PATCH /api/admin/tlds/[id] error:", error);
@@ -69,17 +76,21 @@ export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveRequestAuth(request);
-  if (!auth) {
-    return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
-  }
-  if (!(await isResellerAdmin(auth.userId))) {
-    return cors(NextResponse.json({ error: "Admin access required" }, { status: 403 }));
+  const actor = await requireAdminActor(request, "tlds:manage");
+  if (!actor) {
+    return cors(NextResponse.json({ error: "Admin access required (tlds:manage)" }, { status: 403 }));
   }
 
   try {
     const { id } = await context.params;
     await query("DELETE FROM tld_pricing WHERE id = $1", [id]);
+    await recordAdminAudit({
+      actorUserId: actor.userId,
+      actorEmail: actor.email,
+      action: "tld.deleted",
+      targetType: "tld_pricing",
+      targetId: id,
+    });
     return cors(NextResponse.json({ success: true }));
   } catch (error) {
     console.error("DELETE /api/admin/tlds/[id] error:", error);

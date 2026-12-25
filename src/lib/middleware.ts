@@ -7,12 +7,34 @@ type RouteContext<T = Record<string, string>> = {
 import { verifyJWT } from "./auth";
 import { verifyApiKey } from "./api-keys";
 import type { AuthUser } from "./auth";
-import type { ApiKey } from "./database";
+import { query, type ApiKey } from "./database";
+import { isSendingOnlyApiKey } from "./rbac";
+import { isSuperAdminEmail } from "./superadmin";
 import { z } from "zod";
 
 export interface AuthenticatedRequest extends NextRequest {
   user?: AuthUser;
   apiKey?: ApiKey;
+}
+
+/**
+ * Checks whether a user account is suspended (ignoring configured Super Admins).
+ * Fails open safely if the `is_suspended` column or query mock is unavailable.
+ */
+export async function isUserSuspended(userId: string): Promise<boolean> {
+  try {
+    const res = await query(
+      "SELECT email, COALESCE(is_suspended, FALSE) AS is_suspended FROM users WHERE id = $1 LIMIT 1",
+      [userId]
+    );
+    const row = res?.rows?.[0] as { email?: string; is_suspended?: boolean } | undefined;
+    if (!row) return false;
+    if (!row.is_suspended) return false;
+    if (row.email && isSuperAdminEmail(row.email)) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function withAuth<T = Record<string, string>>(
@@ -36,6 +58,10 @@ export function withAuth<T = Record<string, string>>(
         { error: "Invalid or expired token" },
         { status: 401 }
       );
+    }
+
+    if (await isUserSuspended(user.id)) {
+      return NextResponse.json({ error: "Account is suspended" }, { status: 403 });
     }
 
     const authenticatedReq = req as AuthenticatedRequest;
@@ -65,6 +91,10 @@ export function withApiKey<T = Record<string, string>>(
 
       if (!verifiedKey) {
         return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
+      }
+
+      if (await isUserSuspended(verifiedKey.user_id)) {
+        return NextResponse.json({ error: "Account is suspended" }, { status: 403 });
       }
 
       const authenticatedReq = req as AuthenticatedRequest;
@@ -100,6 +130,7 @@ export async function resolveRequestAuth(req: NextRequest): Promise<ResolvedAuth
   if (token.startsWith("bm_") || token.startsWith("frs_")) {
     const verifiedKey = await verifyApiKey(token);
     if (!verifiedKey) return null;
+    if (await isUserSuspended(verifiedKey.user_id)) return null;
     return {
       userId: verifiedKey.user_id,
       apiKey: verifiedKey,
@@ -108,10 +139,45 @@ export async function resolveRequestAuth(req: NextRequest): Promise<ResolvedAuth
 
   const user = verifyJWT(token);
   if (!user) return null;
+  if (await isUserSuspended(user.id)) return null;
   return {
     userId: user.id,
     user,
   };
+}
+
+/** Returns a 403 CORS response if the request uses a sending-only API key. */
+export function denyIfSendingOnlyKey(auth: ResolvedAuth): NextResponse | null {
+  if (isSendingOnlyApiKey(auth.apiKey)) {
+    return cors(
+      NextResponse.json(
+        {
+          error:
+            "This API key is restricted to sending emails only. Use a full_access API key or dashboard session.",
+        },
+        { status: 403 }
+      )
+    );
+  }
+  return null;
+}
+
+/** Returns a 401/403 CORS response unless authenticated with a dashboard JWT session. */
+export function requireDashboardSession(auth: ResolvedAuth | null): NextResponse | null {
+  if (!auth) {
+    return cors(
+      NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 })
+    );
+  }
+  if (!auth.user) {
+    return cors(
+      NextResponse.json(
+        { error: "This action requires a signed-in dashboard session, not an API key." },
+        { status: 403 }
+      )
+    );
+  }
+  return null;
 }
 
 export function withAuthOrApiKey<T = Record<string, string>>(
@@ -130,18 +196,9 @@ export function withAuthOrApiKey<T = Record<string, string>>(
       );
     }
 
-    if (
-      options.requireFullAccessForApiKey &&
-      auth.apiKey &&
-      auth.apiKey.permission_level === "sending_access" &&
-      !auth.apiKey.permissions.includes("full_access")
-    ) {
-      return cors(
-        NextResponse.json(
-          { error: "This API key is restricted to sending emails only" },
-          { status: 403 }
-        )
-      );
+    if (options.requireFullAccessForApiKey) {
+      const denied = denyIfSendingOnlyKey(auth);
+      if (denied) return denied;
     }
 
     const authenticatedReq = req as AuthenticatedRequest;

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, denyIfSendingOnlyKey, cors } from "@/lib/middleware";
 import { query } from "@/lib/database";
+import { assertSafePublicUrl } from "@/lib/ssrf";
 
 const updateWebhookSchema = z.object({
   endpoint_url: z.string().url().optional(),
@@ -22,6 +23,8 @@ export async function GET(
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const denied = denyIfSendingOnlyKey(auth);
+  if (denied) return denied;
   const { id } = await params;
 
   const result = await query("SELECT * FROM webhooks WHERE id = $1 AND user_id = $2", [id, auth.userId]);
@@ -41,6 +44,8 @@ export async function PATCH(
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const denied = denyIfSendingOnlyKey(auth);
+  if (denied) return denied;
   const { id } = await params;
 
   try {
@@ -50,6 +55,21 @@ export async function PATCH(
     }
     const cur = existing.rows[0];
     const body = updateWebhookSchema.parse(await request.json());
+
+    if (body.endpoint_url !== undefined) {
+      try {
+        await assertSafePublicUrl(body.endpoint_url.trim(), {
+          allowHttp: process.env.NODE_ENV !== "production",
+        });
+      } catch (urlErr) {
+        return cors(
+          NextResponse.json(
+            { error: urlErr instanceof Error ? urlErr.message : "Webhook URL is not allowed" },
+            { status: 400 }
+          )
+        );
+      }
+    }
 
     const nextEvents =
       body.events ?? (typeof cur.events === "string" ? JSON.parse(cur.events) : cur.events || []);
@@ -88,6 +108,8 @@ export async function DELETE(
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const denied = denyIfSendingOnlyKey(auth);
+  if (denied) return denied;
   const { id } = await params;
 
   const result = await query("DELETE FROM webhooks WHERE id = $1 AND user_id = $2 RETURNING id", [id, auth.userId]);

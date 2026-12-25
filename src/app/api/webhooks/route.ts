@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, denyIfSendingOnlyKey, cors } from "@/lib/middleware";
 import { query } from "@/lib/database";
 import { generateWebhookSecret, WEBHOOK_EVENTS } from "@/lib/outbound-webhooks";
+import { assertSafePublicUrl } from "@/lib/ssrf";
 
 const createWebhookSchema = z.object({
   endpoint_url: z.string().url("Please enter a valid HTTPS/HTTP endpoint URL"),
@@ -20,6 +21,8 @@ export async function GET(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const denied = denyIfSendingOnlyKey(auth);
+  if (denied) return denied;
 
   try {
     const result = await query(
@@ -47,9 +50,24 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const denied = denyIfSendingOnlyKey(auth);
+  if (denied) return denied;
 
   try {
     const body = createWebhookSchema.parse(await request.json());
+    try {
+      await assertSafePublicUrl(body.endpoint_url.trim(), {
+        allowHttp: process.env.NODE_ENV !== "production",
+      });
+    } catch (urlErr) {
+      return cors(
+        NextResponse.json(
+          { error: urlErr instanceof Error ? urlErr.message : "Webhook URL is not allowed" },
+          { status: 400 }
+        )
+      );
+    }
+
     const signingSecret = generateWebhookSecret();
 
     const result = await query(

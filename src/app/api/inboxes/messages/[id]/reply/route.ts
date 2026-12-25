@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { assertCanSendEmails, QuotaExceededError } from "@/lib/plans";
 import { sendEmail } from "@/lib/ses";
 
@@ -22,6 +22,8 @@ export async function POST(
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const { id } = await context.params;

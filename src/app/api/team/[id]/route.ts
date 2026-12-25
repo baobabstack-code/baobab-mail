@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveRequestAuth } from "@/lib/middleware";
+import { resolveRequestAuth, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { query } from "@/lib/database";
 
 export async function DELETE(
@@ -10,6 +10,8 @@ export async function DELETE(
   if (!auth) {
     return NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 });
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const { id } = await params;

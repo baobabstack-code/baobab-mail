@@ -1,0 +1,93 @@
+name: Security Scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      scan_mode:
+        description: "Strix scan depth"
+        type: choice
+        default: quick
+        options:
+          - quick
+          - standard
+  pull_request:
+
+jobs:
+  security-and-rbac-checks:
+    name: Security & RBAC Tests + Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Run SSRF, XSS, and RBAC security tests
+        run: npx jest src/lib/__tests__/ssrf.test.ts src/lib/__tests__/security-rbac.test.ts
+
+      - name: Audit production dependencies (critical)
+        run: npm audit --omit=dev --audit-level=critical
+
+  strix-ai-scan:
+    name: Strix AI Security Scan (optional)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check Strix secrets
+        id: check_secrets
+        env:
+          STRIX_LLM: ${{ secrets.STRIX_LLM }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          if [ -n "$STRIX_LLM" ] && [ -n "$LLM_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Strix AI scan: configure STRIX_LLM and LLM_API_KEY repository secrets to enable autonomous scanning."
+          fi
+
+      - name: Install Strix CLI
+        if: steps.check_secrets.outputs.enabled == 'true'
+        run: curl -sSL https://strix.ai/install | bash
+
+      - name: Run Strix scan
+        if: steps.check_secrets.outputs.enabled == 'true'
+        env:
+          STRIX_LLM: ${{ secrets.STRIX_LLM }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          strix -n -t ./ --scan-mode "${{ github.event.inputs.scan_mode || 'quick' }}" --max-budget 10
+
+      - name: Verify scan completed
+        if: steps.check_secrets.outputs.enabled == 'true'
+        run: |
+          run_json=$(ls -t strix_runs/*/run.json | head -1)
+          status=$(jq -r .status "$run_json")
+          if [ "$status" != "completed" ]; then
+            echo "Strix run status is '$status' — scan did not complete cleanly." >&2
+            exit 1
+          fi
+
+      - name: Upload SARIF report
+        if: always() && steps.check_secrets.outputs.enabled == 'true'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: strix_runs

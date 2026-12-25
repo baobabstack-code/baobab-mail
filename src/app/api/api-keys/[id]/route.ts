@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { verifyJWT } from "@/lib/auth";
+import { cors, requireDashboardSession, resolveRequestAuth } from "@/lib/middleware";
 import { deleteApiKey, updateApiKeyPermissions } from "@/lib/api-keys";
 
 const updateApiKeySchema = z.object({
@@ -9,40 +9,18 @@ const updateApiKeySchema = z.object({
     .min(1, "At least one permission is required"),
 });
 
-function cors(response: NextResponse) {
-  response.headers.set("Access-Control-Allow-Origin", "*");
-  response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
-  return response;
+export async function OPTIONS() {
+  return cors(new NextResponse(null, { status: 200 }));
 }
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  // Handle CORS preflight
-  if (request.method === "OPTIONS") {
-    return cors(new NextResponse(null, { status: 200 }));
-  }
-
   try {
-    // Check authorization
-    const authHeader = request.headers.get("authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return cors(NextResponse.json(
-        { error: "Missing or invalid authorization header" },
-        { status: 401 }
-      ));
-    }
-
-    const token = authHeader.substring(7);
-    const user = verifyJWT(token);
-    if (!user) {
-      return cors(NextResponse.json(
-        { error: "Invalid or expired token" },
-        { status: 401 }
-      ));
-    }
+    const auth = await resolveRequestAuth(request);
+    const denied = requireDashboardSession(auth);
+    if (denied || !auth) return denied!;
 
     // Parse and validate request
     const { id } = await params;
@@ -50,7 +28,7 @@ export async function PUT(
     const validatedData = updateApiKeySchema.parse(body);
     const { permissions } = validatedData;
 
-    await updateApiKeyPermissions(id, user.id, permissions);
+    await updateApiKeyPermissions(id, auth.userId, permissions);
 
     return cors(NextResponse.json({
       success: true,
@@ -80,32 +58,13 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  // Handle CORS preflight
-  if (request.method === "OPTIONS") {
-    return cors(new NextResponse(null, { status: 200 }));
-  }
-
   try {
-    // Check authorization
-    const authHeader = request.headers.get("authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return cors(NextResponse.json(
-        { error: "Missing or invalid authorization header" },
-        { status: 401 }
-      ));
-    }
-
-    const token = authHeader.substring(7);
-    const user = verifyJWT(token);
-    if (!user) {
-      return cors(NextResponse.json(
-        { error: "Invalid or expired token" },
-        { status: 401 }
-      ));
-    }
+    const auth = await resolveRequestAuth(request);
+    const denied = requireDashboardSession(auth);
+    if (denied || !auth) return denied!;
 
     const { id } = await params;
-    await deleteApiKey(id, user.id);
+    await deleteApiKey(id, auth.userId);
 
     return cors(NextResponse.json({
       success: true,

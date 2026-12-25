@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { getDomainById, checkDomainVerification, type DNSRecord } from "@/lib/domains";
 import { checkLiveDnsRecords } from "@/lib/dns-providers";
 
@@ -18,6 +18,8 @@ export async function POST(
         NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 })
       );
     }
+    const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+    if (sendingKeyDenied) return sendingKeyDenied;
 
     const { id } = await params;
     const domain = await getDomainById(id);

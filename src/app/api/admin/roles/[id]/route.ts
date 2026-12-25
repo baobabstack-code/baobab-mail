@@ -35,8 +35,8 @@ export async function PATCH(
       return cors(NextResponse.json({ error: "Role not found" }, { status: 404 }));
     }
     const cur = existing.rows[0] as { id: string; name: string; description: string; permissions: string[]; is_system: boolean };
-    if (cur.name === "Super Admin") {
-      return cors(NextResponse.json({ error: "The built-in Super Admin role cannot be modified" }, { status: 400 }));
+    if (cur.is_system || cur.name === "Super Admin") {
+      return cors(NextResponse.json({ error: "Built-in system roles cannot be modified" }, { status: 400 }));
     }
 
     const body = updateRoleSchema.parse(await request.json());
@@ -44,6 +44,14 @@ export async function PATCH(
     const nextPerms = body.permissions
       ? Array.from(new Set(body.permissions.filter((p) => allowedKeys.has(p))))
       : cur.permissions;
+    if (nextPerms.includes("*") && !actor.isOwnerSuperAdmin) {
+      return cors(
+        NextResponse.json(
+          { error: "Only an Owner Super Admin can grant the wildcard (*) permission" },
+          { status: 403 }
+        )
+      );
+    }
 
     const updated = await query(
       `UPDATE admin_roles

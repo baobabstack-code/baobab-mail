@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     let authorized = hasValidCronSecret(request);
     if (!authorized) {
       const auth = await resolveRequestAuth(request);
-      if (auth && (await isResellerAdmin(auth.userId))) {
+      if (auth?.user && (await isResellerAdmin(auth.userId))) {
         authorized = true;
       }
     }

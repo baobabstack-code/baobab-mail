@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { cors } from "@/lib/middleware";
+import { recordAdminAudit, requireAdminActor } from "@/lib/admin-portal";
 import {
   MAX_SYNC_WHOLESALE_USD,
   NAMECOM_UNSUPPORTED_TLDS,
@@ -11,7 +12,6 @@ import {
   ensureNameComTldCataloguePruned,
   getRegistrarProvider,
   isBlockedAdultTld,
-  isResellerAdmin,
   normalizeTld,
 } from "@/lib/registrar";
 
@@ -20,14 +20,9 @@ export async function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await resolveRequestAuth(request);
-  if (!auth) {
-    return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
-  }
-
-  const allowed = await isResellerAdmin(auth.userId);
-  if (!allowed) {
-    return cors(NextResponse.json({ error: "Admin access required" }, { status: 403 }));
+  const actor = await requireAdminActor(request, "tlds:manage");
+  if (!actor) {
+    return cors(NextResponse.json({ error: "Admin access required (tlds:manage)" }, { status: 403 }));
   }
 
   try {
@@ -84,14 +79,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await resolveRequestAuth(request);
-  if (!auth) {
-    return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
-  }
-
-  const allowed = await isResellerAdmin(auth.userId);
-  if (!allowed) {
-    return cors(NextResponse.json({ error: "Admin access required" }, { status: 403 }));
+  const actor = await requireAdminActor(request, "tlds:manage");
+  if (!actor) {
+    return cors(NextResponse.json({ error: "Admin access required (tlds:manage)" }, { status: 403 }));
   }
 
   try {
@@ -161,6 +151,14 @@ export async function POST(request: NextRequest) {
         synced++;
       }
 
+      await recordAdminAudit({
+        actorUserId: actor.userId,
+        actorEmail: actor.email,
+        action: "tld.catalogue_synced",
+        targetType: "tld_pricing",
+        metadata: { synced, provider: provider.name },
+      });
+
       return cors(NextResponse.json({ success: true, synced }));
     }
 
@@ -208,6 +206,15 @@ export async function POST(request: NextRequest) {
         body.is_active !== false,
       ]
     );
+
+    await recordAdminAudit({
+      actorUserId: actor.userId,
+      actorEmail: actor.email,
+      action: "tld.upserted",
+      targetType: "tld_pricing",
+      targetId: ins.rows[0]?.id,
+      metadata: { tld, wholesale_cost, retail_register_price, retail_renew_price },
+    });
 
     return cors(NextResponse.json({ success: true, data: { tld: ins.rows[0] } }, { status: 201 }));
   } catch (error) {

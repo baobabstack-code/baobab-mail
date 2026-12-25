@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { query } from "@/lib/database";
 import {
   buildBrandedTemplate,
-  extractBrandFromWebsite,
   normalizeBrandProfile,
   type DomainBrandProfile,
   type TemplateBlueprintKey,
 } from "@/lib/brand-templates";
+import { extractBrandFromWebsite } from "@/lib/brand-extractor";
+
+export const runtime = "nodejs";
 
 const BLUEPRINT_KEYS = [
   "welcome",
@@ -57,6 +59,8 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const body = generateSchema.parse(await request.json());

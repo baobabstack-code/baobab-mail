@@ -3,7 +3,7 @@ import { query } from "@/lib/database";
 import { getEmailProvider } from "@/lib/email-provider";
 import { assertDomainProvider } from "@/lib/domains";
 import type { Domain } from "@/lib/database";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +31,8 @@ export async function POST(
         )
       );
     }
+    const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+    if (sendingKeyDenied) return sendingKeyDenied;
 
     const domainResult = await query(
       "SELECT * FROM domains WHERE id = $1 AND user_id = $2",
@@ -138,6 +140,8 @@ export async function DELETE(
         )
       );
     }
+    const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+    if (sendingKeyDenied) return sendingKeyDenied;
 
     const domainResult = await query(
       "SELECT * FROM domains WHERE id = $1 AND user_id = $2",

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { ensureDefaultInboxesForUser } from "@/lib/inboxes";
-import { resolveRequestAuth, cors } from "@/lib/middleware";
+import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { assertCanCreateInbox, QuotaExceededError } from "@/lib/plans";
 
 export async function OPTIONS() {
@@ -18,6 +18,8 @@ export async function GET(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     await ensureDefaultInboxesForUser(auth.userId);
@@ -70,6 +72,8 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return cors(NextResponse.json({ error: "Authentication required" }, { status: 401 }));
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const body = await request.json();

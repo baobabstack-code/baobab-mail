@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { resolveRequestAuth } from "@/lib/middleware";
+import { resolveRequestAuth, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { query } from "@/lib/database";
 import { sendTeamInviteEmail, signTeamInviteToken } from "@/lib/transactional-auth";
 import { site } from "@/config/site";
@@ -15,6 +15,8 @@ export async function GET(request: NextRequest) {
   if (!auth) {
     return NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 });
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const result = await query(
@@ -33,6 +35,8 @@ export async function POST(request: NextRequest) {
   if (!auth) {
     return NextResponse.json({ error: "Missing or invalid authorization header" }, { status: 401 });
   }
+  const sendingKeyDenied = denyIfSendingOnlyKey(auth);
+  if (sendingKeyDenied) return sendingKeyDenied;
 
   try {
     const body = inviteSchema.parse(await request.json());
