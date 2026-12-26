@@ -14,6 +14,7 @@ import {
   Inbox as InboxIcon,
   Mail,
   MailOpen,
+  MessageSquare,
   PenSquare,
   Plus,
   RefreshCw,
@@ -24,16 +25,19 @@ import {
   SlidersHorizontal,
   Smartphone,
   Star,
+  Tag,
   Trash2,
   Upload,
+  UserCheck,
   Webhook,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import type { InboundMessageNote, InboundRule } from "@/lib/database";
 import { sanitizeEmailHtml } from "@/lib/html-sanitize";
 import { repairUtf8Mojibake } from "@/lib/mojibake";
 import { site } from "@/config/site";
 import { PanelCard } from "../ui/Layout";
-import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
+import { Alert, Badge, Button, Drawer, EmptyState, Field, Modal, Spinner, Switch, Tooltip } from "../ui/primitives";
 import CopyField from "../ui/CopyField";
 import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
 import ConnectEmailAppModal from "./ConnectEmailAppModal";
@@ -89,6 +93,8 @@ interface MessageSummary {
   folder: "inbox" | "sent" | "archived" | "trash";
   is_read: boolean;
   is_starred: boolean;
+  labels?: string[];
+  assigned_to?: string | null;
   thread_id?: string | null;
   received_at: string;
   inbox_address: string;
@@ -118,6 +124,8 @@ interface FullMessage extends ThreadMessage {
   folder: "inbox" | "sent" | "archived" | "trash";
   is_read: boolean;
   is_starred: boolean;
+  labels?: string[];
+  assigned_to?: string | null;
   reply_to?: string | null;
 }
 
@@ -260,6 +268,162 @@ export default function InboxesTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [rules, setRules] = useState<InboundRule[]>([]);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [loadingRules, setLoadingRules] = useState(false);
+  const [savingRule, setSavingRule] = useState(false);
+  const [ruleForm, setRuleForm] = useState({
+    name: "",
+    inbox_id: "",
+    match_field: "subject" as "from" | "to" | "subject" | "body",
+    match_operator: "contains" as "contains" | "equals" | "ends_with" | "regex",
+    match_value: "",
+    action_label: "",
+    action_folder: "" as "" | "inbox" | "archived" | "trash",
+    action_assign_to: "",
+    action_forward_to: "",
+    action_webhook_url: "",
+  });
+  const [labelFilter, setLabelFilter] = useState("");
+  const [notes, setNotes] = useState<InboundMessageNote[]>([]);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [labelDraft, setLabelDraft] = useState("");
+  const [assigneeDraft, setAssigneeDraft] = useState("");
+
+  const loadRules = useCallback(async () => {
+    setLoadingRules(true);
+    try {
+      const res = await api.getInboundRules();
+      setRules(res.data || []);
+    } catch {
+      setRules([]);
+    } finally {
+      setLoadingRules(false);
+    }
+  }, []);
+
+  const openRulesModal = () => {
+    setRulesOpen(true);
+    void loadRules();
+  };
+
+  const handleCreateRule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ruleForm.name.trim() || !ruleForm.match_value.trim()) return;
+    setSavingRule(true);
+    try {
+      await api.createInboundRule({
+        name: ruleForm.name.trim(),
+        inbox_id: ruleForm.inbox_id || null,
+        match_field: ruleForm.match_field,
+        match_operator: ruleForm.match_operator,
+        match_value: ruleForm.match_value.trim(),
+        action_label: ruleForm.action_label.trim() || null,
+        action_folder: ruleForm.action_folder || null,
+        action_assign_to: ruleForm.action_assign_to.trim() || null,
+        action_forward_to: ruleForm.action_forward_to.trim() || null,
+        action_webhook_url: ruleForm.action_webhook_url.trim() || null,
+      });
+      setRuleForm({
+        name: "",
+        inbox_id: "",
+        match_field: "subject",
+        match_operator: "contains",
+        match_value: "",
+        action_label: "",
+        action_folder: "",
+        action_assign_to: "",
+        action_forward_to: "",
+        action_webhook_url: "",
+      });
+      notify.success("Routing rule created");
+      await loadRules();
+    } catch (err) {
+      notify.error("Couldn't create rule", errorMessage(err));
+    } finally {
+      setSavingRule(false);
+    }
+  };
+
+  const handleToggleRule = async (rule: InboundRule) => {
+    try {
+      await api.updateInboundRule(rule.id, { enabled: !rule.enabled });
+      setRules((list) => list.map((r) => (r.id === rule.id ? { ...r, enabled: !r.enabled } : r)));
+    } catch (err) {
+      notify.error("Couldn't update rule", errorMessage(err));
+    }
+  };
+
+  const handleDeleteRule = async (id: string) => {
+    try {
+      await api.deleteInboundRule(id);
+      setRules((list) => list.filter((r) => r.id !== id));
+      notify.success("Routing rule deleted");
+    } catch (err) {
+      notify.error("Couldn't delete rule", errorMessage(err));
+    }
+  };
+
+  const handleSaveAssignee = async (email: string | null) => {
+    if (!selectedMsg) return;
+    const clean = email ? email.trim().toLowerCase() : null;
+    try {
+      await api.updateInboxMessage(selectedMsg.id, { assigned_to: clean });
+      setSelectedMsg((prev) => (prev ? { ...prev, assigned_to: clean } : prev));
+      setMessages((list) => list.map((m) => (m.id === selectedMsg.id ? { ...m, assigned_to: clean } : m)));
+      notify.success(clean ? `Assigned to ${clean}` : "Unassigned");
+    } catch (err) {
+      notify.error("Couldn't update assignee", errorMessage(err));
+    }
+  };
+
+  const handleAddLabel = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!selectedMsg) return;
+    const clean = labelDraft.trim();
+    if (!clean) return;
+    const next = Array.from(new Set([...(selectedMsg.labels || []), clean])).slice(0, 10);
+    try {
+      await api.updateInboxMessage(selectedMsg.id, { labels: next });
+      setSelectedMsg((prev) => (prev ? { ...prev, labels: next } : prev));
+      setMessages((list) => list.map((m) => (m.id === selectedMsg.id ? { ...m, labels: next } : m)));
+      setLabelDraft("");
+    } catch (err) {
+      notify.error("Couldn't add label", errorMessage(err));
+    }
+  };
+
+  const handleRemoveLabel = async (label: string) => {
+    if (!selectedMsg) return;
+    const next = (selectedMsg.labels || []).filter((l) => l !== label);
+    try {
+      await api.updateInboxMessage(selectedMsg.id, { labels: next });
+      setSelectedMsg((prev) => (prev ? { ...prev, labels: next } : prev));
+      setMessages((list) => list.map((m) => (m.id === selectedMsg.id ? { ...m, labels: next } : m)));
+    } catch (err) {
+      notify.error("Couldn't remove label", errorMessage(err));
+    }
+  };
+
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMsg || !noteDraft.trim()) return;
+    setSavingNote(true);
+    try {
+      const res = await api.addInboxMessageNote(selectedMsg.id, noteDraft.trim());
+      if (res.data) {
+        setNotes((prev) => [...prev, res.data as InboundMessageNote]);
+      }
+      setNoteDraft("");
+      notify.success("Internal note added");
+    } catch (err) {
+      notify.error("Couldn't save note", errorMessage(err));
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
   const loadMessages = useCallback(async () => {
     setLoadingMessages(true);
     try {
@@ -271,6 +435,7 @@ export default function InboxesTab({
         params.folder = folder;
       }
       if (unreadOnly) params.unread = "1";
+      if (labelFilter) params.label = labelFilter;
       if (searchText.trim()) params.q = searchText.trim();
 
       const res = await api.getInboxMessages(params);
@@ -281,7 +446,7 @@ export default function InboxesTab({
       setLoadingMessages(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedInboxId, folder, unreadOnly, searchText]);
+  }, [selectedInboxId, folder, unreadOnly, labelFilter, searchText]);
 
   useEffect(() => {
     loadBase();
@@ -295,6 +460,14 @@ export default function InboxesTab({
     () => inboxes.reduce((sum, i) => sum + Number(i.unread_count || 0), 0),
     [inboxes]
   );
+
+  const availableLabels = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of messages) {
+      for (const l of m.labels || []) set.add(l);
+    }
+    return Array.from(set).sort();
+  }, [messages]);
 
   const inboxesByDomain = useMemo(() => {
     const map = new Map<string, InboxItem[]>();
@@ -314,10 +487,14 @@ export default function InboxesTab({
     setReplyHtml("");
     setReplyVars({});
     setReplyEditHtml(false);
+    setNoteDraft("");
+    setLabelDraft("");
     try {
       const res = await api.getInboxMessage(msg.id);
       const detail: FullMessage = res.data.message;
       setSelectedMsg(detail);
+      setAssigneeDraft(detail.assigned_to || "");
+      setNotes(Array.isArray(res.data.notes) ? res.data.notes : []);
       setThread(res.data.thread || [detail]);
       setViewMode(detail.html_content ? "html" : "text");
       if (!msg.is_read) {
@@ -1134,6 +1311,32 @@ export default function InboxesTab({
                       >
                         Unread
                       </Button>
+                      {(availableLabels.length > 0 || labelFilter) ? (
+                        <select
+                          aria-label="Filter by label"
+                          className="rs-select"
+                          value={labelFilter}
+                          onChange={(e) => setLabelFilter(e.target.value)}
+                          style={{ height: 32, fontSize: 12, width: "auto", maxWidth: 110, padding: "0 6px" }}
+                        >
+                          <option value="">All labels</option>
+                          {Array.from(new Set([...availableLabels, ...(labelFilter ? [labelFilter] : [])])).map((lbl) => (
+                            <option key={lbl} value={lbl}>{lbl}</option>
+                          ))}
+                        </select>
+                      ) : null}
+                      <Tooltip content="Smart inbound routing rules (labels, folders, assign, forward, webhooks)">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          iconOnly
+                          aria-label="Routing rules"
+                          onClick={openRulesModal}
+                          style={{ height: 32, width: 32 }}
+                        >
+                          <SlidersHorizontal size={13} />
+                        </Button>
+                      </Tooltip>
                     </>
                   )}
                 </div>
@@ -1324,6 +1527,21 @@ export default function InboxesTab({
                               />
                             </button>
                           </div>
+
+                          {((m.labels && m.labels.length > 0) || m.assigned_to) ? (
+                            <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 4 }}>
+                              {(m.labels || []).slice(0, 3).map((lbl) => (
+                                <Badge key={lbl} tone="neutral">
+                                  <Tag size={9} /> {lbl}
+                                </Badge>
+                              ))}
+                              {m.assigned_to ? (
+                                <Badge tone="info">
+                                  <UserCheck size={9} /> {m.assigned_to.split("@")[0]}
+                                </Badge>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     );
@@ -1579,6 +1797,130 @@ export default function InboxesTab({
                         </div>
                       </div>
                     ))}
+                  </div>
+
+                  {/* Shared Inbox Bar: Labels, Assignment & Internal Team Notes */}
+                  <div
+                    style={{
+                      borderTop: "1px solid var(--border-subtle)",
+                      background: "var(--bg-subtle)",
+                      padding: "10px 18px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                      {/* Labels */}
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <span style={{ fontSize: 11.5, color: "var(--text-muted)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <Tag size={12} /> Labels:
+                        </span>
+                        {(selectedMsg.labels || []).map((lbl) => (
+                          <button
+                            key={lbl}
+                            type="button"
+                            onClick={() => handleRemoveLabel(lbl)}
+                            title={`Remove label "${lbl}"`}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              padding: "2px 7px",
+                              borderRadius: 999,
+                              border: "1px solid var(--border-default)",
+                              background: "var(--bg-surface)",
+                              color: "var(--text-primary)",
+                              fontSize: 11.5,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {lbl} ×
+                          </button>
+                        ))}
+                        <form onSubmit={handleAddLabel} style={{ display: "inline-flex", gap: 4 }}>
+                          <input
+                            className="rs-input"
+                            placeholder="Add label…"
+                            value={labelDraft}
+                            onChange={(e) => setLabelDraft(e.target.value)}
+                            style={{ height: 26, width: 105, fontSize: 11.5, padding: "0 7px" }}
+                          />
+                          <Button type="submit" variant="ghost" size="sm" style={{ height: 26, padding: "0 7px", fontSize: 11.5 }}>
+                            +
+                          </Button>
+                        </form>
+                      </div>
+
+                      {/* Assignment */}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void handleSaveAssignee(assigneeDraft || null);
+                        }}
+                        style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                      >
+                        <UserCheck size={12} style={{ color: "var(--text-muted)" }} />
+                        <input
+                          className="rs-input"
+                          placeholder="Assign teammate…"
+                          value={assigneeDraft}
+                          onChange={(e) => setAssigneeDraft(e.target.value)}
+                          style={{ height: 26, width: 155, fontSize: 11.5, padding: "0 7px" }}
+                        />
+                        <Button type="submit" variant="secondary" size="sm" style={{ height: 26, padding: "0 8px", fontSize: 11.5 }}>
+                          Assign
+                        </Button>
+                      </form>
+                    </div>
+
+                    {/* Internal Team Notes */}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {notes.length > 0 ? (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 110, overflowY: "auto" }}>
+                          {notes.map((n) => (
+                            <div
+                              key={n.id}
+                              style={{
+                                padding: "6px 9px",
+                                borderRadius: 7,
+                                border: "1px solid var(--border-subtle)",
+                                background: "var(--bg-surface)",
+                                fontSize: 12,
+                              }}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 2 }}>
+                                <strong style={{ fontSize: 11.5 }}>{n.author_email}</strong>
+                                <span style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+                                  {new Date(n.created_at).toLocaleString()}
+                                </span>
+                              </div>
+                              <div style={{ color: "var(--text-secondary)", whiteSpace: "pre-wrap" }}>{n.body}</div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                      <form onSubmit={handleAddNote} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                        <MessageSquare size={12} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                        <input
+                          className="rs-input"
+                          placeholder="Add an internal team note (never sent to customer)…"
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          style={{ height: 28, fontSize: 12, flex: 1 }}
+                        />
+                        <Button
+                          type="submit"
+                          variant="secondary"
+                          size="sm"
+                          loading={savingNote}
+                          disabled={!noteDraft.trim() || savingNote}
+                          style={{ height: 28, fontSize: 11.5 }}
+                        >
+                          Save note
+                        </Button>
+                      </form>
+                    </div>
                   </div>
 
                   {/* Gmail-Style Collapsible Reply Footer / Docked Inline Reply Composer */}
@@ -2203,6 +2545,219 @@ export default function InboxesTab({
           loadBase();
         }}
       />
+
+      {/* Smart Inbound Routing Rules Modal */}
+      <Modal
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        title="Smart Inbound Routing Rules"
+        subtitle="Automatically label, archive, assign to teammates, forward, or notify webhooks when matching mail arrives."
+        size="lg"
+        footer={
+          <Button variant="primary" onClick={() => setRulesOpen(false)}>
+            Done
+          </Button>
+        }
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {/* Existing Rules */}
+          {loadingRules ? (
+            <div style={{ display: "flex", justifyContent: "center", padding: 20 }}>
+              <Spinner />
+            </div>
+          ) : rules.length === 0 ? (
+            <Alert intent="info">
+              No routing rules yet. Create a rule below to auto-label billing emails, assign support threads, or fire Slack webhooks.
+            </Alert>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 230, overflowY: "auto" }}>
+              {rules.map((r) => (
+                <div
+                  key={r.id}
+                  style={{
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 9,
+                    padding: "10px 12px",
+                    background: "var(--bg-subtle)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ minWidth: 200, flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: 13 }}>{r.name}</strong>
+                      <Badge tone="neutral">{r.hits_count || 0} hits</Badge>
+                      {r.action_label ? <Badge tone="info">{r.action_label}</Badge> : null}
+                      {r.action_folder ? <Badge tone="neutral">→ {r.action_folder}</Badge> : null}
+                      {r.action_assign_to ? <Badge tone="neutral">Assign: {r.action_assign_to}</Badge> : null}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 3 }}>
+                      If <code>{r.match_field}</code> <strong>{r.match_operator.replace("_", " ")}</strong>{" "}
+                      <code>{r.match_value}</code>
+                      {r.inbox_address ? ` · ${r.inbox_address}` : " · All inboxes"}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <Switch checked={Boolean(r.enabled)} onChange={() => void handleToggleRule(r)} />
+                    <Button variant="ghost" size="sm" iconOnly aria-label={`Delete rule ${r.name}`} onClick={() => void handleDeleteRule(r.id)}>
+                      <Trash2 size={13} style={{ color: "var(--accent-rose)" }} />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Create Rule Form */}
+          <form
+            onSubmit={handleCreateRule}
+            style={{
+              borderTop: "1px solid var(--border-subtle)",
+              paddingTop: 14,
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+            }}
+          >
+            <strong style={{ fontSize: 13.5 }}>Add new routing rule</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 8 }}>
+              <Field label="Rule name" required>
+                <input
+                  className="rs-input"
+                  placeholder="Label Invoices"
+                  value={ruleForm.name}
+                  onChange={(e) => setRuleForm((f) => ({ ...f, name: e.target.value }))}
+                  required
+                />
+              </Field>
+              <Field label="Scope">
+                <select
+                  className="rs-select"
+                  value={ruleForm.inbox_id}
+                  onChange={(e) => setRuleForm((f) => ({ ...f, inbox_id: e.target.value }))}
+                >
+                  <option value="">All inboxes</option>
+                  {inboxes.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.address}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.6fr", gap: 8 }}>
+              <Field label="Field">
+                <select
+                  className="rs-select"
+                  value={ruleForm.match_field}
+                  onChange={(e) =>
+                    setRuleForm((f) => ({
+                      ...f,
+                      match_field: e.target.value as "from" | "to" | "subject" | "body",
+                    }))
+                  }
+                >
+                  <option value="subject">Subject</option>
+                  <option value="from">From</option>
+                  <option value="to">To</option>
+                  <option value="body">Body</option>
+                </select>
+              </Field>
+              <Field label="Operator">
+                <select
+                  className="rs-select"
+                  value={ruleForm.match_operator}
+                  onChange={(e) =>
+                    setRuleForm((f) => ({
+                      ...f,
+                      match_operator: e.target.value as "contains" | "equals" | "ends_with" | "regex",
+                    }))
+                  }
+                >
+                  <option value="contains">Contains</option>
+                  <option value="equals">Equals</option>
+                  <option value="ends_with">Ends with</option>
+                  <option value="regex">Regex</option>
+                </select>
+              </Field>
+              <Field label="Match value" required>
+                <input
+                  className="rs-input"
+                  placeholder="invoice"
+                  value={ruleForm.match_value}
+                  onChange={(e) => setRuleForm((f) => ({ ...f, match_value: e.target.value }))}
+                  required
+                />
+              </Field>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+              <Field label="Apply label">
+                <input
+                  className="rs-input"
+                  placeholder="billing"
+                  value={ruleForm.action_label}
+                  onChange={(e) => setRuleForm((f) => ({ ...f, action_label: e.target.value }))}
+                />
+              </Field>
+              <Field label="Move to folder">
+                <select
+                  className="rs-select"
+                  value={ruleForm.action_folder}
+                  onChange={(e) =>
+                    setRuleForm((f) => ({
+                      ...f,
+                      action_folder: e.target.value as "" | "inbox" | "archived" | "trash",
+                    }))
+                  }
+                >
+                  <option value="">Keep in inbox</option>
+                  <option value="archived">Archive</option>
+                  <option value="trash">Trash</option>
+                </select>
+              </Field>
+              <Field label="Assign to email">
+                <input
+                  className="rs-input"
+                  placeholder="finance@company.com"
+                  value={ruleForm.action_assign_to}
+                  onChange={(e) => setRuleForm((f) => ({ ...f, action_assign_to: e.target.value }))}
+                />
+              </Field>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <Field label="Forward to (optional)">
+                <input
+                  type="email"
+                  className="rs-input"
+                  placeholder="ops@company.com"
+                  value={ruleForm.action_forward_to}
+                  onChange={(e) => setRuleForm((f) => ({ ...f, action_forward_to: e.target.value }))}
+                />
+              </Field>
+              <Field label="Webhook URL (optional, HTTPS)">
+                <input
+                  className="rs-input rs-mono"
+                  placeholder="https://hooks.slack.com/..."
+                  value={ruleForm.action_webhook_url}
+                  onChange={(e) => setRuleForm((f) => ({ ...f, action_webhook_url: e.target.value }))}
+                />
+              </Field>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <Button type="submit" variant="primary" size="sm" loading={savingRule}>
+                <Plus size={13} /> Add rule
+              </Button>
+            </div>
+          </form>
+        </div>
+      </Modal>
     </>
   );
 }

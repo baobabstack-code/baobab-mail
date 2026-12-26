@@ -2250,6 +2250,42 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           responses: { "200": okResponse("Lifecycle analytics", { type: "object" }) },
         },
       },
+      "/api/inboxes/rules": {
+        get: {
+          tags: ["Inboxes"],
+          summary: "List smart inbound routing rules ordered by priority",
+          responses: { "200": okResponse("Routing rules list", { type: "object" }) },
+        },
+        post: {
+          tags: ["Inboxes"],
+          summary: "Create a smart inbound routing rule (label, folder, assign, forward, or webhook)",
+          responses: { "201": okResponse("Routing rule created", { type: "object" }) },
+        },
+      },
+      "/api/inboxes/rules/{id}": {
+        patch: {
+          tags: ["Inboxes"],
+          summary: "Update or toggle a smart inbound routing rule",
+          responses: { "200": okResponse("Routing rule updated", { type: "object" }) },
+        },
+        delete: {
+          tags: ["Inboxes"],
+          summary: "Delete a smart inbound routing rule",
+          responses: { "200": okResponse("Routing rule deleted", { type: "object" }) },
+        },
+      },
+      "/api/inboxes/messages/{id}/notes": {
+        get: {
+          tags: ["Inboxes"],
+          summary: "List internal team notes on an inbound message",
+          responses: { "200": okResponse("Team notes list", { type: "object" }) },
+        },
+        post: {
+          tags: ["Inboxes"],
+          summary: "Add an internal team note to a shared inbox message",
+          responses: { "201": okResponse("Team note added", { type: "object" }) },
+        },
+      },
     },
   };
 }

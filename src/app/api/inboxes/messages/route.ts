@@ -26,6 +26,8 @@ export async function GET(request: NextRequest) {
     const folder = sp.get("folder") || "inbox";
     const starred = sp.get("starred") === "1";
     const unread = sp.get("unread") === "1";
+    const label = (sp.get("label") || "").trim();
+    const assignedTo = (sp.get("assigned_to") || "").trim().toLowerCase();
     const q = (sp.get("q") || "").trim();
 
     const where: string[] = ["m.user_id = $1"];
@@ -51,6 +53,14 @@ export async function GET(request: NextRequest) {
     if (unread) {
       where.push("m.is_read = FALSE");
     }
+    if (label) {
+      where.push(`$${idx++} = ANY(m.labels)`);
+      params.push(label);
+    }
+    if (assignedTo) {
+      where.push(`LOWER(m.assigned_to) = $${idx++}`);
+      params.push(assignedTo);
+    }
     if (q) {
       where.push(
         `(m.subject ILIKE $${idx} OR m.from_email ILIKE $${idx} OR COALESCE(m.from_name, '') ILIKE $${idx} OR COALESCE(m.text_content, '') ILIKE $${idx})`
@@ -62,7 +72,8 @@ export async function GET(request: NextRequest) {
     const res = await query(
       `SELECT m.id, m.inbox_id, m.domain_id, m.direction, m.from_email, m.from_name, m.to_emails,
               m.subject, LEFT(COALESCE(m.text_content, ''), 180) AS snippet,
-              m.folder, m.is_read, m.is_starred, m.thread_id, m.received_at,
+              m.folder, m.is_read, m.is_starred, m.labels, m.assigned_to, m.assigned_at,
+              m.thread_id, m.received_at,
               i.address AS inbox_address, i.display_name AS inbox_display_name,
               d.domain AS domain_name
          FROM inbound_messages m

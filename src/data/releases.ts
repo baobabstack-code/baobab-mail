@@ -27,6 +27,22 @@ export interface ReleaseEntry {
 export const RELEASES: ReleaseEntry[] = [
   // ── SHIPPED RELEASES ("What's New") ──────────────────────────────────────────
   {
+    id: "v2.9.0-inbound-rules-shared-inboxes-sandbox",
+    version: "v2.9.0",
+    date: "December 26, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "Shared Inboxes & Launch Sandbox",
+    title: "Smart Inbound Routing Rules, Team Shared Inboxes & Live Homepage Sandbox",
+    summary:
+      "Automate incoming email triage with priority routing rules, custom labels, teammate assignment, and internal notes — plus explore a no-signup Visual Builder, Automations Flow, and DNS Check sandbox right on the homepage.",
+    highlights: [
+      "Smart Inbound Routing Rules (from/to/subject/body with ReDoS-safe regex) to auto-label, archive/trash, assign teammates, forward, or notify HTTPS webhooks.",
+      "Team Shared Inboxes with message labels, label filtering, teammate assignment, and internal team notes stored with full PostgreSQL Row-Level Security (28/28 RLS tables).",
+      "No-signup Homepage Live Sandbox featuring the interactive Visual Email Builder, Event Automations Flow explorer, and real live DNS Readiness Checker.",
+    ],
+  },
+  {
     id: "v2.8.0-visual-builder-phase2-sdks",
     version: "v2.8.0",
     date: "December 26, 2026",
@@ -184,18 +200,18 @@ export const RELEASES: ReleaseEntry[] = [
 
   // ── UPCOMING ROADMAP ("What's Coming") ───────────────────────────────────────
   {
-    id: "upcoming-inbox-rules",
+    id: "upcoming-multi-channel-push",
     version: "Next",
     date: "Planned · Q1 2027",
     status: "upcoming",
     category: "Upcoming",
-    tag: "Domain Webmail",
-    title: "Smart Inbound Routing Rules, Labels & Team Shared Inboxes",
+    tag: "Lifecycle & Channels",
+    title: "Web Push & In-App Notification Steps in Automations",
     summary:
-      "Assign incoming threads to team members, add custom labels, and trigger webhooks or Slack alerts based on sender or subject rules.",
+      "Trigger browser push notifications and in-app banners alongside email sequences from the same event-driven automation workflow.",
     highlights: [
-      "Rule-based auto-labeling, forwarding, and webhook triggers per mailbox.",
-      "Collision detection and internal notes for support@ and sales@ teams.",
+      "Native Web Push step type powered by VAPID keys with zero third-party vendor fees.",
+      "Unified delivery and conversion tracking inside /api/analytics/lifecycle.",
     ],
   },
   {

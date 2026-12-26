@@ -57,7 +57,15 @@ export async function GET(
       thread = tRes.rows;
     }
 
-    return cors(NextResponse.json({ success: true, data: { message: msg, thread } }));
+    // Load internal team notes
+    const notesRes = await query(
+      `SELECT * FROM inbound_message_notes
+        WHERE user_id = $1 AND message_id = $2
+        ORDER BY created_at ASC`,
+      [auth.userId, id]
+    ).catch(() => ({ rows: [] }));
+
+    return cors(NextResponse.json({ success: true, data: { message: msg, thread, notes: notesRes.rows } }));
   } catch (error) {
     console.error("GET /api/inboxes/messages/[id] error:", error);
     return cors(NextResponse.json({ error: "Failed to load message" }, { status: 500 }));
@@ -81,11 +89,32 @@ export async function PATCH(
     const validFolders = new Set(["inbox", "sent", "archived", "trash"]);
     const folder = typeof body.folder === "string" && validFolders.has(body.folder) ? body.folder : null;
 
+    let sanitizedLabels: string[] | null = null;
+    if (Array.isArray(body.labels)) {
+      const unique = new Set<string>();
+      for (const raw of body.labels) {
+        if (typeof raw === "string") {
+          const clean = raw.trim().slice(0, 64);
+          if (clean) unique.add(clean);
+        }
+      }
+      sanitizedLabels = Array.from(unique).slice(0, 10);
+    }
+
+    const hasAssignedTo = Object.prototype.hasOwnProperty.call(body, "assigned_to");
+    const nextAssignedTo =
+      typeof body.assigned_to === "string" && body.assigned_to.trim()
+        ? body.assigned_to.trim().toLowerCase().slice(0, 255)
+        : null;
+
     const upd = await query(
       `UPDATE inbound_messages
           SET is_read = COALESCE($3, is_read),
               is_starred = COALESCE($4, is_starred),
-              folder = COALESCE($5, folder)
+              folder = COALESCE($5, folder),
+              labels = COALESCE($6::text[], labels),
+              assigned_to = CASE WHEN $7 THEN $8 ELSE assigned_to END,
+              assigned_at = CASE WHEN $7 THEN (CASE WHEN $8 IS NOT NULL THEN NOW() ELSE NULL END) ELSE assigned_at END
         WHERE id = $1 AND user_id = $2
       RETURNING *`,
       [
@@ -94,6 +123,9 @@ export async function PATCH(
         typeof body.is_read === "boolean" ? body.is_read : null,
         typeof body.is_starred === "boolean" ? body.is_starred : null,
         folder,
+        sanitizedLabels,
+        hasAssignedTo,
+        nextAssignedTo,
       ]
     );
 

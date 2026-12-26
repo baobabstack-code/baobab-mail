@@ -47,6 +47,15 @@ describe("LandingPage", () => {
   it("shows a copyable code sample", () => {
     renderWithTheme(<LandingPage />);
     expect(screen.getByRole("button", { name: /copy code/i })).toBeInTheDocument();
-    expect(screen.getByText(/BAOBAB_MAIL_API_URL/)).toBeInTheDocument();
+    expect(screen.getByText(/BAOBAB_MAIL_API_KEY/)).toBeInTheDocument();
+    expect(screen.getByText(/new BaobabMail/)).toBeInTheDocument();
+  });
+
+  it("renders the interactive homepage live sandbox tabs", () => {
+    const { container } = renderWithTheme(<LandingPage />);
+    expect(container.querySelector("section#sandbox")).not.toBeNull();
+    expect(screen.getByRole("tab", { name: /visual builder/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /event automations/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /live dns check/i })).toBeInTheDocument();
   });
 });

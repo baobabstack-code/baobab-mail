@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { query } from "./database";
 import { sendEmail } from "./ses";
+import { applyInboundRulesToMessage } from "./inbound-rules";
 
 /**
  * Automatically creates a ready-to-use default Catch-All inbox (`*@domain`) for a domain
@@ -365,6 +366,24 @@ export async function deliverInboundMessage(payload: InboundPayload): Promise<In
       precedence === "bulk" ||
       precedence === "auto_reply" ||
       sender.email === inbox.address.toLowerCase();
+
+    // Apply Smart Inbound Routing Rules (labels, folder, team assignment, forwarding, webhooks)
+    await applyInboundRulesToMessage({
+      userId: inbox.user_id,
+      inboxId: inbox.id,
+      inboxAddress: inbox.address,
+      inboxDisplayName: inbox.display_name,
+      domainName: inbox.domain_name,
+      domainStatus: inbox.domain_status,
+      sesConfigurationSet: inbox.ses_configuration_set,
+      messageId: ins.rows[0].id,
+      from: sender.email,
+      to: recipients,
+      subject,
+      text: payload.text || null,
+      html: payload.html || null,
+      isAutoMail,
+    }).catch((e) => console.error("[Inbox] Routing rules failed:", e));
 
     // Best-effort Auto-Forward via SES if domain is verified
     if (inbox.forward_to && inbox.domain_status === "verified" && !isAutoMail) {

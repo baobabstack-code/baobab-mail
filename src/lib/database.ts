@@ -615,3 +615,34 @@ export async function exportWaitlistSignups(): Promise<WaitlistSignup[]> {
   );
   return result.rows;
 }
+
+export interface InboundRule {
+  id: string;
+  user_id: string;
+  inbox_id?: string | null;
+  inbox_address?: string | null;
+  name: string;
+  priority: number;
+  enabled: boolean;
+  match_field: "from" | "to" | "subject" | "body";
+  match_operator: "contains" | "equals" | "ends_with" | "regex";
+  match_value: string;
+  action_label?: string | null;
+  action_folder?: "inbox" | "archived" | "trash" | null;
+  action_assign_to?: string | null;
+  action_forward_to?: string | null;
+  action_webhook_url?: string | null;
+  hits_count: number;
+  last_hit_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InboundMessageNote {
+  id: string;
+  user_id: string;
+  message_id: string;
+  author_email: string;
+  body: string;
+  created_at: string;
+}

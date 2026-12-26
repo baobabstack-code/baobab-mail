@@ -6,11 +6,13 @@ Baobab Mail (https://baobabmail.dev) is a cloud email infrastructure platform fo
 
 ## Key Capabilities
 
-- **Developer Email API & OpenAPI 3.0.3**: 107 REST endpoints authenticated via scoped `bm_...` Bearer API keys (Full Access or domain-scoped Sending Access) with idempotency keys and HMAC-SHA256 signed webhooks.
-- **Zero-Dependency SDKs & SMTP Relay**: Official Node.js/TypeScript and Python SDKs plus SMTP Port 587 STARTTLS relay.
-- **Native MCP Server for AI Agents**: Streamable HTTP endpoint at `https://baobabmail.dev/api/mcp` for Claude, Cursor, and autonomous workflows.
-- **Custom Domain Inboxes**: Create `hello@`, `support@`, or catch-all mailboxes with 3-pane webmail, replies, auto-forwarding, and auto-replies.
-- **Campaigns Studio & Branded Templates**: Website brand-kit extraction, reusable HTML templates with `{{variable}}` substitution, CSV bulk import, bounce/complaint suppressions, scheduled launches, and open/click analytics.
+- **Developer Email API & OpenAPI 3.0.3**: 118 REST endpoints authenticated via scoped `bm_...` Bearer API keys (Full Access or domain-scoped Sending Access) with idempotency keys and HMAC-SHA256 signed webhooks.
+- **Zero-Dependency SDKs v1.1.0 & SMTP Relay**: Official Node.js/TypeScript (`baobabmail-1.1.0.tgz`) and Python (`pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail`) SDKs plus SMTP Port 587 STARTTLS relay.
+- **16-Tool Native MCP Server for AI Agents**: Streamable HTTP endpoint at `https://baobabmail.dev/api/mcp` for Claude, Cursor, and autonomous workflows (sending, DNS checks, domain search, templates, inboxes, events, automations, segments, metrics).
+- **Event-Triggered Automations & Lifecycle Analytics**: `POST /api/events` workflows with `send_email`, `delay`, `condition`, SSRF-guarded `call_webhook`, inline `ab_split`, `exit_event` goal conversions, and Visual Flow preview.
+- **Visual Drag-and-Drop Email Builder & Branded Templates**: 9 responsive table-based email blocks, Brand Kit sync, `{{variable}}` merge-tag inspector, and Light/Dark live preview inside Templates & Campaigns.
+- **Dynamic Segments, Engagement Scoring & Broadcast A/B Testing**: Custom JSON contact attributes, rule-based segments, 0–100 engagement scores (`engaged`/`cooling`/`inactive`/`new`), automated sunset policies, and A/B subject/HTML winner selection.
+- **Smart Inbound Routing & Team Shared Inboxes**: Priority-based rules (labels, folders, teammate assignment, forwarding, webhooks), internal team notes, catch-all mailboxes, auto-forwarding, and auto-replies.
 - **Domain Storefront (76 Clean TLDs)**: Live ICANN domain search and registration powered by Name.com (`.co.za`, `.com`, `.io`, `.dev`, `.ai`, `.app`, `.org`, `.net`, `.xyz`, and more; zero adult TLDs) with 1-click connection to Baobab Mail email DNS.
 - **Local & Global Billing**: In-app checkout via Pesepay supporting EcoCash, InnBucks, O'mari, Zimswitch, Visa, and Mastercard with itemized emailed invoices.
 

@@ -11,16 +11,15 @@ import {
   Copy,
   CreditCard,
   FileCode2,
+  GitBranch,
   Globe,
   Inbox,
   KeyRound,
   Mail,
-  Monitor,
   Radio,
   SearchCheck,
   Send,
   ShieldCheck,
-  Smartphone,
   Terminal,
   Users,
   Webhook,
@@ -31,6 +30,7 @@ import { AppLink, LinkButton } from "./ui/links";
 import { Badge, Button } from "./ui/primitives";
 import { copyText } from "./ui/CopyField";
 import { useNotify } from "./ui/toast";
+import HomeLiveSandbox from "./HomeLiveSandbox";
 import { site } from "@/config/site";
 import { HOMEPAGE_FAQS } from "@/data/homepage-faqs";
 
@@ -40,21 +40,24 @@ const SDK_SAMPLES = {
   nodejs: {
     label: "Node.js",
     filename: "send.ts",
-    code: `// .env -> BAOBAB_MAIL_API_URL="${API_BASE}"
-const res = await fetch(\`\${process.env.BAOBAB_MAIL_API_URL}/emails\`, {
-  method: "POST",
-  headers: {
-    Authorization: \`Bearer \${process.env.BAOBAB_MAIL_API_KEY}\`,
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    from: "Acme <onboarding@yourdomain.com>",
-    to: ["delivered@baobabmail.dev"],
-    subject: "Welcome to Baobab Mail",
-    html: "<strong>It works!</strong>",
-  }),
+    code: `// npm install https://baobabmail.dev/sdk/baobabmail-1.1.0.tgz
+import { BaobabMail } from "baobabmail";
+
+const mail = new BaobabMail(process.env.BAOBAB_MAIL_API_KEY!);
+
+await mail.emails.send({
+  from: "Acme <onboarding@yourdomain.com>",
+  to: ["delivered@baobabmail.dev"],
+  subject: "Welcome to Baobab Mail",
+  html: "<strong>It works!</strong>",
 });
-const data = await res.json();`,
+
+// Track events to trigger automations or goal exits
+await mail.events.track({
+  email: "delivered@baobabmail.dev",
+  event_name: "user.signed_up",
+  attributes: { first_name: "Tinashe", plan: "free" },
+});`,
   },
   nextjs: {
     label: "Next.js",
@@ -82,24 +85,28 @@ export async function POST() {
   python: {
     label: "Python",
     filename: "send.py",
-    code: `import os
-import requests
+    code: `# pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail
+import os
+from baobabmail import BaobabMail
 
-# BAOBAB_MAIL_API_URL="${API_BASE}"
-response = requests.post(
-    f"{os.environ['BAOBAB_MAIL_API_URL']}/emails",
-    headers={"Authorization": f"Bearer {os.environ['BAOBAB_MAIL_API_KEY']}"},
-    json={
-        "from": "hello@yourdomain.com",
-        "to": ["customer@example.com"],
-        "subject": "Welcome aboard",
-        "html": "<strong>It works!</strong>",
-    },
+mail = BaobabMail(os.environ["BAOBAB_MAIL_API_KEY"])
+
+mail.emails.send(
+    from_email="hello@yourdomain.com",
+    to="customer@example.com",
+    subject="Welcome aboard",
+    html="<strong>It works!</strong>",
 )
-print(response.json())`,
+
+# Trigger automations or exit goals
+mail.events.track(
+    email="customer@example.com",
+    event_name="user.signed_up",
+    attributes={"first_name": "Tinashe", "plan": "free"},
+)`,
   },
   mcp: {
-    label: "MCP (AI Agents)",
+    label: "MCP (16 Tools)",
     filename: "mcp-config.json",
     code: `{
   "mcpServers": {
@@ -238,51 +245,51 @@ const TEST_SCENARIOS = [
 const FEATURES = [
   {
     icon: <Code2 size={18} />,
-    title: "Developer Email API, SDKs & SMTP",
+    title: "Developer Email API, SDKs v1.1 & SMTP",
     description:
-      "Send single, batch, or scheduled emails with idempotency keys via our REST API, SMTP relay, or official zero-dependency JS/TS & Python SDKs.",
+      "Send single, batch, or scheduled emails with idempotency keys via 118 REST endpoints, SMTP relay, or zero-dependency JS/TS & Python SDKs v1.1.0.",
+  },
+  {
+    icon: <GitBranch size={18} />,
+    title: "Event-Triggered Automations & Goal Exits",
+    description:
+      "Build multi-step drip workflows with delays, conditions, SSRF-guarded webhooks, inline A/B split steps, goal exit conversions, and Visual Flow previews.",
   },
   {
     icon: <Inbox size={18} />,
-    title: "Custom Domain Inboxes & Email Apps",
+    title: "Smart Inbound Routing & Shared Inboxes",
     description:
-      "Create hello@yourdomain.com mailboxes, receive and reply in webmail, set auto-forwarding, or connect Gmail, Apple Mail, Outlook & Thunderbird.",
+      "Triage hello@ and support@ mail with priority routing rules, custom labels, teammate assignment, internal notes, forwarding, and auto-replies.",
+  },
+  {
+    icon: <FileCode2 size={18} />,
+    title: "Visual Drag-and-Drop Email Builder",
+    description:
+      "Compose responsive 600px table-based HTML with 9 blocks, 1-click Brand Kit sync, {{variable}} merge-tag inspection, and Light/Dark live preview.",
   },
   {
     icon: <Radio size={18} />,
-    title: "Email Campaigns Studio",
+    title: "Campaigns Studio & A/B Testing",
     description:
-      "Design newsletters and product launches with live Desktop/Mobile preview, test sends, scheduled launches, and open/click funnel analytics.",
+      "Launch newsletters with dynamic segments, random A/B sample splits, automatic winner selection via cron, and open/click funnel analytics.",
+  },
+  {
+    icon: <Users size={18} />,
+    title: "Dynamic Segments & Engagement Scoring",
+    description:
+      "Store custom JSON attributes, build rule-based segments, score contacts 0–100 across tiers, and run automated inactive contact sunset policies.",
+  },
+  {
+    icon: <Bot size={18} />,
+    title: "16-Tool MCP Server for AI Agents",
+    description:
+      "Connect Cursor, Claude, or your own AI workflows to https://baobabmail.dev/api/mcp to send mail, verify DNS, track events, and manage segments.",
   },
   {
     icon: <Globe size={18} />,
     title: "African & Global Domain Storefront",
     description:
-      "Register .co.za, .com, .io, .dev, .ai, .app, and 70+ TLDs with instant automated SPF, 2048-bit DKIM, and DMARC provisioning.",
-  },
-  {
-    icon: <FileCode2 size={18} />,
-    title: "AI-Powered Branded Templates",
-    description:
-      "Auto-extract your website colors and logo to generate reusable HTML templates with {{variable}} substitution, fallbacks, and live preview.",
-  },
-  {
-    icon: <Bot size={18} />,
-    title: "Built-In MCP Server for AI Agents",
-    description:
-      "Connect Cursor, Claude, or your own AI workflows directly to https://baobabmail.dev/api/mcp to send mail, verify DNS, and manage templates.",
-  },
-  {
-    icon: <Users size={18} />,
-    title: "Audiences, CSV Import & Unsubscribes",
-    description:
-      "Organize subscribers into audiences, bulk-import CSV lists, enforce automatic bounce/complaint suppressions, and inject RFC 8058 one-click unsubscribe.",
-  },
-  {
-    icon: <Webhook size={18} />,
-    title: "Open/Click Tracking & Signed Webhooks",
-    description:
-      "Track real-time opens, clicks, bounces, and deliveries with HMAC-SHA256 signed webhooks, full API request logs, and reputation guardrails.",
+      "Register .co.za, .com, .io, .dev, .ai, .app, and 70+ clean TLDs with instant automated SPF, 2048-bit DKIM, and DMARC provisioning.",
   },
   {
     icon: <CreditCard size={18} />,
@@ -293,12 +300,12 @@ const FEATURES = [
 ];
 
 const PLAN_HIGHLIGHTS = [
-  { feature: "Generous Free Tier", detail: "3,500 emails/mo (150/day), 5 domains, 5 custom inboxes, 1,000 contacts — $0/mo" },
-  { feature: "API, SDKs, SMTP & MCP", detail: "OpenAPI 3.0.3 REST API, SMTP relay, JS/TS & Python SDKs, Interactive Playground, and MCP Server" },
-  { feature: "Custom Inboxes & Apps", detail: "Two-way domain webmail, auto-forwarding, auto-reply, plus 3-step Gmail/Apple Mail/Outlook setup" },
-  { feature: "Campaigns & Audiences", detail: "Live preview composer, test sends, scheduled launches, CSV import, and open/click funnel analytics" },
-  { feature: "Domains & DNS", detail: "Register 75+ global & African TLDs (.co.za, .com, .io, .dev, .ai) with automated SPF, DKIM & DMARC" },
-  { feature: "Security & Deliverability", detail: "Custom MAIL FROM, enforced TLS, reputation circuit breakers, GitHub/Google OAuth & Team Invites" },
+  { feature: "Generous Free Tier", detail: "3,500 emails/mo (150/day), 5 domains, 5 shared inboxes, 1,000 contacts — $0/mo" },
+  { feature: "API, SDKs v1.1 & 16-Tool MCP", detail: "118 OpenAPI 3.0.3 endpoints, SMTP relay, JS/TS & Python SDKs v1.1.0, Playground & MCP Server" },
+  { feature: "Automations & Visual Builder", detail: "Event workflows with goal exits, webhooks & A/B splits plus drag-and-drop Brand Kit builder" },
+  { feature: "Smart Shared Inboxes", detail: "Priority routing rules, custom labels, teammate assignment, internal notes & 3-step email app setup" },
+  { feature: "Segments, Scoring & A/B Tests", detail: "Custom JSON attributes, dynamic rule segments, 0–100 engagement scores, sunset rules & A/B winners" },
+  { feature: "Domains & Deliverability", detail: "76 clean global & African TLDs, automated SPF/DKIM/DMARC, Row-Level Security & reputation guardrails" },
   { feature: "Flexible Payments", detail: "Pay in-app via EcoCash, InnBucks, O'mari, Visa, Mastercard & Zimswitch — Pro $15/mo, Scale $49/mo" },
 ];
 
@@ -435,150 +442,6 @@ function SdkShowcase() {
       <pre className="rs-code-pre" tabIndex={0} aria-label={`${sample.label} example`}>
         <code>{sample.code}</code>
       </pre>
-    </div>
-  );
-}
-
-function InteractiveTemplatePreview() {
-  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
-  const [recipientName, setRecipientName] = useState("Tariro");
-  const [companyName, setCompanyName] = useState("Baobab Stack");
-
-  return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-        gap: 20,
-        alignItems: "stretch",
-      }}
-    >
-      <div className="rs-code-window" style={{ display: "flex", flexDirection: "column" }}>
-        <div className="rs-code-head">
-          <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-            welcome-template.html
-          </span>
-          <Badge tone="info">Variables</Badge>
-        </div>
-        <pre className="rs-code-pre" style={{ flex: 1 }}>
-          <code>{`<h1>Welcome to {{company}}, {{first_name}}</h1>
-<p>
-  Your sending domain is verified and ready.
-  Create your first API key or launch a broadcast
-  straight from the dashboard.
-</p>
-<a href="https://baobabmail.dev">
-  Open Dashboard →
-</a>`}</code>
-        </pre>
-        <div
-          style={{
-            padding: 14,
-            borderTop: "1px solid var(--border-subtle)",
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 10,
-            background: "var(--bg-subtle)",
-          }}
-        >
-          <label className="rs-field">
-            <span className="rs-label rs-mono" style={{ fontSize: 11 }}>
-              {"{{first_name}}"}
-            </span>
-            <input
-              className="rs-input"
-              style={{ height: 32, fontSize: 12.5 }}
-              value={recipientName}
-              onChange={(e) => setRecipientName(e.target.value)}
-            />
-          </label>
-          <label className="rs-field">
-            <span className="rs-label rs-mono" style={{ fontSize: 11 }}>
-              {"{{company}}"}
-            </span>
-            <input
-              className="rs-input"
-              style={{ height: 32, fontSize: 12.5 }}
-              value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
-            />
-          </label>
-        </div>
-      </div>
-
-      <div className="rs-code-window" style={{ display: "flex", flexDirection: "column" }}>
-        <div className="rs-code-head">
-          <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>Live rendered preview</span>
-          <div className="rs-segmented">
-            <button
-              type="button"
-              className="rs-seg-btn"
-              aria-pressed={viewport === "desktop"}
-              onClick={() => setViewport("desktop")}
-            >
-              <Monitor size={13} style={{ verticalAlign: "middle", marginRight: 4 }} />
-              Desktop
-            </button>
-            <button
-              type="button"
-              className="rs-seg-btn"
-              aria-pressed={viewport === "mobile"}
-              onClick={() => setViewport("mobile")}
-            >
-              <Smartphone size={13} style={{ verticalAlign: "middle", marginRight: 4 }} />
-              Mobile
-            </button>
-          </div>
-        </div>
-        <div
-          style={{
-            flex: 1,
-            padding: 24,
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            background: "var(--bg-code-inset)",
-          }}
-        >
-          <div
-            style={{
-              width: viewport === "mobile" ? 280 : "100%",
-              maxWidth: 440,
-              background: "#ffffff",
-              color: "#111113",
-              borderRadius: 12,
-              padding: 24,
-              border: "1px solid var(--border-subtle)",
-              transition: "width 200ms ease",
-              boxShadow: "0 18px 48px rgba(0,0,0,0.18)",
-            }}
-          >
-            <div style={{ fontSize: 11, color: "#71717a", marginBottom: 12 }}>
-              From: {companyName || "Baobab Mail"} &lt;hello@yourdomain.com&gt;
-            </div>
-            <h3 style={{ margin: "0 0 10px", fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", color: "#09090b" }}>
-              Welcome to {companyName || "Baobab Stack"}, {recipientName || "there"}
-            </h3>
-            <p style={{ margin: "0 0 18px", fontSize: 13.5, lineHeight: 1.6, color: "#3f3f46" }}>
-              Your sending domain is verified and ready. Create your first API key or launch a broadcast straight from
-              the dashboard.
-            </p>
-            <span
-              style={{
-                display: "inline-block",
-                padding: "9px 16px",
-                borderRadius: 8,
-                background: "#09090b",
-                color: "#ffffff",
-                fontSize: 13,
-                fontWeight: 500,
-              }}
-            >
-              Open Dashboard →
-            </span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
@@ -828,18 +691,18 @@ export default function LandingPage() {
         </div>
       </Section>
 
-      {/* Interactive Templates & Campaigns Preview */}
-      <Section alt>
+      {/* Interactive Live Sandbox (No Signup Required) */}
+      <Section id="sandbox" alt>
         <div style={{ maxWidth: 680, margin: "0 auto 40px", textAlign: "center" }}>
-          <Eyebrow>Templates &amp; Campaigns</Eyebrow>
+          <Eyebrow>Live Sandbox</Eyebrow>
           <h2 className="rs-h2" style={{ marginTop: 10 }}>
-            Build templates once, personalize for every recipient
+            Try the Visual Builder, Automations &amp; DNS Checker live
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15.5 }}>
-            Preview variables live across desktop and mobile viewports, send test emails, and schedule Audience campaigns with open &amp; click analytics.
+            Explore responsive email blocks, event-triggered workflow flows, and real live SPF/DKIM/DMARC/MX lookups right here — no account needed.
           </p>
         </div>
-        <InteractiveTemplatePreview />
+        <HomeLiveSandbox />
       </Section>
 
       {/* Features Grid */}

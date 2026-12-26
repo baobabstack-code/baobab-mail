@@ -654,7 +654,16 @@ class ApiClient {
   }
 
   async getInboxMessages(
-    params: { inbox_id?: string; domain_id?: string; folder?: string; starred?: string; unread?: string; q?: string } = {}
+    params: {
+      inbox_id?: string;
+      domain_id?: string;
+      folder?: string;
+      starred?: string;
+      unread?: string;
+      label?: string;
+      assigned_to?: string;
+      q?: string;
+    } = {}
   ) {
     const sp = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
@@ -680,7 +689,13 @@ class ApiClient {
 
   async updateInboxMessage(
     id: string,
-    data: { is_read?: boolean; is_starred?: boolean; folder?: "inbox" | "sent" | "archived" | "trash" }
+    data: {
+      is_read?: boolean;
+      is_starred?: boolean;
+      folder?: "inbox" | "sent" | "archived" | "trash";
+      labels?: string[];
+      assigned_to?: string | null;
+    }
   ) {
     return this.request(`/inboxes/messages/${id}`, { method: "PATCH", body: JSON.stringify(data) });
   }
@@ -691,6 +706,33 @@ class ApiClient {
 
   async replyToInboxMessage(id: string, data: { text: string; subject?: string; to?: string }) {
     return this.request(`/inboxes/messages/${id}/reply`, { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async getInboxMessageNotes(id: string) {
+    return this.request(`/inboxes/messages/${id}/notes`);
+  }
+
+  async addInboxMessageNote(id: string, body: string) {
+    return this.request(`/inboxes/messages/${id}/notes`, {
+      method: "POST",
+      body: JSON.stringify({ body }),
+    });
+  }
+
+  async getInboundRules() {
+    return this.request("/inboxes/rules");
+  }
+
+  async createInboundRule(data: Record<string, unknown>) {
+    return this.request("/inboxes/rules", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async updateInboundRule(id: string, data: Record<string, unknown>) {
+    return this.request(`/inboxes/rules/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteInboundRule(id: string) {
+    return this.request(`/inboxes/rules/${id}`, { method: "DELETE" });
   }
 
   // Domain Brand Kits & Branded Template Generator
