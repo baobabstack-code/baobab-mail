@@ -4,7 +4,7 @@ import { cors, denyIfSendingOnlyKey, resolveRequestAuth } from "@/lib/middleware
 import { query, transaction } from "@/lib/database";
 
 const stepSchema = z.object({
-  step_type: z.enum(["send_email", "delay", "condition"]),
+  step_type: z.enum(["send_email", "delay", "condition", "call_webhook", "ab_split"]),
   config: z.record(z.string(), z.unknown()).default({}),
 });
 
@@ -14,6 +14,7 @@ const updateAutomationSchema = z.object({
   status: z.enum(["draft", "active", "paused"]).optional(),
   trigger_type: z.enum(["event", "contact_created"]).optional(),
   trigger_event: z.string().trim().min(1).max(120).optional(),
+  exit_event: z.string().trim().max(120).optional().nullable(),
   audience_id: z.string().uuid().optional().nullable(),
   from_email: z.string().max(255).optional(),
   reply_to: z.string().max(255).optional().nullable(),
@@ -116,12 +117,13 @@ export async function PATCH(
                 status = $3,
                 trigger_type = $4,
                 trigger_event = $5,
-                audience_id = $6,
-                from_email = $7,
-                reply_to = $8,
-                allow_reentry = $9,
+                exit_event = $6,
+                audience_id = $7,
+                from_email = $8,
+                reply_to = $9,
+                allow_reentry = $10,
                 updated_at = NOW()
-          WHERE id = $10 AND user_id = $11
+          WHERE id = $11 AND user_id = $12
           RETURNING *`,
         [
           body.name ?? cur.name,
@@ -129,6 +131,7 @@ export async function PATCH(
           body.status ?? cur.status,
           body.trigger_type ?? cur.trigger_type,
           body.trigger_event ?? cur.trigger_event,
+          body.exit_event !== undefined ? body.exit_event?.trim() || null : cur.exit_event,
           body.audience_id !== undefined ? body.audience_id : cur.audience_id,
           body.from_email !== undefined ? body.from_email.trim() : cur.from_email,
           body.reply_to !== undefined ? body.reply_to : cur.reply_to,

@@ -14,12 +14,12 @@ describe("Baobab Mail MCP Server (JSON-RPC 2.0 / Streamable HTTP)", () => {
     mockExecutor.mockReset();
   });
 
-  it("exposes discovery metadata with all 12 tools and public tools list", () => {
+  it("exposes discovery metadata with all 16 tools and public tools list", () => {
     const meta = buildMcpDiscoveryMetadata("https://baobabmail.dev");
     expect(meta.name).toBe("baobab-mail");
     expect(meta.endpoint).toBe("https://baobabmail.dev/api/mcp");
     expect(meta.transport).toBe("streamable-http");
-    expect(meta.tools).toHaveLength(12);
+    expect(meta.tools).toHaveLength(16);
     expect(meta.authentication.publicTools).toEqual(["check_email_dns", "search_domains"]);
   });
 
@@ -70,7 +70,7 @@ describe("Baobab Mail MCP Server (JSON-RPC 2.0 / Streamable HTTP)", () => {
       mockExecutor
     );
     const tools = (list?.result as { tools: typeof MCP_TOOLS }).tools;
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(16);
     for (const tool of tools) {
       expect(tool.name).toMatch(/^[a-z0-9_]+$/);
       expect(tool.inputSchema.type).toBe("object");

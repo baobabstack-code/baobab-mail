@@ -281,6 +281,19 @@ class ApiClient {
     return this.request("/audiences", { method: "POST", body: JSON.stringify({ name }) });
   }
 
+  async updateAudience(
+    id: string,
+    data: {
+      name?: string;
+      sunset_enabled?: boolean;
+      sunset_after_days?: number;
+      sunset_min_sends?: number;
+      sunset_action?: "tag_inactive" | "unsubscribe";
+    }
+  ) {
+    return this.request(`/audiences/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
   async deleteAudience(id: string) {
     return this.request(`/audiences/${id}`, { method: "DELETE" });
   }
@@ -411,6 +424,10 @@ class ApiClient {
       method: "POST",
       body: JSON.stringify(data),
     });
+  }
+
+  async getLifecycleAnalytics() {
+    return this.request("/analytics/lifecycle");
   }
 
   // Outbound Webhooks

@@ -20,12 +20,13 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { Audience, Broadcast, BroadcastAbConfig, Segment } from "@/lib/database";
+import type { Audience, Broadcast, BroadcastAbConfig, Domain, Segment } from "@/lib/database";
 import { PageHeader } from "../ui/Layout";
 import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Switch, Tooltip } from "../ui/primitives";
 import StatusBadge from "../ui/StatusBadge";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ViewToggle, { useViewMode } from "../ui/ViewToggle";
+import VisualEmailBuilder from "../ui/VisualEmailBuilder";
 import { TemplatePickerSelect, type TemplateOption } from "../ui/TemplatePicker";
 import { errorMessage, useNotify } from "../ui/toast";
 
@@ -90,6 +91,7 @@ export default function BroadcastsTab() {
   const [audiences, setAudiences] = useState<Audience[]>([]);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
+  const [domainsList, setDomainsList] = useState<Domain[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [verifiedDomain, setVerifiedDomain] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -101,6 +103,7 @@ export default function BroadcastsTab() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingReadOnly, setEditingReadOnly] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
+  const [bodyMode, setBodyMode] = useState<"code" | "visual">("code");
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -145,9 +148,9 @@ export default function BroadcastsTab() {
       setAudiences(aRes.data || []);
       setSegments(Array.isArray(sRes?.data) ? sRes.data : []);
       setTemplates(Array.isArray(tRes?.data) ? tRes.data : []);
-      const verified = (dRes.data?.domains || []).find(
-        (d: { status: string; domain: string }) => d.status === "verified"
-      );
+      const allDomains = (dRes.data?.domains || []) as Domain[];
+      setDomainsList(allDomains);
+      const verified = allDomains.find((d) => d.status === "verified");
       if (verified) setVerifiedDomain(verified.domain);
     } catch (error) {
       notify.error("Couldn't load campaigns", errorMessage(error));
@@ -1036,18 +1039,50 @@ export default function BroadcastsTab() {
               ) : null}
             </div>
 
-            <Field
-              label="HTML body"
-              hint="Supports {{first_name}}, {{last_name}}, {{email}}, custom contact attributes as {{variable}}, and {{unsubscribe_url}}."
-            >
-              <textarea
-                className="rs-textarea rs-mono"
-                rows={9}
-                value={form.html_content}
-                disabled={editingReadOnly}
-                onChange={(e) => setForm((f) => ({ ...f, html_content: e.target.value }))}
-              />
-            </Field>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <span className="rs-label">HTML body</span>
+                {!editingReadOnly ? (
+                  <div className="rs-segmented">
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={bodyMode === "code"}
+                      onClick={() => setBodyMode("code")}
+                    >
+                      Code (HTML)
+                    </button>
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={bodyMode === "visual"}
+                      onClick={() => setBodyMode("visual")}
+                    >
+                      Visual Builder
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              {bodyMode === "visual" && !editingReadOnly ? (
+                <VisualEmailBuilder
+                  domains={domainsList}
+                  onChangeHtml={(html) => setForm((f) => ({ ...f, html_content: html }))}
+                />
+              ) : (
+                <Field
+                  label=""
+                  hint="Supports {{first_name}}, {{last_name}}, {{email}}, custom contact attributes as {{variable}}, and {{unsubscribe_url}}."
+                >
+                  <textarea
+                    className="rs-textarea rs-mono"
+                    rows={9}
+                    value={form.html_content}
+                    disabled={editingReadOnly}
+                    onChange={(e) => setForm((f) => ({ ...f, html_content: e.target.value }))}
+                  />
+                </Field>
+              )}
+            </div>
 
             {/* Inline Test Send Bar */}
             <div

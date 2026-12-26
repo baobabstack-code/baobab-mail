@@ -9,6 +9,8 @@ import { assertCanSendEmails } from "./plans";
 import { buildListUnsubscribeHeaders, buildUnsubscribeUrl } from "./unsubscribe";
 import { injectEmailTracking } from "./email-tracking";
 import { evaluateContactAgainstSegment } from "./segments";
+import { assertSafePublicUrl } from "./ssrf";
+import { recordContactEmailSent } from "./engagement";
 import { site } from "@/config/site";
 
 const MIN_DELAY_MS = 60 * 1000; // 1 minute
@@ -75,6 +77,7 @@ export interface TrackEventResult {
   event_id: string;
   enrolled_automations: number;
   enrollment_ids: string[];
+  goal_conversions: number;
   processed_now: {
     processed: number;
     emails_sent: number;
@@ -222,6 +225,39 @@ export async function recordContactEventAndTrigger(
     }
   }
 
+  // Check if this event satisfies the goal/exit event for any active enrollments
+  const exitedRes = await query(
+    `UPDATE automation_enrollments ae
+        SET status = 'exited',
+            exited_reason = 'goal_converted',
+            converted_at = NOW(),
+            updated_at = NOW()
+       FROM automations a
+      WHERE ae.automation_id = a.id
+        AND ae.user_id = $1
+        AND ae.status = 'active'
+        AND LOWER(ae.email) = $2
+        AND a.exit_event IS NOT NULL
+        AND LOWER(a.exit_event) = LOWER($3)
+      RETURNING ae.automation_id`,
+    [userId, email, eventName]
+  );
+
+  const goalConversions = exitedRes.rows.length;
+  if (goalConversions > 0) {
+    const countsByAuto = new Map<string, number>();
+    for (const r of exitedRes.rows as Array<{ automation_id: string }>) {
+      const aid = String(r.automation_id);
+      countsByAuto.set(aid, (countsByAuto.get(aid) || 0) + 1);
+    }
+    for (const [aid, count] of countsByAuto.entries()) {
+      await query(
+        "UPDATE automations SET goal_converted_count = COALESCE(goal_converted_count, 0) + $1, updated_at = NOW() WHERE id = $2",
+        [count, aid]
+      );
+    }
+  }
+
   const autosRes = await query(
     `SELECT id, allow_reentry
        FROM automations
@@ -260,6 +296,7 @@ export async function recordContactEventAndTrigger(
     event_id: eventId,
     enrolled_automations: enrollmentIds.length,
     enrollment_ids: enrollmentIds,
+    goal_conversions: goalConversions,
     processed_now: processedNow,
   };
 }
@@ -571,11 +608,203 @@ export async function processDueAutomationEnrollments(
             subject: renderedSubject,
           }).catch(() => {});
 
+          void recordContactEmailSent(userId, [email]).catch(() => {});
+
           stats.emails_sent++;
           cursorOrder = nextStep.step_order + 1;
           await query(
             "UPDATE automation_enrollments SET current_step_order = $1, updated_at = NOW() WHERE id = $2",
             [cursorOrder, enrollmentId]
+          );
+          continue;
+        }
+
+        if (nextStep.step_type === "call_webhook") {
+          const rawUrl = String(nextStep.config.url || "").trim();
+          if (!rawUrl) {
+            throw new Error("call_webhook step is missing a target URL");
+          }
+          const safeUrl = await assertSafePublicUrl(rawUrl);
+          const method = nextStep.config.method === "PUT" ? "PUT" : "POST";
+
+          const unsubPayload = {
+            u: userId,
+            e: email,
+            a: automation.audience_id ? String(automation.audience_id) : undefined,
+            c: enrollment.contact_id ? String(enrollment.contact_id) : undefined,
+          };
+          const vars = flattenVars(email, contextData, buildUnsubscribeUrl(unsubPayload));
+
+          const bodyTemplate =
+            typeof nextStep.config.body_template === "string" && nextStep.config.body_template.trim()
+              ? nextStep.config.body_template
+              : "";
+          const payloadText = bodyTemplate
+            ? renderTemplateString(bodyTemplate, vars)
+            : JSON.stringify({
+                event: "automation.webhook",
+                automation_id: automationId,
+                enrollment_id: enrollmentId,
+                email,
+                data: contextData,
+                timestamp: new Date().toISOString(),
+              });
+
+          const customHeaders: Record<string, string> = {
+            "Content-Type": "application/json",
+            "User-Agent": "baobabmail-automations/1.1",
+          };
+          if (nextStep.config.headers && typeof nextStep.config.headers === "object") {
+            for (const [hk, hv] of Object.entries(nextStep.config.headers as Record<string, unknown>)) {
+              if (typeof hv === "string" && hk.trim()) {
+                customHeaders[hk.trim()] = renderTemplateString(hv, vars);
+              }
+            }
+          }
+
+          const resp = await fetch(safeUrl.toString(), {
+            method,
+            headers: customHeaders,
+            body: payloadText,
+            redirect: "error",
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!resp.ok) {
+            throw new Error(`Webhook returned HTTP ${resp.status}`);
+          }
+
+          cursorOrder = nextStep.step_order + 1;
+          await query(
+            "UPDATE automation_enrollments SET current_step_order = $1, updated_at = NOW() WHERE id = $2",
+            [cursorOrder, enrollmentId]
+          );
+          continue;
+        }
+
+        if (nextStep.step_type === "ab_split") {
+          const suppressed = await findSuppressedRecipients(userId, [email]);
+          if (suppressed.length > 0) {
+            await query(
+              `UPDATE automation_enrollments
+                  SET status = 'exited', exited_reason = 'suppressed', last_error = 'Recipient is suppressed', updated_at = NOW()
+                WHERE id = $1`,
+              [enrollmentId]
+            );
+            stats.exited++;
+            halted = true;
+            break;
+          }
+
+          const fromEmail = String(nextStep.config.from_email || automation.from_email || "").trim();
+          if (!fromEmail) {
+            throw new Error("ab_split step is missing a From email address");
+          }
+          const fromDomain = parseAddress(fromEmail).email.split("@")[1]?.toLowerCase();
+          const domRes = await query(
+            "SELECT * FROM domains WHERE user_id = $1 AND LOWER(domain) = $2 AND status = 'verified' LIMIT 1",
+            [userId, fromDomain]
+          );
+          if (domRes.rows.length === 0) {
+            throw new Error(`Sending domain "${fromDomain}" is not verified`);
+          }
+          const domain = domRes.rows[0] as Record<string, unknown>;
+
+          await assertCanSendEmails(userId, 1);
+
+          const rawSplit = Number(nextStep.config.split_percent ?? 50);
+          const splitPercent = Number.isFinite(rawSplit) ? Math.min(90, Math.max(10, Math.round(rawSplit))) : 50;
+          const variant: "A" | "B" = crypto.randomInt(0, 100) < splitPercent ? "A" : "B";
+
+          const unsubPayload = {
+            u: userId,
+            e: email,
+            a: automation.audience_id ? String(automation.audience_id) : undefined,
+            c: enrollment.contact_id ? String(enrollment.contact_id) : undefined,
+          };
+          const unsubscribeUrl = buildUnsubscribeUrl(unsubPayload);
+          const unsubHeaders = buildListUnsubscribeHeaders(unsubPayload);
+          const vars = flattenVars(email, { ...contextData, ab_variant: variant }, unsubscribeUrl);
+
+          const subjectTemplate =
+            variant === "A"
+              ? String(nextStep.config.variant_a_subject || "(no subject)")
+              : String(nextStep.config.variant_b_subject || nextStep.config.variant_a_subject || "(no subject)");
+          const htmlTemplate =
+            variant === "A"
+              ? typeof nextStep.config.variant_a_html === "string"
+                ? nextStep.config.variant_a_html
+                : ""
+              : typeof nextStep.config.variant_b_html === "string" && nextStep.config.variant_b_html
+                ? nextStep.config.variant_b_html
+                : typeof nextStep.config.variant_a_html === "string"
+                  ? nextStep.config.variant_a_html
+                  : "";
+
+          const renderedSubject = renderTemplateString(subjectTemplate, vars);
+          const renderedHtml = htmlTemplate
+            ? renderTemplateString(htmlTemplate, vars, { escape: true })
+            : undefined;
+
+          const emailLogId = crypto.randomUUID();
+          const trackedHtml =
+            renderedHtml && (domain.open_tracking || domain.click_tracking)
+              ? injectEmailTracking(renderedHtml, emailLogId, trackingBase, {
+                  openTracking: Boolean(domain.open_tracking),
+                  clickTracking: Boolean(domain.click_tracking),
+                })
+              : renderedHtml;
+
+          const messageId = await provider.sendEmail({
+            from: fromEmail,
+            to: [email],
+            replyTo: automation.reply_to ? [String(automation.reply_to)] : undefined,
+            subject: renderedSubject,
+            html: trackedHtml,
+            headers: unsubHeaders,
+            configurationSet: (domain.ses_configuration_set as string) || undefined,
+          });
+
+          await query(
+            `INSERT INTO email_logs (
+               id, domain_id, from_email, to_emails, subject, html_content,
+               status, last_event, message_id, ses_message_id, provider, automation_id, ab_variant
+             ) VALUES ($1,$2,$3,$4,$5,$6,'sent','sent',$7,$8,$9,$10,$11)`,
+            [
+              emailLogId,
+              domain.id,
+              fromEmail,
+              JSON.stringify([email]),
+              renderedSubject,
+              renderedHtml ?? null,
+              messageId,
+              provider.name === "ses" ? messageId : null,
+              provider.name,
+              automationId,
+              variant,
+            ]
+          );
+
+          contextData.ab_variant = variant;
+          void recordContactEmailSent(userId, [email]).catch(() => {});
+
+          dispatchOutboundWebhooks(userId, "email.sent", {
+            email_id: emailLogId,
+            automation_id: automationId,
+            ab_variant: variant,
+            from: fromEmail,
+            to: [email],
+            subject: renderedSubject,
+          }).catch(() => {});
+
+          stats.emails_sent++;
+          cursorOrder = nextStep.step_order + 1;
+          await query(
+            `UPDATE automation_enrollments
+                SET current_step_order = $1,
+                    context_data = $2::jsonb,
+                    updated_at = NOW()
+              WHERE id = $3`,
+            [cursorOrder, JSON.stringify(contextData), enrollmentId]
           );
           continue;
         }

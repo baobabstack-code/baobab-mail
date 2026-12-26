@@ -17,6 +17,9 @@ import { GET as getTemplates, POST as postTemplates } from "@/app/api/templates/
 import { GET as getInboxes } from "@/app/api/inboxes/route";
 import { GET as getInboxMessages } from "@/app/api/inboxes/messages/route";
 import { GET as getMetrics } from "@/app/api/metrics/route";
+import { POST as postEvents } from "@/app/api/events/route";
+import { GET as getAutomations } from "@/app/api/automations/route";
+import { GET as getSegments, POST as postSegments } from "@/app/api/segments/route";
 
 export const runtime = "nodejs";
 
@@ -205,6 +208,30 @@ async function executeMcpTool(
       const qs = params.toString();
       const req = makeInternalRequest(incoming, `/api/metrics${qs ? `?${qs}` : ""}`, "GET");
       return parseRouteResponse(await getMetrics(req));
+    }
+
+    case "track_event": {
+      const req = makeInternalRequest(incoming, "/api/events", "POST", args);
+      return parseRouteResponse(await postEvents(req));
+    }
+
+    case "list_automations": {
+      const req = makeInternalRequest(incoming, "/api/automations", "GET");
+      return parseRouteResponse(await getAutomations(req));
+    }
+
+    case "list_segments": {
+      const qs =
+        typeof args.audience_id === "string" && args.audience_id.trim()
+          ? `?audience_id=${encodeURIComponent(args.audience_id.trim())}`
+          : "";
+      const req = makeInternalRequest(incoming, `/api/segments${qs}`, "GET");
+      return parseRouteResponse(await getSegments(req));
+    }
+
+    case "create_segment": {
+      const req = makeInternalRequest(incoming, "/api/segments", "POST", args);
+      return parseRouteResponse(await postSegments(req));
     }
 
     default:

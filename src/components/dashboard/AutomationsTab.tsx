@@ -14,7 +14,10 @@ import {
   Plus,
   Send,
   SlidersHorizontal,
+  Split,
+  Target,
   Trash2,
+  Webhook,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type {
@@ -136,6 +139,25 @@ export default function AutomationsTab() {
   const [defaultFromEmail, setDefaultFromEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState<"workflows" | "events">("workflows");
+  const [drawerTab, setDrawerTab] = useState<"flow" | "enrollments">("flow");
+  const [lifecycleStats, setLifecycleStats] = useState<{
+    automations: Array<{
+      id: string;
+      enrolled: number;
+      goal_converted: number;
+      conversion_rate: number;
+      emails_sent: number;
+      opened: number;
+      clicked: number;
+    }>;
+    engagement: {
+      total: number;
+      engaged: number;
+      cooling: number;
+      inactive: number;
+      sunset: number;
+    };
+  } | null>(null);
 
   // Editor state
   const [editorOpen, setEditorOpen] = useState(false);
@@ -147,6 +169,7 @@ export default function AutomationsTab() {
     status: "draft" as "draft" | "active" | "paused",
     trigger_type: "event" as "event" | "contact_created",
     trigger_event: "user.signed_up",
+    exit_event: "",
     audience_id: "",
     from_email: "",
     reply_to: "",
@@ -171,17 +194,21 @@ export default function AutomationsTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [aRes, eRes, audRes, domRes, tplRes] = await Promise.all([
+      const [aRes, eRes, audRes, domRes, tplRes, lcRes] = await Promise.all([
         api.getAutomations(),
         api.getEvents().catch(() => ({ data: [] })),
         api.getAudiences().catch(() => ({ data: [] })),
         api.getDomains().catch(() => ({ data: { domains: [] } })),
         api.getTemplates().catch(() => ({ data: [] })),
+        api.getLifecycleAnalytics().catch(() => null),
       ]);
       setAutomations(aRes.data || []);
       setEvents(eRes.data || []);
       setAudiences(audRes.data || []);
       setTemplates(tplRes.data || []);
+      if (lcRes && Array.isArray(lcRes.automations)) {
+        setLifecycleStats(lcRes);
+      }
       const domains = (domRes.data?.domains || []) as Array<{ domain: string; status: string }>;
       const verified = domains.find((d) => d.status === "verified");
       if (verified) setDefaultFromEmail(`hello@${verified.domain}`);
@@ -205,6 +232,7 @@ export default function AutomationsTab() {
       status: "draft",
       trigger_type: "event",
       trigger_event: "user.signed_up",
+      exit_event: "",
       audience_id: "",
       from_email: defaultFromEmail,
       reply_to: "",
@@ -228,6 +256,7 @@ export default function AutomationsTab() {
       status: row.status,
       trigger_type: row.trigger_type,
       trigger_event: row.trigger_event,
+      exit_event: row.exit_event || "",
       audience_id: row.audience_id || "",
       from_email: row.from_email || defaultFromEmail,
       reply_to: row.reply_to || "",
@@ -267,7 +296,17 @@ export default function AutomationsTab() {
         ? { subject: "", html_content: DEFAULT_STEP_HTML }
         : step_type === "delay"
           ? { amount: 1, unit: "days" }
-          : { field: "plan", operator: "equals", value: "free", on_false: "stop" };
+          : step_type === "call_webhook"
+            ? { url: "", method: "POST", body_template: "" }
+            : step_type === "ab_split"
+              ? {
+                  split_percent: 50,
+                  variant_a_subject: "Variant A subject",
+                  variant_a_html: DEFAULT_STEP_HTML,
+                  variant_b_subject: "Variant B subject",
+                  variant_b_html: DEFAULT_STEP_HTML,
+                }
+              : { field: "plan", operator: "equals", value: "free", on_false: "stop" };
     setSteps((prev) => [...prev, { localId: makeLocalId(), step_type, config }]);
   };
 
@@ -301,6 +340,7 @@ export default function AutomationsTab() {
           form.trigger_type === "contact_created"
             ? "contact.created"
             : form.trigger_event.trim() || "user.signed_up",
+        exit_event: form.exit_event.trim() || null,
         audience_id: form.audience_id || null,
         from_email: form.from_email.trim(),
         reply_to: form.reply_to.trim() || null,
@@ -393,6 +433,12 @@ export default function AutomationsTab() {
   const activeCount = automations.filter((a) => a.status === "active").length;
   const totalEnrolled = automations.reduce((sum, a) => sum + Number(a.enrolled_count || 0), 0);
   const totalCompleted = automations.reduce((sum, a) => sum + Number(a.completed_count || 0), 0);
+  const totalGoalConverted = (lifecycleStats?.automations || []).reduce(
+    (sum, a) => sum + Number(a.goal_converted || 0),
+    0
+  );
+  const overallConversionRate =
+    totalEnrolled > 0 ? ((totalGoalConverted / totalEnrolled) * 100).toFixed(1) : "0.0";
 
   const sampleCurl = `curl -X POST ${site.url}/api/events \\
   -H "Authorization: Bearer bm_YOUR_API_KEY" \\
@@ -436,7 +482,7 @@ export default function AutomationsTab() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
           gap: 12,
         }}
       >
@@ -451,6 +497,15 @@ export default function AutomationsTab() {
         <PanelCard>
           <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Completed</div>
           <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>{totalCompleted}</div>
+        </PanelCard>
+        <PanelCard>
+          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Goal conversions</div>
+          <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>
+            {totalGoalConverted}
+            <span style={{ fontSize: 12, fontWeight: 500, color: "var(--text-muted)", marginLeft: 6 }}>
+              ({overallConversionRate}%)
+            </span>
+          </div>
         </PanelCard>
         <PanelCard>
           <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Recent events</div>
@@ -507,6 +562,11 @@ export default function AutomationsTab() {
                             ? "Contact created"
                             : `Event: ${row.trigger_event}`}
                         </Badge>
+                        {row.exit_event ? (
+                          <Badge tone="info">
+                            <Target size={11} /> Goal: {row.exit_event}
+                          </Badge>
+                        ) : null}
                       </div>
                       {row.description ? (
                         <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-secondary)" }}>
@@ -526,6 +586,9 @@ export default function AutomationsTab() {
                         <span>{(row.steps || []).length} step(s)</span>
                         <span>{row.enrolled_count} enrolled</span>
                         <span>{row.completed_count} completed</span>
+                        {row.goal_converted_count ? (
+                          <span>{row.goal_converted_count} converted</span>
+                        ) : null}
                         {row.from_email ? <span>From {row.from_email}</span> : null}
                       </div>
                     </div>
@@ -546,7 +609,7 @@ export default function AutomationsTab() {
                         <Send size={13} /> Test
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => openInspect(row)}>
-                        <Activity size={13} /> Activity
+                        <GitBranch size={13} /> Flow &amp; Activity
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => openEdit(row)}>
                         <Edit3 size={13} /> Edit
@@ -723,6 +786,18 @@ export default function AutomationsTab() {
             </Field>
           </div>
 
+          <Field
+            label="Goal / Exit event (optional)"
+            hint="If a contact triggers this event (e.g. subscription.upgraded), they automatically exit as goal_converted."
+          >
+            <input
+              className="rs-input"
+              value={form.exit_event}
+              onChange={(e) => setForm({ ...form, exit_event: e.target.value })}
+              placeholder="subscription.upgraded"
+            />
+          </Field>
+
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>
               Allow same email to re-enter this automation
@@ -755,11 +830,17 @@ export default function AutomationsTab() {
                 <Button type="button" variant="secondary" size="sm" onClick={() => addStep("condition")}>
                   <SlidersHorizontal size={13} /> If condition
                 </Button>
+                <Button type="button" variant="secondary" size="sm" onClick={() => addStep("call_webhook")}>
+                  <Webhook size={13} /> Webhook
+                </Button>
+                <Button type="button" variant="secondary" size="sm" onClick={() => addStep("ab_split")}>
+                  <Split size={13} /> A/B split
+                </Button>
               </div>
             </div>
 
             {steps.length === 0 ? (
-              <Alert intent="info">Add at least one Send email, Wait delay, or Condition step.</Alert>
+              <Alert intent="info">Add at least one Send email, Wait delay, Condition, Webhook, or A/B split step.</Alert>
             ) : (
               <div className="rs-stack">
                 {steps.map((step, idx) => (
@@ -787,7 +868,11 @@ export default function AutomationsTab() {
                             ? "Send email"
                             : step.step_type === "delay"
                               ? "Wait delay"
-                              : "If condition"}
+                              : step.step_type === "call_webhook"
+                                ? "Call webhook"
+                                : step.step_type === "ab_split"
+                                  ? "A/B split email"
+                                  : "If condition"}
                         </strong>
                       </div>
                       <div style={{ display: "flex", gap: 4 }}>
@@ -881,6 +966,93 @@ export default function AutomationsTab() {
                             <option value="days">Days</option>
                           </select>
                         </Field>
+                      </div>
+                    ) : step.step_type === "call_webhook" ? (
+                      <div className="rs-stack">
+                        <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 8 }}>
+                          <Field label="Method">
+                            <select
+                              className="rs-input"
+                              value={String(step.config.method || "POST")}
+                              onChange={(e) => updateStepConfig(step.localId, { method: e.target.value })}
+                            >
+                              <option value="POST">POST</option>
+                              <option value="PUT">PUT</option>
+                            </select>
+                          </Field>
+                          <Field label="Webhook URL (Slack / Zapier / API)" required>
+                            <input
+                              className="rs-input rs-mono"
+                              value={String(step.config.url || "")}
+                              onChange={(e) => updateStepConfig(step.localId, { url: e.target.value })}
+                              placeholder="https://hooks.slack.com/services/..."
+                            />
+                          </Field>
+                        </div>
+                        <Field
+                          label="JSON body template (optional)"
+                          hint="Leave blank for default event payload. Supports {{email}}, {{first_name}}, etc."
+                        >
+                          <textarea
+                            className="rs-input rs-mono"
+                            rows={3}
+                            placeholder={'{"text": "New signup: {{email}}"}'}
+                            value={String(step.config.body_template || "")}
+                            onChange={(e) => updateStepConfig(step.localId, { body_template: e.target.value })}
+                          />
+                        </Field>
+                      </div>
+                    ) : step.step_type === "ab_split" ? (
+                      <div className="rs-stack">
+                        <Field label="Variant A traffic %" hint="10–90% (remainder receives Variant B)">
+                          <input
+                            type="number"
+                            min={10}
+                            max={90}
+                            className="rs-input"
+                            style={{ maxWidth: 140 }}
+                            value={Number(step.config.split_percent ?? 50)}
+                            onChange={(e) =>
+                              updateStepConfig(step.localId, {
+                                split_percent: Math.max(10, Math.min(90, Number(e.target.value) || 50)),
+                              })
+                            }
+                          />
+                        </Field>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                          <Field label="Variant A subject">
+                            <input
+                              className="rs-input"
+                              value={String(step.config.variant_a_subject || "")}
+                              onChange={(e) => updateStepConfig(step.localId, { variant_a_subject: e.target.value })}
+                            />
+                          </Field>
+                          <Field label="Variant B subject">
+                            <input
+                              className="rs-input"
+                              value={String(step.config.variant_b_subject || "")}
+                              onChange={(e) => updateStepConfig(step.localId, { variant_b_subject: e.target.value })}
+                            />
+                          </Field>
+                        </div>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                          <Field label="Variant A HTML">
+                            <textarea
+                              className="rs-input rs-mono"
+                              rows={3}
+                              value={String(step.config.variant_a_html || "")}
+                              onChange={(e) => updateStepConfig(step.localId, { variant_a_html: e.target.value })}
+                            />
+                          </Field>
+                          <Field label="Variant B HTML (optional)">
+                            <textarea
+                              className="rs-input rs-mono"
+                              rows={3}
+                              value={String(step.config.variant_b_html || "")}
+                              onChange={(e) => updateStepConfig(step.localId, { variant_b_html: e.target.value })}
+                            />
+                          </Field>
+                        </div>
                       </div>
                     ) : (
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8 }}>
@@ -982,15 +1154,120 @@ export default function AutomationsTab() {
         </form>
       </Modal>
 
-      {/* Enrollments Activity Drawer */}
+      {/* Flow & Enrollments Activity Drawer */}
       <Drawer
         open={Boolean(inspectAuto)}
         onClose={() => setInspectAuto(null)}
-        title={inspectAuto ? `${inspectAuto.name} — Enrollments` : "Enrollments"}
+        title={inspectAuto ? `${inspectAuto.name}` : "Workflow"}
       >
+        <div className="rs-segmented" style={{ marginBottom: 14 }}>
+          <button
+            type="button"
+            className="rs-seg-btn"
+            aria-pressed={drawerTab === "flow"}
+            onClick={() => setDrawerTab("flow")}
+          >
+            <GitBranch size={13} /> Visual flow
+          </button>
+          <button
+            type="button"
+            className="rs-seg-btn"
+            aria-pressed={drawerTab === "enrollments"}
+            onClick={() => setDrawerTab("enrollments")}
+          >
+            <Activity size={13} /> Enrollments ({inspectAuto?.enrollments?.length ?? 0})
+          </button>
+        </div>
+
         {loadingInspect ? (
           <div style={{ display: "flex", justifyContent: "center", padding: 32 }}>
             <Spinner />
+          </div>
+        ) : drawerTab === "flow" && inspectAuto ? (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 0 }}>
+            {/* Trigger Node */}
+            <div
+              style={{
+                border: "1px solid var(--text-primary)",
+                borderRadius: 10,
+                padding: 12,
+                background: "var(--bg-surface)",
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", color: "var(--text-muted)" }}>
+                Trigger
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 2 }}>
+                {inspectAuto.trigger_type === "contact_created"
+                  ? "New contact added"
+                  : `Event: ${inspectAuto.trigger_event}`}
+              </div>
+            </div>
+
+            {(inspectAuto.steps || []).map((st, idx) => (
+              <div key={st.id || idx} style={{ display: "flex", flexDirection: "column", alignItems: "stretch" }}>
+                <div style={{ display: "flex", justifyContent: "center", height: 18 }}>
+                  <div style={{ width: 1, background: "var(--border-default)" }} />
+                </div>
+                <div
+                  style={{
+                    border: "1px solid var(--border-default)",
+                    borderRadius: 10,
+                    padding: 12,
+                    background: "var(--bg-subtle)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <Badge tone="neutral">Step {idx + 1}</Badge>
+                    <Badge tone={st.step_type === "ab_split" || st.step_type === "call_webhook" ? "info" : "neutral"}>
+                      {st.step_type === "send_email"
+                        ? "Send email"
+                        : st.step_type === "delay"
+                          ? "Wait"
+                          : st.step_type === "call_webhook"
+                            ? "Webhook"
+                            : st.step_type === "ab_split"
+                              ? "A/B Split"
+                              : "Condition"}
+                    </Badge>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: "var(--text-primary)", marginTop: 6 }}>
+                    {st.step_type === "send_email"
+                      ? String(st.config?.subject || "(no subject)")
+                      : st.step_type === "delay"
+                        ? `Wait ${String(st.config?.amount ?? 1)} ${String(st.config?.unit || "hours")}`
+                        : st.step_type === "call_webhook"
+                          ? `${String(st.config?.method || "POST")} ${String(st.config?.url || "")}`
+                          : st.step_type === "ab_split"
+                            ? `Split ${String(st.config?.split_percent ?? 50)}% A / ${100 - Number(st.config?.split_percent ?? 50)}% B`
+                            : `${String(st.config?.field || "")} ${String(st.config?.operator || "equals")} ${String(st.config?.value ?? "")} → else ${String(st.config?.on_false || "stop")}`}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {inspectAuto.exit_event ? (
+              <>
+                <div style={{ display: "flex", justifyContent: "center", height: 18 }}>
+                  <div style={{ width: 1, background: "var(--border-default)" }} />
+                </div>
+                <div
+                  style={{
+                    border: "1px dashed var(--text-primary)",
+                    borderRadius: 10,
+                    padding: 12,
+                    background: "var(--bg-surface)",
+                  }}
+                >
+                  <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", color: "var(--text-muted)" }}>
+                    Goal Exit
+                  </div>
+                  <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>
+                    Exits on event: {inspectAuto.exit_event}
+                  </div>
+                </div>
+              </>
+            ) : null}
           </div>
         ) : (inspectAuto?.enrollments || []).length === 0 ? (
           <EmptyState
@@ -1010,11 +1287,11 @@ export default function AutomationsTab() {
                   fontSize: 13,
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                   <strong>{en.email}</strong>
                   <Badge
                     tone={
-                      en.status === "completed"
+                      en.exited_reason === "goal_converted" || en.status === "completed"
                         ? "success"
                         : en.status === "failed"
                           ? "danger"
@@ -1023,7 +1300,7 @@ export default function AutomationsTab() {
                             : "neutral"
                     }
                   >
-                    {en.status}
+                    {en.exited_reason === "goal_converted" ? "converted" : en.status}
                   </Badge>
                 </div>
                 <div style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 4 }}>

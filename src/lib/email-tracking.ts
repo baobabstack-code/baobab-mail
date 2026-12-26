@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { query } from "./database";
 import { dispatchOutboundWebhooks } from "./outbound-webhooks";
+import { recordContactEngagement } from "./engagement";
 
 function getTrackingSecret(): string {
   const secret = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET;
@@ -135,6 +136,12 @@ export async function recordTrackedEvent(
           timestamp: new Date().toISOString(),
         }),
       ]
+    ).catch(() => {});
+
+    void recordContactEngagement(
+      row.user_id,
+      Array.isArray(row.to_emails) ? row.to_emails : [],
+      eventType === "clicked" ? "click" : "open"
     ).catch(() => {});
 
     void dispatchOutboundWebhooks(row.user_id, `email.${eventType}`, {

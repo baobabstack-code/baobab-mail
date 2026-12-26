@@ -2243,6 +2243,13 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           responses: { "200": okResponse("A/B test completed", { type: "object" }) },
         },
       },
+      "/api/analytics/lifecycle": {
+        get: {
+          tags: ["Automations"],
+          summary: "Get per-automation conversion funnels and contact engagement tier rollups",
+          responses: { "200": okResponse("Lifecycle analytics", { type: "object" }) },
+        },
+      },
     },
   };
 }

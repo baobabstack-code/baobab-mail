@@ -27,6 +27,22 @@ export interface ReleaseEntry {
 export const RELEASES: ReleaseEntry[] = [
   // ── SHIPPED RELEASES ("What's New") ──────────────────────────────────────────
   {
+    id: "v2.8.0-visual-builder-phase2-sdks",
+    version: "v2.8.0",
+    date: "December 26, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "Visual Builder & Phase 2 Lifecycle",
+    title: "Visual Email Builder, Phase 2 Automations, Engagement Scoring & SDKs v1.1.0",
+    summary:
+      "Design responsive emails visually with Brand Kit sync, add goal exit events, webhooks, and A/B split steps to automations, score contact engagement with automated sunset policies, and ship SDKs & MCP v1.1.0.",
+    highlights: [
+      "Visual drag-and-drop Email Builder inside Templates and Campaigns with 9 responsive blocks, Brand Kit sync, merge-tag inspector, and Light/Dark preview.",
+      "Phase 2 Automations with exit/goal event conversion tracking, SSRF-guarded call_webhook steps, inline ab_split steps, Visual Flow view, and /api/analytics/lifecycle funnels.",
+      "Contact Engagement Scoring (0–100 score + Engaged/Cooling/Inactive/New tiers), automated audience Sunset Policies, Node & Python SDKs v1.1.0, and 16-tool MCP Server.",
+    ],
+  },
+  {
     id: "v2.7.0-automations-segments-ab",
     version: "v2.7.0",
     date: "December 26, 2026",
@@ -167,21 +183,6 @@ export const RELEASES: ReleaseEntry[] = [
   },
 
   // ── UPCOMING ROADMAP ("What's Coming") ───────────────────────────────────────
-  {
-    id: "upcoming-visual-builder",
-    version: "Next",
-    date: "Planned · Q1 2027",
-    status: "upcoming",
-    category: "Upcoming",
-    tag: "Templates & Campaigns",
-    title: "Visual Drag-and-Drop Email & Newsletter Builder",
-    summary:
-      "Compose responsive multi-column emails visually with reusable Brand Kit blocks, buttons, product cards, and live dark-mode preview.",
-    highlights: [
-      "Drag-and-drop sections backed by clean, email-client-tested table HTML.",
-      "1-click Brand Kit sync for logos, fonts, and primary accent colors.",
-    ],
-  },
   {
     id: "upcoming-inbox-rules",
     version: "Next",

@@ -520,12 +520,12 @@ export default function DocsPageBody() {
                   <div className="rs-code-window">
                     <div className="rs-code-head">
                       <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                        TypeScript / Node.js — npm i https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz
+                        TypeScript / Node.js — npm i https://baobabmail.dev/sdk/baobabmail-1.1.0.tgz
                       </span>
                     </div>
                     <pre className="rs-code-pre">
                       <code>{`// Install directly from Baobab Mail (zero npm account needed):
-// npm install https://baobabmail.dev/sdk/baobabmail-1.0.0.tgz
+// npm install https://baobabmail.dev/sdk/baobabmail-1.1.0.tgz
 
 import { BaobabMail } from "baobabmail";
 
@@ -536,6 +536,13 @@ await mail.emails.send({
   to: "customer@example.com",
   subject: "Welcome to Acme!",
   html: "<h1>Welcome aboard</h1>",
+});
+
+// Track events to trigger automations or exit goals
+await mail.events.track({
+  email: "customer@example.com",
+  event_name: "user.signed_up",
+  attributes: { first_name: "Tinashe", plan: "free" },
 });`}</code>
                     </pre>
                   </div>
@@ -549,7 +556,7 @@ await mail.emails.send({
                     <pre className="rs-code-pre">
                       <code>{`# Install directly from Baobab Mail (zero PyPI setup needed):
 # pip install --extra-index-url https://baobabmail.dev/pypi/ baobabmail
-# or: pip install https://baobabmail.dev/sdk/baobabmail-1.0.0-py3-none-any.whl
+# or: pip install https://baobabmail.dev/sdk/baobabmail-1.1.0-py3-none-any.whl
 
 import os
 from baobabmail import BaobabMail
@@ -561,9 +568,35 @@ mail.emails.send(
     to="customer@example.com",
     subject="Welcome to Acme!",
     html="<h1>Welcome aboard</h1>",
+)
+
+# Track events to trigger automations or exit goals
+mail.events.track(
+    email="customer@example.com",
+    event_name="user.signed_up",
+    attributes={"first_name": "Tinashe", "plan": "free"},
 )`}</code>
                     </pre>
                   </div>
+                </div>
+              </div>
+
+              {/* Lifecycle Automations, Events & Segments REST Reference */}
+              <div className="rs-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                  <div>
+                    <h2 className="rs-h3" style={{ margin: 0 }}>Lifecycle Events, Automations &amp; Segments</h2>
+                    <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--text-secondary)" }}>
+                      Send behavioral events, build multi-step drip workflows with goal exit events, webhooks, and A/B splits, segment audiences dynamically, and read conversion analytics.
+                    </p>
+                  </div>
+                  <Badge tone="neutral">v1.1.0 API &amp; MCP</Badge>
+                </div>
+                <div className="rs-mono" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 8, fontSize: 12.5, color: "var(--text-secondary)" }}>
+                  <div><strong>POST /api/events</strong> — Track event &amp; trigger workflows</div>
+                  <div><strong>GET/POST /api/automations</strong> — Manage sequences</div>
+                  <div><strong>GET/POST /api/segments</strong> — Dynamic contact rules</div>
+                  <div><strong>GET /api/analytics/lifecycle</strong> — Funnels &amp; scores</div>
                 </div>
               </div>
 

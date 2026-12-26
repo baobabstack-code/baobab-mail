@@ -117,6 +117,117 @@ class _InboxesClient:
         return self._client._request("GET", f"/inboxes/messages{suffix}")
 
 
+class _EventsClient:
+    def __init__(self, client: "BaobabMail") -> None:
+        self._client = client
+
+    def track(
+        self,
+        *,
+        email: str,
+        event_name: str,
+        properties: Optional[Dict[str, Any]] = None,
+        attributes: Optional[Dict[str, Any]] = None,
+        audience_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {"email": email, "event_name": event_name}
+        if properties is not None:
+            payload["properties"] = properties
+        if attributes is not None:
+            payload["attributes"] = attributes
+        if audience_id is not None:
+            payload["audience_id"] = audience_id
+        return self._client._request("POST", "/events", payload)
+
+    def list(self, event_name: Optional[str] = None, email: Optional[str] = None) -> Dict[str, Any]:
+        qs: Dict[str, Any] = {}
+        if event_name:
+            qs["event_name"] = event_name
+        if email:
+            qs["email"] = email
+        suffix = f"?{urllib.parse.urlencode(qs)}" if qs else ""
+        return self._client._request("GET", f"/events{suffix}")
+
+
+class _AutomationsClient:
+    def __init__(self, client: "BaobabMail") -> None:
+        self._client = client
+
+    def list(self) -> Dict[str, Any]:
+        return self._client._request("GET", "/automations")
+
+    def get(self, automation_id: str) -> Dict[str, Any]:
+        return self._client._request("GET", f"/automations/{urllib.parse.quote(automation_id, safe='')}")
+
+    def create(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._client._request("POST", "/automations", payload)
+
+    def trigger(
+        self,
+        automation_id: str,
+        *,
+        email: str,
+        properties: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"email": email}
+        if properties is not None:
+            body["properties"] = properties
+        return self._client._request(
+            "POST", f"/automations/{urllib.parse.quote(automation_id, safe='')}/trigger", body
+        )
+
+
+class _SegmentsClient:
+    def __init__(self, client: "BaobabMail") -> None:
+        self._client = client
+
+    def list(self, audience_id: Optional[str] = None) -> Dict[str, Any]:
+        suffix = f"?{urllib.parse.urlencode({'audience_id': audience_id})}" if audience_id else ""
+        return self._client._request("GET", f"/segments{suffix}")
+
+    def get(self, segment_id: str) -> Dict[str, Any]:
+        return self._client._request("GET", f"/segments/{urllib.parse.quote(segment_id, safe='')}")
+
+    def create(
+        self,
+        *,
+        audience_id: str,
+        name: str,
+        rules: List[Dict[str, Any]],
+        match_type: str = "all",
+        description: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "audience_id": audience_id,
+            "name": name,
+            "match_type": match_type,
+            "rules": rules,
+        }
+        if description is not None:
+            payload["description"] = description
+        return self._client._request("POST", "/segments", payload)
+
+
+class _BroadcastsClient:
+    def __init__(self, client: "BaobabMail") -> None:
+        self._client = client
+
+    def list(self) -> Dict[str, Any]:
+        return self._client._request("GET", "/broadcasts")
+
+    def create(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._client._request("POST", "/broadcasts", payload)
+
+    def send(self, broadcast_id: str) -> Dict[str, Any]:
+        return self._client._request("POST", f"/broadcasts/{urllib.parse.quote(broadcast_id, safe='')}/send")
+
+    def select_ab_winner(self, broadcast_id: str, winner: Optional[str] = None) -> Dict[str, Any]:
+        body: Dict[str, Any] = {"winner": winner} if winner in ("A", "B") else {}
+        return self._client._request(
+            "POST", f"/broadcasts/{urllib.parse.quote(broadcast_id, safe='')}/ab-winner", body
+        )
+
+
 def verify_webhook_signature(payload: str, signature_header: str, secret: str) -> bool:
     if not signature_header or not secret:
         return False
@@ -142,9 +253,16 @@ class BaobabMail:
         self.domains = _DomainsClient(self)
         self.templates = _TemplatesClient(self)
         self.inboxes = _InboxesClient(self)
+        self.events = _EventsClient(self)
+        self.automations = _AutomationsClient(self)
+        self.segments = _SegmentsClient(self)
+        self.broadcasts = _BroadcastsClient(self)
 
     def metrics(self) -> Dict[str, Any]:
         return self._request("GET", "/metrics")
+
+    def analytics_lifecycle(self) -> Dict[str, Any]:
+        return self._request("GET", "/analytics/lifecycle")
 
     def _request(
         self,
@@ -156,7 +274,7 @@ class BaobabMail:
         req_headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "baobabmail-python/1.0.0",
+            "User-Agent": "baobabmail-python/1.1.0",
         }
         if headers:
             req_headers.update(headers)

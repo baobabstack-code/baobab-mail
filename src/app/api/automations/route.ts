@@ -4,7 +4,7 @@ import { cors, denyIfSendingOnlyKey, resolveRequestAuth } from "@/lib/middleware
 import { query, transaction } from "@/lib/database";
 
 const stepSchema = z.object({
-  step_type: z.enum(["send_email", "delay", "condition"]),
+  step_type: z.enum(["send_email", "delay", "condition", "call_webhook", "ab_split"]),
   config: z.record(z.string(), z.unknown()).default({}),
 });
 
@@ -14,6 +14,7 @@ const createAutomationSchema = z.object({
   status: z.enum(["draft", "active", "paused"]).optional().default("draft"),
   trigger_type: z.enum(["event", "contact_created"]).optional().default("event"),
   trigger_event: z.string().trim().min(1, "Trigger event name is required").max(120),
+  exit_event: z.string().trim().max(120).optional().nullable(),
   audience_id: z.string().uuid().optional().nullable(),
   from_email: z.string().max(255).optional().default(""),
   reply_to: z.string().max(255).optional().nullable(),
@@ -97,9 +98,9 @@ export async function POST(request: NextRequest) {
     const created = await transaction(async (client) => {
       const ins = await client.query(
         `INSERT INTO automations (
-           user_id, name, description, status, trigger_type, trigger_event,
+           user_id, name, description, status, trigger_type, trigger_event, exit_event,
            audience_id, from_email, reply_to, allow_reentry
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
          RETURNING *`,
         [
           auth.userId,
@@ -108,6 +109,7 @@ export async function POST(request: NextRequest) {
           body.status,
           body.trigger_type,
           body.trigger_event,
+          body.exit_event?.trim() || null,
           body.audience_id || null,
           body.from_email.trim(),
           body.reply_to?.trim() || null,

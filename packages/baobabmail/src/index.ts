@@ -30,6 +30,39 @@ export interface CreateTemplateInput {
   text?: string;
 }
 
+export interface TrackEventInput {
+  email: string;
+  event_name: string;
+  properties?: Record<string, unknown>;
+  attributes?: Record<string, unknown>;
+  audience_id?: string | null;
+}
+
+export interface SegmentRuleInput {
+  field: string;
+  operator:
+    | "equals"
+    | "not_equals"
+    | "contains"
+    | "not_contains"
+    | "gt"
+    | "gte"
+    | "lt"
+    | "lte"
+    | "exists"
+    | "not_exists"
+    | "in";
+  value?: string | number | boolean | string[];
+}
+
+export interface CreateSegmentInput {
+  audience_id: string;
+  name: string;
+  description?: string;
+  match_type?: "all" | "any";
+  rules: SegmentRuleInput[];
+}
+
 export interface ApiResponse<T = unknown> {
   success?: boolean;
   data?: T;
@@ -76,6 +109,35 @@ export class BaobabMail {
   readonly inboxes: {
     list: () => Promise<ApiResponse>;
     messages: (params?: { inbox_id?: string; folder?: string; limit?: number }) => Promise<ApiResponse>;
+  };
+
+  readonly events: {
+    track: (input: TrackEventInput) => Promise<ApiResponse>;
+    list: (params?: { event_name?: string; email?: string }) => Promise<ApiResponse>;
+  };
+
+  readonly automations: {
+    list: () => Promise<ApiResponse>;
+    get: (id: string) => Promise<ApiResponse>;
+    create: (input: Record<string, unknown>) => Promise<ApiResponse>;
+    trigger: (id: string, input: { email: string; properties?: Record<string, unknown> }) => Promise<ApiResponse>;
+  };
+
+  readonly segments: {
+    list: (audienceId?: string) => Promise<ApiResponse>;
+    get: (id: string) => Promise<ApiResponse>;
+    create: (input: CreateSegmentInput) => Promise<ApiResponse>;
+  };
+
+  readonly broadcasts: {
+    list: () => Promise<ApiResponse>;
+    create: (input: Record<string, unknown>) => Promise<ApiResponse>;
+    send: (id: string) => Promise<ApiResponse>;
+    selectAbWinner: (id: string, winner?: "A" | "B") => Promise<ApiResponse>;
+  };
+
+  readonly analytics: {
+    lifecycle: () => Promise<ApiResponse>;
   };
 
   readonly metrics: {
@@ -137,6 +199,52 @@ export class BaobabMail {
       },
     };
 
+    this.events = {
+      track: (input) => this.request("/events", { method: "POST", body: JSON.stringify(input) }),
+      list: (params) => {
+        const qs = new URLSearchParams();
+        if (params?.event_name) qs.set("event_name", params.event_name);
+        if (params?.email) qs.set("email", params.email);
+        const suffix = qs.toString() ? `?${qs.toString()}` : "";
+        return this.request(`/events${suffix}`);
+      },
+    };
+
+    this.automations = {
+      list: () => this.request("/automations"),
+      get: (id) => this.request(`/automations/${encodeURIComponent(id)}`),
+      create: (input) => this.request("/automations", { method: "POST", body: JSON.stringify(input) }),
+      trigger: (id, input) =>
+        this.request(`/automations/${encodeURIComponent(id)}/trigger`, {
+          method: "POST",
+          body: JSON.stringify(input),
+        }),
+    };
+
+    this.segments = {
+      list: (audienceId) => {
+        const suffix = audienceId ? `?audience_id=${encodeURIComponent(audienceId)}` : "";
+        return this.request(`/segments${suffix}`);
+      },
+      get: (id) => this.request(`/segments/${encodeURIComponent(id)}`),
+      create: (input) => this.request("/segments", { method: "POST", body: JSON.stringify(input) }),
+    };
+
+    this.broadcasts = {
+      list: () => this.request("/broadcasts"),
+      create: (input) => this.request("/broadcasts", { method: "POST", body: JSON.stringify(input) }),
+      send: (id) => this.request(`/broadcasts/${encodeURIComponent(id)}/send`, { method: "POST" }),
+      selectAbWinner: (id, winner) =>
+        this.request(`/broadcasts/${encodeURIComponent(id)}/ab-winner`, {
+          method: "POST",
+          body: JSON.stringify(winner ? { winner } : {}),
+        }),
+    };
+
+    this.analytics = {
+      lifecycle: () => this.request("/analytics/lifecycle"),
+    };
+
     this.metrics = {
       get: () => this.request("/metrics"),
     };
@@ -150,7 +258,7 @@ export class BaobabMail {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.apiKey}`,
       "Content-Type": "application/json",
-      "User-Agent": "baobabmail-js/1.0.0",
+      "User-Agent": "baobabmail-js/1.1.0",
       ...((init.headers as Record<string, string>) || {}),
     };
 

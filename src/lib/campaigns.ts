@@ -9,6 +9,7 @@ import { assertCanSendEmails, QuotaExceededError } from "./plans";
 import { buildListUnsubscribeHeaders, buildUnsubscribeUrl } from "./unsubscribe";
 import { injectEmailTracking } from "./email-tracking";
 import { filterContactsBySegment, loadSegmentForUser } from "./segments";
+import { recordContactEmailSent } from "./engagement";
 import { site } from "@/config/site";
 
 export class CampaignDispatchError extends Error {
@@ -197,6 +198,7 @@ async function sendBroadcastEmailToContact(params: {
         abVariant,
       ]
     );
+    void recordContactEmailSent(userId, [email]).catch(() => {});
     return true;
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);

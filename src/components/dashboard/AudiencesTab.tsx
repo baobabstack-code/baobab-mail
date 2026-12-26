@@ -126,6 +126,45 @@ export default function AudiencesTab() {
   // CSV Import modal
   const [importOpen, setImportOpen] = useState(false);
 
+  // Automated Sunset Policy modal
+  const [sunsetModalOpen, setSunsetModalOpen] = useState(false);
+  const [savingSunset, setSavingSunset] = useState(false);
+  const [sunsetForm, setSunsetForm] = useState({
+    sunset_enabled: false,
+    sunset_after_days: 90,
+    sunset_min_sends: 3,
+    sunset_action: "tag_inactive" as "tag_inactive" | "unsubscribe",
+  });
+
+  const openSunsetModal = () => {
+    if (!selectedAudience) return;
+    setSunsetForm({
+      sunset_enabled: Boolean(selectedAudience.sunset_enabled),
+      sunset_after_days: Number(selectedAudience.sunset_after_days) || 90,
+      sunset_min_sends: Number(selectedAudience.sunset_min_sends) || 3,
+      sunset_action: selectedAudience.sunset_action === "unsubscribe" ? "unsubscribe" : "tag_inactive",
+    });
+    setSunsetModalOpen(true);
+  };
+
+  const handleSaveSunset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAudience) return;
+    setSavingSunset(true);
+    try {
+      const res = await api.updateAudience(selectedAudience.id, sunsetForm);
+      const updated = (res.data || { ...selectedAudience, ...sunsetForm }) as Audience;
+      setSelectedAudience((prev) => (prev ? { ...prev, ...updated } : prev));
+      setAudiences((list) => list.map((a) => (a.id === selectedAudience.id ? { ...a, ...updated } : a)));
+      setSunsetModalOpen(false);
+      notify.success("Sunset policy saved");
+    } catch (error) {
+      notify.error("Couldn't save sunset policy", errorMessage(error));
+    } finally {
+      setSavingSunset(false);
+    }
+  };
+
   const loadAudiences = useCallback(async () => {
     setLoading(true);
     try {
@@ -434,6 +473,9 @@ export default function AudiencesTab() {
           actions={
             <>
               <ViewToggle mode={contactsView} onChange={setContactsView} />
+              <Button variant="secondary" onClick={openSunsetModal}>
+                Sunset policy{selectedAudience.sunset_enabled ? " (On)" : ""}
+              </Button>
               <Button variant="secondary" onClick={openCreateSegment}>
                 <Filter size={14} /> New segment
               </Button>
@@ -609,6 +651,7 @@ export default function AudiencesTab() {
                   <tr>
                     <th>Email</th>
                     <th>Name</th>
+                    <th>Engagement</th>
                     <th>Attributes</th>
                     <th>Status</th>
                     <th>Subscribed</th>
@@ -618,11 +661,29 @@ export default function AudiencesTab() {
                 <tbody>
                   {contacts.map((c) => {
                     const attrBadges = formatAttributeBadges(c.attributes);
+                    const tier = c.engagement_tier || "new";
+                    const score = typeof c.engagement_score === "number" ? c.engagement_score : 50;
+                    const tierTone =
+                      tier === "engaged"
+                        ? "success"
+                        : tier === "inactive"
+                          ? "danger"
+                          : tier === "cooling"
+                            ? "warning"
+                            : "neutral";
                     return (
                       <tr key={c.id}>
                         <td style={{ fontWeight: 500 }}>{c.email}</td>
                         <td style={{ color: "var(--text-secondary)" }}>
                           {[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}
+                        </td>
+                        <td>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <Badge tone={tierTone}>{tier}</Badge>
+                            <span className="rs-mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                              {score}
+                            </span>
+                          </div>
                         </td>
                         <td>
                           {attrBadges.length > 0 ? (
@@ -859,6 +920,89 @@ export default function AudiencesTab() {
                 </div>
               ))}
             </div>
+          </form>
+        </Modal>
+
+        {/* Automated Sunset Policy Modal */}
+        <Modal
+          open={sunsetModalOpen}
+          onClose={() => !savingSunset && setSunsetModalOpen(false)}
+          title="Automated Sunset Policy"
+          subtitle="Protect sender reputation by automatically tagging or unsubscribing stale, unengaged contacts via the scheduled cron."
+          size="md"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setSunsetModalOpen(false)} disabled={savingSunset}>
+                Cancel
+              </Button>
+              <Button type="submit" form="sunset-policy-form" variant="primary" loading={savingSunset}>
+                Save policy
+              </Button>
+            </>
+          }
+        >
+          <form id="sunset-policy-form" onSubmit={handleSaveSunset} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 600 }}>Enable sunset policy</div>
+                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  Evaluated automatically every 5 minutes by your cron job.
+                </div>
+              </div>
+              <Switch
+                checked={sunsetForm.sunset_enabled}
+                onChange={(checked) => setSunsetForm((f) => ({ ...f, sunset_enabled: checked }))}
+              />
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <Field label="Inactive after (days)" hint="7–365 days since last open/click">
+                <input
+                  type="number"
+                  min={7}
+                  max={365}
+                  className="rs-input"
+                  value={sunsetForm.sunset_after_days}
+                  onChange={(e) =>
+                    setSunsetForm((f) => ({
+                      ...f,
+                      sunset_after_days: Math.max(7, Math.min(365, Number(e.target.value) || 90)),
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="Minimum emails sent" hint="1–100 sends before evaluating">
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  className="rs-input"
+                  value={sunsetForm.sunset_min_sends}
+                  onChange={(e) =>
+                    setSunsetForm((f) => ({
+                      ...f,
+                      sunset_min_sends: Math.max(1, Math.min(100, Number(e.target.value) || 3)),
+                    }))
+                  }
+                />
+              </Field>
+            </div>
+
+            <Field label="Action">
+              <select
+                className="rs-select"
+                value={sunsetForm.sunset_action}
+                onChange={(e) =>
+                  setSunsetForm((f) => ({
+                    ...f,
+                    sunset_action: e.target.value === "unsubscribe" ? "unsubscribe" : "tag_inactive",
+                  }))
+                }
+              >
+                <option value="tag_inactive">Tag as inactive (keep subscribed for re-engagement)</option>
+                <option value="unsubscribe">Auto-unsubscribe inactive contacts</option>
+              </select>
+            </Field>
           </form>
         </Modal>
 

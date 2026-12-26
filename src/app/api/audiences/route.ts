@@ -23,7 +23,10 @@ export async function GET(request: NextRequest) {
     const result = await query(
       `SELECT a.*,
               COUNT(c.id)::int AS contact_count,
-              COUNT(c.id) FILTER (WHERE c.unsubscribed = TRUE)::int AS unsubscribed_count
+              COUNT(c.id) FILTER (WHERE c.unsubscribed = TRUE)::int AS unsubscribed_count,
+              COUNT(c.id) FILTER (WHERE c.engagement_tier = 'engaged')::int AS engaged_count,
+              COUNT(c.id) FILTER (WHERE c.engagement_tier = 'cooling')::int AS cooling_count,
+              COUNT(c.id) FILTER (WHERE c.engagement_tier = 'inactive')::int AS inactive_count
          FROM audiences a
          LEFT JOIN contacts c ON c.audience_id = a.id
         WHERE a.user_id = $1

@@ -7,6 +7,7 @@ import { resolveRequestAuth } from "@/lib/middleware";
 import { timingSafeSecretMatch } from "@/lib/ses-events";
 import { dispatchCampaign, processDueAbTests } from "@/lib/campaigns";
 import { processDueAutomationEnrollments } from "@/lib/automations";
+import { applyAudienceSunsetPolicies } from "@/lib/engagement";
 import { injectEmailTracking } from "@/lib/email-tracking";
 import { site } from "@/config/site";
 
@@ -178,6 +179,11 @@ async function processDueScheduledEmails(scopeUserId?: string) {
     return { processed: 0, emails_sent: 0, delayed: 0, completed: 0, exited: 0, failed: 0 };
   });
 
+  const sunset = await applyAudienceSunsetPolicies(scopeUserId).catch((err) => {
+    console.error("applyAudienceSunsetPolicies error:", err);
+    return { audiences_checked: 0, contacts_sunset: 0, unsubscribed: 0 };
+  });
+
   return {
     processed: dueRes.rows.length,
     sent,
@@ -187,6 +193,7 @@ async function processDueScheduledEmails(scopeUserId?: string) {
     campaigns_failed: campaignsFailed,
     ab_tests: abTests,
     automations,
+    sunset,
   };
 }
 

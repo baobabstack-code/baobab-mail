@@ -30,6 +30,11 @@ const TOP_LEVEL_FIELDS = new Set([
   "last_name",
   "unsubscribed",
   "created_at",
+  "engagement_score",
+  "engagement_tier",
+  "opens_count",
+  "clicks_count",
+  "emails_sent_count",
 ]);
 
 function parseAttributes(raw: unknown): Record<string, unknown> {

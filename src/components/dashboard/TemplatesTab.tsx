@@ -8,11 +8,13 @@ import {
   FileCode2,
   Globe,
   Monitor,
+  Moon,
   Palette,
   Plus,
   RefreshCw,
   Send,
   Smartphone,
+  Sun,
   Layers,
   Trash2,
   Upload,
@@ -34,6 +36,7 @@ import CopyField from "../ui/CopyField";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import BulkImportModal, { type BulkImportSummary } from "../ui/BulkImportModal";
 import ViewToggle, { useViewMode } from "../ui/ViewToggle";
+import VisualEmailBuilder from "../ui/VisualEmailBuilder";
 import { errorMessage, useNotify } from "../ui/toast";
 
 const STARTER_TEMPLATE = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;max-width:540px;margin:0 auto;color:#111113;">
@@ -70,6 +73,8 @@ export default function TemplatesTab({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
+  const [editorMode, setEditorMode] = useState<"code" | "visual">("code");
+  const [previewTheme, setPreviewTheme] = useState<"light" | "dark">("light");
   const [testValues, setTestValues] = useState<Record<string, string>>({
     product_name: "Baobab Mail",
     first_name: "Tariro",
@@ -1073,15 +1078,43 @@ export default function TemplatesTab({
                 />
               </Field>
 
-              <Field label="HTML Content" required>
-                <textarea
-                  className="rs-textarea rs-mono"
-                  rows={11}
-                  value={form.html_content}
-                  onChange={(e) => setForm({ ...form, html_content: e.target.value })}
-                  required
-                />
-              </Field>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <span className="rs-label">Email Content</span>
+                  <div className="rs-segmented">
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={editorMode === "code"}
+                      onClick={() => setEditorMode("code")}
+                    >
+                      <Code2 size={13} /> Code (HTML)
+                    </button>
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={editorMode === "visual"}
+                      onClick={() => setEditorMode("visual")}
+                    >
+                      <Layers size={13} /> Visual Builder
+                    </button>
+                  </div>
+                </div>
+                {editorMode === "visual" ? (
+                  <VisualEmailBuilder
+                    domains={domains}
+                    onChangeHtml={(html) => setForm((f) => ({ ...f, html_content: html }))}
+                  />
+                ) : (
+                  <textarea
+                    className="rs-textarea rs-mono"
+                    rows={11}
+                    value={form.html_content}
+                    onChange={(e) => setForm({ ...form, html_content: e.target.value })}
+                    required
+                  />
+                )}
+              </div>
 
               {detectedVars.length > 0 ? (
                 <div
@@ -1117,32 +1150,54 @@ export default function TemplatesTab({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <span className="rs-label">Live Preview</span>
-                <div className="rs-segmented">
-                  <button
-                    type="button"
-                    className="rs-seg-btn"
-                    aria-pressed={viewport === "desktop"}
-                    onClick={() => setViewport("desktop")}
-                  >
-                    <Monitor size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="rs-seg-btn"
-                    aria-pressed={viewport === "mobile"}
-                    onClick={() => setViewport("mobile")}
-                  >
-                    <Smartphone size={13} />
-                  </button>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <div className="rs-segmented">
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={previewTheme === "light"}
+                      onClick={() => setPreviewTheme("light")}
+                      title="Light mode preview"
+                    >
+                      <Sun size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={previewTheme === "dark"}
+                      onClick={() => setPreviewTheme("dark")}
+                      title="Dark mode preview"
+                    >
+                      <Moon size={13} />
+                    </button>
+                  </div>
+                  <div className="rs-segmented">
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={viewport === "desktop"}
+                      onClick={() => setViewport("desktop")}
+                    >
+                      <Monitor size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="rs-seg-btn"
+                      aria-pressed={viewport === "mobile"}
+                      onClick={() => setViewport("mobile")}
+                    >
+                      <Smartphone size={13} />
+                    </button>
+                  </div>
                 </div>
               </div>
               <div
                 style={{
                   flex: 1,
                   minHeight: 400,
-                  background: "var(--bg-code-inset)",
+                  background: previewTheme === "dark" ? "#09090b" : "var(--bg-code-inset)",
                   border: "1px solid var(--border-subtle)",
                   borderRadius: 10,
                   padding: 16,
@@ -1156,7 +1211,7 @@ export default function TemplatesTab({
                   style={{
                     width: "100%",
                     fontSize: 12,
-                    color: "var(--text-secondary)",
+                    color: previewTheme === "dark" ? "#d4d4d8" : "var(--text-secondary)",
                     paddingBottom: 8,
                     borderBottom: "1px solid var(--border-subtle)",
                   }}
@@ -1171,10 +1226,11 @@ export default function TemplatesTab({
                     width: viewport === "mobile" ? 320 : "100%",
                     flex: 1,
                     minHeight: 340,
-                    background: "#ffffff",
+                    background: previewTheme === "dark" ? "#18181b" : "#ffffff",
                     border: "1px solid var(--border-subtle)",
                     borderRadius: 8,
                     transition: "width 180ms ease",
+                    filter: previewTheme === "dark" ? "invert(0.92) hue-rotate(180deg)" : "none",
                   }}
                 />
               </div>

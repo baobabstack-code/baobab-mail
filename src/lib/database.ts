@@ -193,9 +193,18 @@ export interface Audience {
   name: string;
   contact_count?: number;
   unsubscribed_count?: number;
+  engaged_count?: number;
+  cooling_count?: number;
+  inactive_count?: number;
+  sunset_enabled?: boolean;
+  sunset_after_days?: number;
+  sunset_min_sends?: number;
+  sunset_action?: "tag_inactive" | "unsubscribe";
   created_at: string;
   updated_at: string;
 }
+
+export type EngagementTier = "new" | "engaged" | "cooling" | "inactive";
 
 export interface Contact {
   id: string;
@@ -205,6 +214,14 @@ export interface Contact {
   last_name?: string | null;
   unsubscribed: boolean;
   attributes?: Record<string, unknown>;
+  engagement_score?: number;
+  engagement_tier?: EngagementTier;
+  emails_sent_count?: number;
+  opens_count?: number;
+  clicks_count?: number;
+  last_sent_at?: string | null;
+  last_engaged_at?: string | null;
+  sunset_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -272,6 +289,8 @@ export interface Automation {
   status: "draft" | "active" | "paused";
   trigger_type: "event" | "contact_created";
   trigger_event: string;
+  exit_event?: string | null;
+  goal_converted_count?: number;
   audience_id?: string | null;
   from_email: string;
   reply_to?: string | null;
@@ -283,7 +302,7 @@ export interface Automation {
   updated_at: string;
 }
 
-export type AutomationStepType = "send_email" | "delay" | "condition";
+export type AutomationStepType = "send_email" | "delay" | "condition" | "call_webhook" | "ab_split";
 
 export interface AutomationStep {
   id?: string;
@@ -306,6 +325,8 @@ export interface AutomationEnrollment {
   status: "active" | "completed" | "exited" | "failed";
   next_run_at: string;
   last_error?: string | null;
+  exited_reason?: string | null;
+  converted_at?: string | null;
   created_at: string;
   updated_at: string;
 }

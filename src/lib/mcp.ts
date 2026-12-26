@@ -7,7 +7,7 @@ export const MCP_SUPPORTED_VERSIONS = ["2025-03-26", "2024-11-05"] as const;
 export const MCP_SERVER_INFO = {
   name: "baobab-mail",
   title: `${site.name} MCP Server`,
-  version: "1.0.0",
+  version: "1.1.0",
   websiteUrl: site.url,
 } as const;
 
@@ -379,6 +379,120 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
           description: "Optional domain UUID to scope metrics.",
         },
       },
+    },
+  },
+  {
+    name: "track_event",
+    description:
+      "Track a behavioral contact event (POST /api/events), merge optional custom contact attributes, convert matching goal exit automations, and trigger active event-driven email workflows. Requires Bearer bm_... API key.",
+    requiresAuth: true,
+    annotations: {
+      title: "Track Contact Event",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        email: {
+          type: "string",
+          description: "Contact email address.",
+        },
+        event_name: {
+          type: "string",
+          description: "Event name (e.g. 'user.signed_up' or 'subscription.upgraded').",
+        },
+        properties: {
+          type: "object",
+          description: "Optional event payload properties available in templates as {{variables}}.",
+        },
+        attributes: {
+          type: "object",
+          description: "Optional custom contact attributes to merge onto the contact record.",
+        },
+        audience_id: {
+          type: "string",
+          description: "Optional audience UUID to upsert the contact into.",
+        },
+      },
+      required: ["email", "event_name"],
+    },
+  },
+  {
+    name: "list_automations",
+    description:
+      "List event-triggered email automations and their ordered steps (send_email, delay, condition, call_webhook, ab_split). Requires full-access Bearer API key.",
+    requiresAuth: true,
+    annotations: {
+      title: "List Automations",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {},
+    },
+  },
+  {
+    name: "list_segments",
+    description:
+      "List dynamic rule-based contact segments with live matched contact counts. Requires full-access Bearer API key.",
+    requiresAuth: true,
+    annotations: {
+      title: "List Dynamic Segments",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        audience_id: {
+          type: "string",
+          description: "Optional audience UUID to filter segments.",
+        },
+      },
+    },
+  },
+  {
+    name: "create_segment",
+    description:
+      "Create a dynamic rule-based contact segment inside an audience (supports attributes, engagement_score, engagement_tier, and top-level fields). Requires full-access Bearer API key.",
+    requiresAuth: true,
+    annotations: {
+      title: "Create Dynamic Segment",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        audience_id: {
+          type: "string",
+          description: "Audience UUID that owns the segment.",
+        },
+        name: {
+          type: "string",
+          description: "Human-readable segment name.",
+        },
+        match_type: {
+          type: "string",
+          enum: ["all", "any"],
+          description: "Match all rules (AND) or any rule (OR). Defaults to 'all'.",
+        },
+        rules: {
+          type: "array",
+          description: "Array of { field, operator, value } segment rules.",
+        },
+      },
+      required: ["audience_id", "name", "rules"],
     },
   },
 ];
