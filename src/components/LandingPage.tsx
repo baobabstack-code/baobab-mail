@@ -699,7 +699,7 @@ export default function LandingPage() {
             Try the Visual Builder, Automations &amp; DNS Checker live
           </h2>
           <p style={{ margin: "12px 0 0", color: "var(--text-secondary)", fontSize: 15.5 }}>
-            Explore responsive email blocks, event-triggered workflow flows, and real live SPF/DKIM/DMARC/MX lookups right here — no account needed.
+            Explore responsive email blocks, event-triggered workflows, and real live SPF/DKIM/DMARC/MX lookups right here — no account needed.
           </p>
         </div>
         <HomeLiveSandbox />
