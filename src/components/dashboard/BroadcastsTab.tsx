@@ -20,9 +20,9 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { Audience, Broadcast } from "@/lib/database";
+import type { Audience, Broadcast, BroadcastAbConfig, Segment } from "@/lib/database";
 import { PageHeader } from "../ui/Layout";
-import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Tooltip } from "../ui/primitives";
+import { Alert, Badge, Button, EmptyState, Field, Modal, Spinner, Switch, Tooltip } from "../ui/primitives";
 import StatusBadge from "../ui/StatusBadge";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ViewToggle, { useViewMode } from "../ui/ViewToggle";
@@ -36,6 +36,12 @@ interface CampaignRow extends Broadcast {
   clicked_count?: number;
   bounced_count?: number;
   complained_count?: number;
+  variant_a_sent?: number;
+  variant_a_opened?: number;
+  variant_a_clicked?: number;
+  variant_b_sent?: number;
+  variant_b_opened?: number;
+  variant_b_clicked?: number;
 }
 
 const DEFAULT_HTML = `<!doctype html>
@@ -82,12 +88,13 @@ export default function BroadcastsTab() {
   const [viewMode, setViewMode] = useViewMode("broadcasts");
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [audiences, setAudiences] = useState<Audience[]>([]);
+  const [segments, setSegments] = useState<Segment[]>([]);
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [verifiedDomain, setVerifiedDomain] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
-  const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "scheduled" | "sent">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "scheduled" | "testing" | "sent">("all");
   const [searchQuery, setSearchQuery] = useState("");
 
   const [editorOpen, setEditorOpen] = useState(false);
@@ -98,6 +105,7 @@ export default function BroadcastsTab() {
   const [form, setForm] = useState({
     name: "",
     audience_id: "",
+    segment_id: "",
     from_email: "",
     reply_to: "",
     subject: "",
@@ -105,12 +113,19 @@ export default function BroadcastsTab() {
     html_content: DEFAULT_HTML,
     text_content: "",
     scheduled_at: "",
+    ab_test_enabled: false,
+    variant_b_subject: "",
+    variant_b_html_content: "",
+    test_percent: 20,
+    winner_metric: "open_rate" as "open_rate" | "click_rate",
+    wait_hours: 4,
   });
 
   const [testEmail, setTestEmail] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
 
   const [analyticsCampaign, setAnalyticsCampaign] = useState<CampaignRow | null>(null);
+  const [sendingWinner, setSendingWinner] = useState(false);
   const [toSend, setToSend] = useState<CampaignRow | null>(null);
   const [sending, setSending] = useState(false);
   const [toDelete, setToDelete] = useState<CampaignRow | null>(null);
@@ -119,14 +134,16 @@ export default function BroadcastsTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [bRes, aRes, dRes, tRes] = await Promise.all([
+      const [bRes, aRes, sRes, dRes, tRes] = await Promise.all([
         api.getBroadcasts(),
         api.getAudiences(),
+        api.getSegments().catch(() => ({ data: [] })),
         api.getDomains(),
         api.getTemplates().catch(() => ({ data: [] })),
       ]);
       setCampaigns(bRes.data || []);
       setAudiences(aRes.data || []);
+      setSegments(Array.isArray(sRes?.data) ? sRes.data : []);
       setTemplates(Array.isArray(tRes?.data) ? tRes.data : []);
       const verified = (dRes.data?.domains || []).find(
         (d: { status: string; domain: string }) => d.status === "verified"
@@ -175,6 +192,7 @@ export default function BroadcastsTab() {
     setForm({
       name: "",
       audience_id: audiences[0]?.id ?? "",
+      segment_id: "",
       from_email: verifiedDomain ? `updates@${verifiedDomain}` : "",
       reply_to: "",
       subject: "",
@@ -182,6 +200,12 @@ export default function BroadcastsTab() {
       html_content: DEFAULT_HTML,
       text_content: "",
       scheduled_at: "",
+      ab_test_enabled: false,
+      variant_b_subject: "",
+      variant_b_html_content: "",
+      test_percent: 20,
+      winner_metric: "open_rate",
+      wait_hours: 4,
     });
     api
       .getTemplates()
@@ -191,12 +215,14 @@ export default function BroadcastsTab() {
   };
 
   const openEdit = (c: CampaignRow) => {
+    const ab = (c.ab_config || null) as BroadcastAbConfig | null;
     setEditingId(c.id);
-    setEditingReadOnly(c.status === "sent" || c.status === "sending");
+    setEditingReadOnly(c.status === "sent" || c.status === "sending" || c.status === "testing");
     setSelectedTemplateId("");
     setForm({
       name: c.name,
       audience_id: c.audience_id || "",
+      segment_id: c.segment_id || "",
       from_email: c.from_email || "",
       reply_to: c.reply_to || "",
       subject: c.subject || "",
@@ -204,6 +230,12 @@ export default function BroadcastsTab() {
       html_content: c.html_content || DEFAULT_HTML,
       text_content: c.text_content || "",
       scheduled_at: toLocalDateTimeInput(c.scheduled_at),
+      ab_test_enabled: Boolean(c.ab_test_enabled),
+      variant_b_subject: ab?.variant_b_subject || "",
+      variant_b_html_content: ab?.variant_b_html_content || "",
+      test_percent: ab?.test_percent || 20,
+      winner_metric: ab?.winner_metric || "open_rate",
+      wait_hours: ab?.wait_hours || 4,
     });
     api
       .getTemplates()
@@ -217,6 +249,7 @@ export default function BroadcastsTab() {
       await api.createBroadcast({
         name: `${c.name} (Copy)`,
         audience_id: c.audience_id || null,
+        segment_id: c.segment_id || null,
         from_email: c.from_email || "",
         reply_to: c.reply_to || null,
         subject: c.subject || "",
@@ -224,6 +257,8 @@ export default function BroadcastsTab() {
         html_content: c.html_content || DEFAULT_HTML,
         text_content: c.text_content || "",
         scheduled_at: null,
+        ab_test_enabled: Boolean(c.ab_test_enabled),
+        ab_config: c.ab_test_enabled ? c.ab_config || null : null,
       });
       notify.success("Campaign duplicated", "Opened as a new draft.");
       load();
@@ -235,9 +270,11 @@ export default function BroadcastsTab() {
   const saveCurrentForm = async (): Promise<string | null> => {
     if (!form.name.trim()) return null;
     const scheduledIso = form.scheduled_at ? new Date(form.scheduled_at).toISOString() : null;
+    const abEnabled = form.ab_test_enabled && Boolean(form.variant_b_subject.trim());
     const payload = {
       name: form.name.trim(),
       audience_id: form.audience_id || null,
+      segment_id: form.segment_id || null,
       from_email: form.from_email.trim(),
       reply_to: form.reply_to.trim() || null,
       subject: form.subject,
@@ -246,6 +283,16 @@ export default function BroadcastsTab() {
       text_content: form.text_content,
       scheduled_at: scheduledIso,
       status: scheduledIso ? "scheduled" : "draft",
+      ab_test_enabled: abEnabled,
+      ab_config: abEnabled
+        ? {
+            variant_b_subject: form.variant_b_subject.trim(),
+            variant_b_html_content: form.variant_b_html_content.trim() || null,
+            test_percent: Math.min(50, Math.max(10, Number(form.test_percent) || 20)),
+            winner_metric: form.winner_metric,
+            wait_hours: Math.min(72, Math.max(1, Number(form.wait_hours) || 4)),
+          }
+        : null,
     };
     if (editingId) {
       await api.updateBroadcast(editingId, payload);
@@ -311,16 +358,40 @@ export default function BroadcastsTab() {
     setSending(true);
     try {
       const res = await api.sendBroadcast(toSend.id);
-      notify.success(
-        "Campaign launched!",
-        `Sent to ${res.sent_count} contact(s)${res.failed_count ? `, ${res.failed_count} failed` : ""}.`
-      );
+      if (res.ab_testing) {
+        notify.success(
+          "A/B test launched!",
+          `Sent sample to ${res.sent_count} contact(s). Winner will deploy automatically after the wait window.`
+        );
+      } else {
+        notify.success(
+          "Campaign launched!",
+          `Sent to ${res.sent_count} contact(s)${res.failed_count ? `, ${res.failed_count} failed` : ""}.`
+        );
+      }
       setToSend(null);
       load();
     } catch (error) {
       notify.error("Failed to launch campaign", errorMessage(error));
     } finally {
       setSending(false);
+    }
+  };
+
+  const handlePickAbWinner = async (campaignId: string, winner?: "A" | "B") => {
+    setSendingWinner(true);
+    try {
+      const res = await api.selectAbWinner(campaignId, winner);
+      notify.success(
+        `Winner Variant ${res.winner} sent!`,
+        `Delivered to ${res.sent_count} remaining recipient(s).`
+      );
+      setAnalyticsCampaign(null);
+      load();
+    } catch (error) {
+      notify.error("Could not finalize A/B test", errorMessage(error));
+    } finally {
+      setSendingWinner(false);
     }
   };
 
@@ -436,6 +507,7 @@ export default function BroadcastsTab() {
                 ["all", `All (${kpis.total})`],
                 ["draft", `Draft (${kpis.drafts})`],
                 ["scheduled", `Scheduled (${kpis.scheduled})`],
+                ["testing", `Testing (${campaigns.filter((c) => c.status === "testing").length})`],
                 ["sent", `Sent (${kpis.sentCount})`],
               ] as const
             ).map(([key, label]) => (
@@ -743,7 +815,7 @@ export default function BroadcastsTab() {
                   className="rs-select"
                   value={form.audience_id}
                   disabled={editingReadOnly}
-                  onChange={(e) => setForm((f) => ({ ...f, audience_id: e.target.value }))}
+                  onChange={(e) => setForm((f) => ({ ...f, audience_id: e.target.value, segment_id: "" }))}
                 >
                   <option value="">Select an audience…</option>
                   {audiences.map((a) => (
@@ -754,6 +826,29 @@ export default function BroadcastsTab() {
                 </select>
               </Field>
             </div>
+
+            {form.audience_id ? (
+              <Field
+                label="Segment (optional)"
+                hint="Target only contacts matching a dynamic rule segment inside this audience."
+              >
+                <select
+                  className="rs-select"
+                  value={form.segment_id}
+                  disabled={editingReadOnly}
+                  onChange={(e) => setForm((f) => ({ ...f, segment_id: e.target.value }))}
+                >
+                  <option value="">All active contacts in audience</option>
+                  {segments
+                    .filter((s) => s.audience_id === form.audience_id)
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({typeof s.matched_count === "number" ? `${s.matched_count} matched` : `${s.rules?.length ?? 0} rules`})
+                      </option>
+                    ))}
+                </select>
+              </Field>
+            ) : null}
 
             {!editingReadOnly && templates.length > 0 ? (
               <TemplatePickerSelect
@@ -830,9 +925,120 @@ export default function BroadcastsTab() {
               </Field>
             </div>
 
+            {/* A/B Test Configuration */}
+            <div
+              style={{
+                border: "1px solid var(--border-default)",
+                borderRadius: 10,
+                padding: "11px 13px",
+                background: "var(--bg-subtle)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
+                    A/B Test (Variant A vs. Variant B)
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                    Split a sample audience, measure opens or clicks, and auto-send the winner to the remainder.
+                  </div>
+                </div>
+                <Switch
+                  checked={form.ab_test_enabled}
+                  onChange={(checked) => {
+                    if (!editingReadOnly) {
+                      setForm((f) => ({ ...f, ab_test_enabled: checked }));
+                    }
+                  }}
+                />
+              </div>
+
+              {form.ab_test_enabled ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 6, borderTop: "1px solid var(--border-subtle)" }}>
+                  <Field label="Variant B subject line" required>
+                    <input
+                      className="rs-input"
+                      placeholder="Try an alternate subject line to test…"
+                      value={form.variant_b_subject}
+                      disabled={editingReadOnly}
+                      onChange={(e) => setForm((f) => ({ ...f, variant_b_subject: e.target.value }))}
+                    />
+                  </Field>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+                    <Field label="Test sample %" hint="10–50%">
+                      <input
+                        type="number"
+                        min={10}
+                        max={50}
+                        className="rs-input"
+                        value={form.test_percent}
+                        disabled={editingReadOnly}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            test_percent: Math.max(10, Math.min(50, Number(e.target.value) || 20)),
+                          }))
+                        }
+                      />
+                    </Field>
+                    <Field label="Winner metric">
+                      <select
+                        className="rs-select"
+                        value={form.winner_metric}
+                        disabled={editingReadOnly}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            winner_metric: e.target.value === "click_rate" ? "click_rate" : "open_rate",
+                          }))
+                        }
+                      >
+                        <option value="open_rate">Open rate</option>
+                        <option value="click_rate">Click rate</option>
+                      </select>
+                    </Field>
+                    <Field label="Wait (hours)" hint="1–72h">
+                      <input
+                        type="number"
+                        min={1}
+                        max={72}
+                        className="rs-input"
+                        value={form.wait_hours}
+                        disabled={editingReadOnly}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            wait_hours: Math.max(1, Math.min(72, Number(e.target.value) || 4)),
+                          }))
+                        }
+                      />
+                    </Field>
+                  </div>
+
+                  <Field
+                    label="Variant B HTML body (optional)"
+                    hint="Leave blank to reuse Variant A HTML and test only the subject line."
+                  >
+                    <textarea
+                      className="rs-textarea rs-mono"
+                      rows={4}
+                      placeholder="Optional alternate HTML for Variant B…"
+                      value={form.variant_b_html_content}
+                      disabled={editingReadOnly}
+                      onChange={(e) => setForm((f) => ({ ...f, variant_b_html_content: e.target.value }))}
+                    />
+                  </Field>
+                </div>
+              ) : null}
+            </div>
+
             <Field
               label="HTML body"
-              hint="Supports {{first_name}}, {{last_name}}, {{email}}, and {{unsubscribe_url}}."
+              hint="Supports {{first_name}}, {{last_name}}, {{email}}, custom contact attributes as {{variable}}, and {{unsubscribe_url}}."
             >
               <textarea
                 className="rs-textarea rs-mono"
@@ -985,6 +1191,124 @@ export default function BroadcastsTab() {
               <Alert intent="info">
                 Enable Open &amp; Click Tracking on your sending domain under <strong>Domains</strong> to capture live open and click rates on every campaign.
               </Alert>
+
+              {analyticsCampaign.ab_test_enabled ? (() => {
+                const abCfg = (analyticsCampaign.ab_config || null) as BroadcastAbConfig | null;
+                const aSent = Number(analyticsCampaign.variant_a_sent) || 0;
+                const aOpened = Number(analyticsCampaign.variant_a_opened) || 0;
+                const aClicked = Number(analyticsCampaign.variant_a_clicked) || 0;
+                const bSent = Number(analyticsCampaign.variant_b_sent) || 0;
+                const bOpened = Number(analyticsCampaign.variant_b_opened) || 0;
+                const bClicked = Number(analyticsCampaign.variant_b_clicked) || 0;
+                const winner = abCfg?.winner_variant ?? null;
+                const metric = abCfg?.winner_metric || "open_rate";
+                const samplePct = abCfg?.test_percent || 20;
+
+                return (
+                  <div
+                    style={{
+                      border: "1px solid var(--border-default)",
+                      borderRadius: 10,
+                      padding: 12,
+                      background: "var(--bg-subtle)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 600 }}>A/B Test Scorecard</div>
+                        <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                          {samplePct}% test sample · Winner by {metric === "click_rate" ? "click rate" : "open rate"}
+                        </div>
+                      </div>
+                      {winner ? (
+                        <Badge tone="success">Winner: Variant {winner}</Badge>
+                      ) : analyticsCampaign.status === "testing" ? (
+                        <Badge tone="info">Testing in progress</Badge>
+                      ) : null}
+                    </div>
+
+                    <div style={{ overflowX: "auto" }}>
+                      <table className="rs-table" style={{ fontSize: 12.5 }}>
+                        <thead>
+                          <tr>
+                            <th>Variant</th>
+                            <th>Subject</th>
+                            <th style={{ textAlign: "right" }}>Sent</th>
+                            <th style={{ textAlign: "right" }}>Opened</th>
+                            <th style={{ textAlign: "right" }}>Open %</th>
+                            <th style={{ textAlign: "right" }}>Clicked</th>
+                            <th style={{ textAlign: "right" }}>Click %</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td>
+                              <strong>A</strong>{" "}
+                              {winner === "A" ? <Badge tone="success">Winner</Badge> : null}
+                            </td>
+                            <td style={{ maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {analyticsCampaign.subject || "—"}
+                            </td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{aSent}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{aOpened}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{pct(aOpened, aSent)}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{aClicked}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{pct(aClicked, aSent)}</td>
+                          </tr>
+                          <tr>
+                            <td>
+                              <strong>B</strong>{" "}
+                              {winner === "B" ? <Badge tone="success">Winner</Badge> : null}
+                            </td>
+                            <td style={{ maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {abCfg?.variant_b_subject || "—"}
+                            </td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{bSent}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{bOpened}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{pct(bOpened, bSent)}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{bClicked}</td>
+                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{pct(bClicked, bSent)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {analyticsCampaign.status === "testing" ? (
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 4 }}>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          loading={sendingWinner}
+                          disabled={sendingWinner}
+                          onClick={() => handlePickAbWinner(analyticsCampaign.id)}
+                        >
+                          Auto-pick leader &amp; send
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={sendingWinner}
+                          onClick={() => handlePickAbWinner(analyticsCampaign.id, "A")}
+                        >
+                          Send Variant A
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={sendingWinner}
+                          onClick={() => handlePickAbWinner(analyticsCampaign.id, "B")}
+                        >
+                          Send Variant B
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })() : null}
+
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {bars.map((b) => (
                   <div key={b.label} style={{ display: "flex", flexDirection: "column", gap: 5 }}>

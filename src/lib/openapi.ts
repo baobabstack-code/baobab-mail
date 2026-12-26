@@ -2145,6 +2145,104 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           },
         },
       },
+      "/api/events": {
+        get: {
+          tags: ["Automations"],
+          summary: "List recent behavioral contact events",
+          responses: { "200": okResponse("Contact events list", { type: "object" }) },
+        },
+        post: {
+          tags: ["Automations"],
+          summary: "Track a contact event and trigger matching active automations",
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              required: ["email", "event_name"],
+              properties: {
+                email: { type: "string", format: "email" },
+                event_name: { type: "string", example: "user.signed_up" },
+                properties: { type: "object" },
+                attributes: { type: "object" },
+                audience_id: { type: "string", format: "uuid" },
+              },
+            }),
+          },
+          responses: { "201": okResponse("Event recorded and enrolled", { type: "object" }) },
+        },
+      },
+      "/api/automations": {
+        get: {
+          tags: ["Automations"],
+          summary: "List automations and their ordered steps",
+          responses: { "200": okResponse("Automations list", { type: "object" }) },
+        },
+        post: {
+          tags: ["Automations"],
+          summary: "Create an event-triggered email automation with ordered steps",
+          responses: { "201": okResponse("Automation created", { type: "object" }) },
+        },
+      },
+      "/api/automations/{id}": {
+        get: {
+          tags: ["Automations"],
+          summary: "Get an automation, its steps, and recent enrollments",
+          responses: { "200": okResponse("Automation details", { type: "object" }) },
+        },
+        patch: {
+          tags: ["Automations"],
+          summary: "Update automation settings, status, or step pipeline",
+          responses: { "200": okResponse("Automation updated", { type: "object" }) },
+        },
+        delete: {
+          tags: ["Automations"],
+          summary: "Delete an automation and its enrollments",
+          responses: { "200": okResponse("Automation deleted", { type: "object" }) },
+        },
+      },
+      "/api/automations/{id}/trigger": {
+        post: {
+          tags: ["Automations"],
+          summary: "Manually enroll and trigger an automation for a test email",
+          responses: { "200": okResponse("Automation triggered", { type: "object" }) },
+        },
+      },
+      "/api/segments": {
+        get: {
+          tags: ["Audiences"],
+          summary: "List dynamic contact segments with live matched counts",
+          responses: { "200": okResponse("Segments list", { type: "object" }) },
+        },
+        post: {
+          tags: ["Audiences"],
+          summary: "Create a dynamic rule-based contact segment",
+          responses: { "201": okResponse("Segment created", { type: "object" }) },
+        },
+      },
+      "/api/segments/{id}": {
+        get: {
+          tags: ["Audiences"],
+          summary: "Get a segment and preview up to 100 matching contacts",
+          responses: { "200": okResponse("Segment details", { type: "object" }) },
+        },
+        patch: {
+          tags: ["Audiences"],
+          summary: "Update a segment's rules or match type",
+          responses: { "200": okResponse("Segment updated", { type: "object" }) },
+        },
+        delete: {
+          tags: ["Audiences"],
+          summary: "Delete a segment",
+          responses: { "200": okResponse("Segment deleted", { type: "object" }) },
+        },
+      },
+      "/api/broadcasts/{id}/ab-winner": {
+        post: {
+          tags: ["Broadcasts"],
+          summary: "Pick the winning A/B test variant and send to remaining holdout recipients",
+          responses: { "200": okResponse("A/B test completed", { type: "object" }) },
+        },
+      },
     },
   };
 }

@@ -3,12 +3,14 @@ import { z } from "zod";
 import { resolveRequestAuth, cors, denyIfSendingOnlyKey } from "@/lib/middleware";
 import { query } from "@/lib/database";
 import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
+import { triggerContactCreatedAutomations } from "@/lib/automations";
 
 const createContactSchema = z.object({
   email: z.string().email("Invalid email address"),
   first_name: z.string().max(255).optional().nullable(),
   last_name: z.string().max(255).optional().nullable(),
   unsubscribed: z.boolean().optional().default(false),
+  attributes: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function OPTIONS() {
@@ -80,17 +82,26 @@ export async function POST(
 
     const body = createContactSchema.parse(await request.json());
     const email = body.email.trim().toLowerCase();
+    const attrs = body.attributes && typeof body.attributes === "object" ? body.attributes : {};
 
     const result = await query(
-      `INSERT INTO contacts (audience_id, email, first_name, last_name, unsubscribed)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO contacts (audience_id, email, first_name, last_name, unsubscribed, attributes)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb)
        ON CONFLICT (audience_id, email)
        DO UPDATE SET
          first_name = COALESCE(EXCLUDED.first_name, contacts.first_name),
          last_name = COALESCE(EXCLUDED.last_name, contacts.last_name),
-         unsubscribed = EXCLUDED.unsubscribed
+         unsubscribed = EXCLUDED.unsubscribed,
+         attributes = COALESCE(contacts.attributes, '{}'::jsonb) || EXCLUDED.attributes
        RETURNING *`,
-      [id, email, body.first_name?.trim() || null, body.last_name?.trim() || null, body.unsubscribed]
+      [
+        id,
+        email,
+        body.first_name?.trim() || null,
+        body.last_name?.trim() || null,
+        body.unsubscribed,
+        JSON.stringify(attrs),
+      ]
     );
 
     const contact = result.rows[0];
@@ -101,6 +112,16 @@ export async function POST(
       first_name: contact.first_name,
       last_name: contact.last_name,
       unsubscribed: contact.unsubscribed,
+      attributes: contact.attributes || {},
+    }).catch(() => {});
+
+    triggerContactCreatedAutomations(auth.userId, {
+      id: contact.id,
+      audience_id: id,
+      email: contact.email,
+      first_name: contact.first_name,
+      last_name: contact.last_name,
+      attributes: contact.attributes || {},
     }).catch(() => {});
 
     return cors(NextResponse.json({ object: "contact", id: contact.id, data: contact }, { status: 201 }));

@@ -248,6 +248,13 @@ class ApiClient {
     });
   }
 
+  async selectAbWinner(id: string, winner?: "A" | "B") {
+    return this.request(`/broadcasts/${id}/ab-winner`, {
+      method: "POST",
+      body: JSON.stringify(winner ? { winner } : {}),
+    });
+  }
+
   // Templates
   async getTemplates() {
     return this.request("/templates");
@@ -288,7 +295,13 @@ class ApiClient {
 
   async addContact(
     audienceId: string,
-    data: { email: string; first_name?: string; last_name?: string; unsubscribed?: boolean }
+    data: {
+      email: string;
+      first_name?: string;
+      last_name?: string;
+      unsubscribed?: boolean;
+      attributes?: Record<string, unknown>;
+    }
   ) {
     return this.request(`/audiences/${audienceId}/contacts`, {
       method: "POST",
@@ -299,7 +312,12 @@ class ApiClient {
   async updateContact(
     audienceId: string,
     contactId: string,
-    data: { first_name?: string; last_name?: string; unsubscribed?: boolean }
+    data: {
+      first_name?: string;
+      last_name?: string;
+      unsubscribed?: boolean;
+      attributes?: Record<string, unknown>;
+    }
   ) {
     return this.request(`/audiences/${audienceId}/contacts/${contactId}`, {
       method: "PATCH",
@@ -313,11 +331,85 @@ class ApiClient {
 
   async importContacts(
     audienceId: string,
-    contacts: Array<{ email: string; first_name?: string; last_name?: string; unsubscribed?: boolean }>
+    contacts: Array<{
+      email: string;
+      first_name?: string;
+      last_name?: string;
+      unsubscribed?: boolean;
+      attributes?: Record<string, unknown>;
+    }>
   ) {
     return this.request(`/audiences/${audienceId}/contacts/import`, {
       method: "POST",
       body: JSON.stringify({ contacts }),
+    });
+  }
+
+  // Dynamic Segments
+  async getSegments(audienceId?: string) {
+    const qs = audienceId ? `?audience_id=${encodeURIComponent(audienceId)}` : "";
+    return this.request(`/segments${qs}`);
+  }
+
+  async getSegment(id: string) {
+    return this.request(`/segments/${id}`);
+  }
+
+  async createSegment(data: Record<string, unknown>) {
+    return this.request("/segments", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async updateSegment(id: string, data: Record<string, unknown>) {
+    return this.request(`/segments/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteSegment(id: string) {
+    return this.request(`/segments/${id}`, { method: "DELETE" });
+  }
+
+  // Events & Automations
+  async getEvents(params: { event_name?: string; email?: string } = {}) {
+    const sp = new URLSearchParams();
+    if (params.event_name) sp.set("event_name", params.event_name);
+    if (params.email) sp.set("email", params.email);
+    const qs = sp.toString();
+    return this.request(`/events${qs ? `?${qs}` : ""}`);
+  }
+
+  async trackEvent(data: {
+    email: string;
+    event_name: string;
+    properties?: Record<string, unknown>;
+    attributes?: Record<string, unknown>;
+    audience_id?: string | null;
+  }) {
+    return this.request("/events", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async getAutomations() {
+    return this.request("/automations");
+  }
+
+  async getAutomation(id: string) {
+    return this.request(`/automations/${id}`);
+  }
+
+  async createAutomation(data: Record<string, unknown>) {
+    return this.request("/automations", { method: "POST", body: JSON.stringify(data) });
+  }
+
+  async updateAutomation(id: string, data: Record<string, unknown>) {
+    return this.request(`/automations/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+  }
+
+  async deleteAutomation(id: string) {
+    return this.request(`/automations/${id}`, { method: "DELETE" });
+  }
+
+  async triggerAutomation(id: string, data: { email: string; properties?: Record<string, unknown> }) {
+    return this.request(`/automations/${id}/trigger`, {
+      method: "POST",
+      body: JSON.stringify(data),
     });
   }
 

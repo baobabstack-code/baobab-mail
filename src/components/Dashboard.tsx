@@ -10,6 +10,7 @@ import {
   CreditCard,
   ExternalLink,
   FileCode2,
+  GitBranch,
   Globe,
   Inbox,
   KeyRound,
@@ -43,6 +44,7 @@ import EmailLogsTab from "./EmailLogsTab";
 import OverviewTab from "./dashboard/OverviewTab";
 import InboxesTab from "./dashboard/InboxesTab";
 import BroadcastsTab from "./dashboard/BroadcastsTab";
+import AutomationsTab from "./dashboard/AutomationsTab";
 import TemplatesTab from "./dashboard/TemplatesTab";
 import AudiencesTab from "./dashboard/AudiencesTab";
 import SuppressionsTab from "./dashboard/SuppressionsTab";
@@ -61,6 +63,7 @@ type NavKey =
   | "emails"
   | "inboxes"
   | "broadcasts"
+  | "automations"
   | "templates"
   | "audiences"
   | "domains"
@@ -103,8 +106,14 @@ const NAV_ITEMS: Array<{
   {
     key: "broadcasts",
     label: "Campaigns",
-    tip: "Design, schedule & track email campaigns",
+    tip: "Design, schedule, A/B test & track email campaigns",
     icon: <Radio size={16} />,
+  },
+  {
+    key: "automations",
+    label: "Automations",
+    tip: "Event-triggered drip sequences, wait delays & conditions",
+    icon: <GitBranch size={16} />,
   },
   {
     key: "templates",
@@ -914,6 +923,7 @@ export default function Dashboard() {
             />
           )}
           {active === "broadcasts" && <BroadcastsTab />}
+          {active === "automations" && <AutomationsTab />}
           {active === "templates" && <TemplatesTab onUseTemplate={handleUseTemplate} />}
           {active === "audiences" && <AudiencesTab />}
           {active === "domains" && <DomainsTab provider={provider} />}

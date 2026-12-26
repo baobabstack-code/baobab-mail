@@ -27,6 +27,22 @@ export interface ReleaseEntry {
 export const RELEASES: ReleaseEntry[] = [
   // ── SHIPPED RELEASES ("What's New") ──────────────────────────────────────────
   {
+    id: "v2.7.0-automations-segments-ab",
+    version: "v2.7.0",
+    date: "December 26, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "Lifecycle & Growth",
+    title: "Event-Triggered Automations, Dynamic Segments & Broadcast A/B Testing",
+    summary:
+      "Run multi-step drip workflows, segment audiences with custom JSON attributes, and A/B test campaign subject lines and content directly on your existing stack.",
+    highlights: [
+      "Event-triggered Automations with POST /api/events, ordered send_email, delay, and condition steps, duplicate re-entry guards, and automatic cron processing.",
+      "Custom contact JSON attributes merged into template variables plus Dynamic Segments with rule evaluation across email, names, and nested attributes.",
+      "Broadcast A/B Testing with random sample splits, Variant A vs. B analytics scorecards, automatic holdout winner selection via cron, and manual Send Winner Now controls.",
+    ],
+  },
+  {
     id: "v2.6.0-tour-whats-new",
     version: "v2.6.0",
     date: "December 10, 2026",

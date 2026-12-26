@@ -204,6 +204,108 @@ export interface Contact {
   first_name?: string | null;
   last_name?: string | null;
   unsubscribed: boolean;
+  attributes?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export type SegmentOperator =
+  | "equals"
+  | "not_equals"
+  | "contains"
+  | "not_contains"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "exists"
+  | "not_exists"
+  | "in";
+
+export interface SegmentRule {
+  field: string;
+  operator: SegmentOperator;
+  value?: string | number | boolean | string[];
+}
+
+export interface Segment {
+  id: string;
+  user_id: string;
+  audience_id: string;
+  name: string;
+  description?: string | null;
+  match_type: "all" | "any";
+  rules: SegmentRule[];
+  matched_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BroadcastAbConfig {
+  variant_b_subject: string;
+  variant_b_html_content?: string | null;
+  variant_b_text_content?: string | null;
+  test_percent: number; // 10..50
+  winner_metric: "open_rate" | "click_rate";
+  wait_hours: number; // 1..72
+  phase?: "draft" | "testing" | "completed";
+  sample_size?: number;
+  test_sent_at?: string | null;
+  winner_variant?: "A" | "B" | null;
+  winner_selected_at?: string | null;
+}
+
+export interface ContactEvent {
+  id: string;
+  user_id: string;
+  email: string;
+  event_name: string;
+  properties: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface Automation {
+  id: string;
+  user_id: string;
+  name: string;
+  description?: string | null;
+  status: "draft" | "active" | "paused";
+  trigger_type: "event" | "contact_created";
+  trigger_event: string;
+  audience_id?: string | null;
+  from_email: string;
+  reply_to?: string | null;
+  allow_reentry: boolean;
+  enrolled_count: number;
+  completed_count: number;
+  steps?: AutomationStep[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type AutomationStepType = "send_email" | "delay" | "condition";
+
+export interface AutomationStep {
+  id?: string;
+  automation_id?: string;
+  step_order: number;
+  step_type: AutomationStepType;
+  config: Record<string, unknown>;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AutomationEnrollment {
+  id: string;
+  user_id: string;
+  automation_id: string;
+  email: string;
+  contact_id?: string | null;
+  context_data: Record<string, unknown>;
+  current_step_order: number;
+  status: "active" | "completed" | "exited" | "failed";
+  next_run_at: string;
+  last_error?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -238,6 +340,8 @@ export interface Broadcast {
   user_id: string;
   audience_id: string | null;
   audience_name?: string | null;
+  segment_id?: string | null;
+  segment_name?: string | null;
   domain_id?: string | null;
   name: string;
   from_email: string;
@@ -246,7 +350,9 @@ export interface Broadcast {
   preview_text?: string | null;
   html_content: string;
   text_content?: string | null;
-  status: "draft" | "scheduled" | "sending" | "sent" | "failed";
+  status: "draft" | "scheduled" | "testing" | "sending" | "sent" | "failed";
+  ab_test_enabled?: boolean;
+  ab_config?: BroadcastAbConfig | null;
   scheduled_at?: string | null;
   sent_at?: string | null;
   total_recipients: number;

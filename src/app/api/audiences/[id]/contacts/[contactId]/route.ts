@@ -8,6 +8,7 @@ const updateContactSchema = z.object({
   first_name: z.string().max(255).optional().nullable(),
   last_name: z.string().max(255).optional().nullable(),
   unsubscribed: z.boolean().optional(),
+  attributes: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function OPTIONS() {
@@ -42,6 +43,10 @@ export async function PATCH(
     if (body.unsubscribed !== undefined) {
       values.push(body.unsubscribed);
       updates.push(`unsubscribed = $${values.length}`);
+    }
+    if (body.attributes !== undefined) {
+      values.push(JSON.stringify(body.attributes || {}));
+      updates.push(`attributes = $${values.length}::jsonb`);
     }
     if (updates.length === 0) {
       return cors(NextResponse.json({ error: "No fields to update" }, { status: 400 }));

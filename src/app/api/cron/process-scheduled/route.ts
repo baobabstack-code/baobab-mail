@@ -5,7 +5,8 @@ import { dispatchOutboundWebhooks } from "@/lib/outbound-webhooks";
 import { findSuppressedRecipients } from "@/lib/suppressions";
 import { resolveRequestAuth } from "@/lib/middleware";
 import { timingSafeSecretMatch } from "@/lib/ses-events";
-import { dispatchCampaign } from "@/lib/campaigns";
+import { dispatchCampaign, processDueAbTests } from "@/lib/campaigns";
+import { processDueAutomationEnrollments } from "@/lib/automations";
 import { injectEmailTracking } from "@/lib/email-tracking";
 import { site } from "@/config/site";
 
@@ -167,6 +168,16 @@ async function processDueScheduledEmails(scopeUserId?: string) {
     }
   }
 
+  const abTests = await processDueAbTests(scopeUserId).catch((err) => {
+    console.error("processDueAbTests error:", err);
+    return { evaluated: 0, completed: 0, failed: 0 };
+  });
+
+  const automations = await processDueAutomationEnrollments(scopeUserId).catch((err) => {
+    console.error("processDueAutomationEnrollments error:", err);
+    return { processed: 0, emails_sent: 0, delayed: 0, completed: 0, exited: 0, failed: 0 };
+  });
+
   return {
     processed: dueRes.rows.length,
     sent,
@@ -174,6 +185,8 @@ async function processDueScheduledEmails(scopeUserId?: string) {
     campaigns_processed: campaignsRes.rows.length,
     campaigns_sent: campaignsSent,
     campaigns_failed: campaignsFailed,
+    ab_tests: abTests,
+    automations,
   };
 }
 

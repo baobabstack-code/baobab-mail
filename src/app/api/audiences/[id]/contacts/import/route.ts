@@ -8,6 +8,7 @@ const contactRowSchema = z.object({
   first_name: z.string().optional().nullable(),
   last_name: z.string().optional().nullable(),
   unsubscribed: z.boolean().optional().default(false),
+  attributes: z.record(z.string(), z.unknown()).optional(),
 });
 
 const importSchema = z.object({
@@ -41,13 +42,21 @@ export async function POST(
 
     for (const c of contacts) {
       await query(
-        `INSERT INTO contacts (audience_id, email, first_name, last_name, unsubscribed)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO contacts (audience_id, email, first_name, last_name, unsubscribed, attributes)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb)
          ON CONFLICT (audience_id, email)
          DO UPDATE SET
            first_name = COALESCE(EXCLUDED.first_name, contacts.first_name),
-           last_name = COALESCE(EXCLUDED.last_name, contacts.last_name)`,
-        [id, c.email.trim().toLowerCase(), c.first_name?.trim() || null, c.last_name?.trim() || null, !!c.unsubscribed]
+           last_name = COALESCE(EXCLUDED.last_name, contacts.last_name),
+           attributes = COALESCE(contacts.attributes, '{}'::jsonb) || EXCLUDED.attributes`,
+        [
+          id,
+          c.email.trim().toLowerCase(),
+          c.first_name?.trim() || null,
+          c.last_name?.trim() || null,
+          !!c.unsubscribed,
+          JSON.stringify(c.attributes && typeof c.attributes === "object" ? c.attributes : {}),
+        ]
       );
       imported++;
     }

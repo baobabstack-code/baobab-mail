@@ -1,11 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Download, Plus, Search, Trash2, Upload, UserPlus, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  Edit3,
+  Filter,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { api } from "@/lib/api";
-import type { Audience, Contact } from "@/lib/database";
-import { PageHeader } from "../ui/Layout";
-import { Button, EmptyState, Field, Modal, Spinner, Switch } from "../ui/primitives";
+import type { Audience, Contact, Segment, SegmentOperator, SegmentRule } from "@/lib/database";
+import { PageHeader, PanelCard } from "../ui/Layout";
+import { Badge, Button, EmptyState, Field, Modal, Spinner, Switch } from "../ui/primitives";
 import StatusBadge from "../ui/StatusBadge";
 import CopyField from "../ui/CopyField";
 import ConfirmDialog from "../ui/ConfirmDialog";
@@ -43,6 +54,24 @@ function parseCsvContacts(raw: string): Array<{ email: string; first_name?: stri
   return rows;
 }
 
+function parseAttributesJson(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  if (!trimmed) return {};
+  const parsed = JSON.parse(trimmed);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Attributes must be a valid JSON object (e.g. {\"plan\": \"pro\"})");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function formatAttributeBadges(attrs?: Record<string, unknown> | null): string[] {
+  if (!attrs || typeof attrs !== "object") return [];
+  return Object.entries(attrs)
+    .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "")
+    .slice(0, 4)
+    .map(([k, v]) => `${k}: ${String(v)}`);
+}
+
 export default function AudiencesTab() {
   const notify = useNotify();
   const [audiencesView, setAudiencesView] = useViewMode("audiences");
@@ -64,10 +93,35 @@ export default function AudiencesTab() {
   const [contactSearch, setContactSearch] = useState("");
   const [contactFilter, setContactFilter] = useState("");
 
-  // Add contact modal
+  // Segments state
+  const [segments, setSegments] = useState<Segment[]>([]);
+  const [segmentModalOpen, setSegmentModalOpen] = useState(false);
+  const [editingSegmentId, setEditingSegmentId] = useState<string | null>(null);
+  const [savingSegment, setSavingSegment] = useState(false);
+  const [segmentForm, setSegmentForm] = useState<{
+    name: string;
+    description: string;
+    match_type: "all" | "any";
+    rules: SegmentRule[];
+  }>({
+    name: "",
+    description: "",
+    match_type: "all",
+    rules: [{ field: "plan", operator: "equals", value: "free" }],
+  });
+  const [previewSegment, setPreviewSegment] = useState<{ name: string; count: number; contacts: Contact[] } | null>(null);
+
+  // Add/Edit contact modal
   const [addContactOpen, setAddContactOpen] = useState(false);
+  const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [addingContact, setAddingContact] = useState(false);
-  const [contactForm, setContactForm] = useState({ email: "", first_name: "", last_name: "", unsubscribed: false });
+  const [contactForm, setContactForm] = useState({
+    email: "",
+    first_name: "",
+    last_name: "",
+    unsubscribed: false,
+    attributesJson: "",
+  });
 
   // CSV Import modal
   const [importOpen, setImportOpen] = useState(false);
@@ -108,11 +162,21 @@ export default function AudiencesTab() {
     [contactSearch, contactFilter]
   );
 
+  const loadSegments = useCallback(async (audienceId: string) => {
+    try {
+      const res = await api.getSegments(audienceId);
+      setSegments(res.data || []);
+    } catch {
+      setSegments([]);
+    }
+  }, []);
+
   useEffect(() => {
     if (selectedAudience) {
       loadContacts(selectedAudience.id);
+      loadSegments(selectedAudience.id);
     }
-  }, [selectedAudience, loadContacts]);
+  }, [selectedAudience, loadContacts, loadSegments]);
 
   const handleCreateAudience = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,19 +208,56 @@ export default function AudiencesTab() {
     }
   };
 
-  const handleAddContact = async (e: React.FormEvent) => {
+  const openAddContact = () => {
+    setEditingContact(null);
+    setContactForm({ email: "", first_name: "", last_name: "", unsubscribed: false, attributesJson: "" });
+    setAddContactOpen(true);
+  };
+
+  const openEditContact = (c: Contact) => {
+    setEditingContact(c);
+    setContactForm({
+      email: c.email,
+      first_name: c.first_name || "",
+      last_name: c.last_name || "",
+      unsubscribed: Boolean(c.unsubscribed),
+      attributesJson:
+        c.attributes && Object.keys(c.attributes).length > 0
+          ? JSON.stringify(c.attributes, null, 2)
+          : "",
+    });
+    setAddContactOpen(true);
+  };
+
+  const handleSaveContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAudience || !contactForm.email.trim()) return;
+    if (!selectedAudience) return;
     setAddingContact(true);
     try {
-      await api.addContact(selectedAudience.id, contactForm);
-      setContactForm({ email: "", first_name: "", last_name: "", unsubscribed: false });
+      const attributes = parseAttributesJson(contactForm.attributesJson);
+      if (editingContact) {
+        await api.updateContact(selectedAudience.id, editingContact.id, {
+          first_name: contactForm.first_name,
+          last_name: contactForm.last_name,
+          unsubscribed: contactForm.unsubscribed,
+          attributes,
+        });
+        notify.success("Contact updated");
+      } else {
+        if (!contactForm.email.trim()) return;
+        await api.addContact(selectedAudience.id, {
+          email: contactForm.email,
+          first_name: contactForm.first_name,
+          last_name: contactForm.last_name,
+          unsubscribed: contactForm.unsubscribed,
+          attributes,
+        });
+        notify.success("Contact saved");
+      }
       setAddContactOpen(false);
-      notify.success("Contact saved");
-      loadContacts(selectedAudience.id);
-      loadAudiences();
+      await Promise.all([loadContacts(selectedAudience.id), loadSegments(selectedAudience.id), loadAudiences()]);
     } catch (error) {
-      notify.error("Couldn't add contact", errorMessage(error));
+      notify.error("Couldn't save contact", errorMessage(error));
     } finally {
       setAddingContact(false);
     }
@@ -167,6 +268,7 @@ export default function AudiencesTab() {
     try {
       await api.updateContact(selectedAudience.id, c.id, { unsubscribed: !c.unsubscribed });
       setContacts((list) => list.map((item) => (item.id === c.id ? { ...item, unsubscribed: !c.unsubscribed } : item)));
+      loadSegments(selectedAudience.id);
       notify.success(c.unsubscribed ? "Contact resubscribed" : "Contact unsubscribed");
     } catch (error) {
       notify.error("Couldn't update contact", errorMessage(error));
@@ -179,9 +281,86 @@ export default function AudiencesTab() {
       await api.deleteContact(selectedAudience.id, c.id);
       setContacts((list) => list.filter((item) => item.id !== c.id));
       notify.success("Contact removed");
+      loadSegments(selectedAudience.id);
       loadAudiences();
     } catch (error) {
       notify.error("Couldn't remove contact", errorMessage(error));
+    }
+  };
+
+  const openCreateSegment = () => {
+    setEditingSegmentId(null);
+    setSegmentForm({
+      name: "",
+      description: "",
+      match_type: "all",
+      rules: [{ field: "plan", operator: "equals", value: "free" }],
+    });
+    setSegmentModalOpen(true);
+  };
+
+  const openEditSegment = (seg: Segment) => {
+    setEditingSegmentId(seg.id);
+    setSegmentForm({
+      name: seg.name,
+      description: seg.description || "",
+      match_type: seg.match_type === "any" ? "any" : "all",
+      rules: seg.rules?.length ? seg.rules : [{ field: "plan", operator: "equals", value: "" }],
+    });
+    setSegmentModalOpen(true);
+  };
+
+  const handleSaveSegment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAudience || !segmentForm.name.trim()) return;
+    setSavingSegment(true);
+    try {
+      const payload = {
+        audience_id: selectedAudience.id,
+        name: segmentForm.name.trim(),
+        description: segmentForm.description.trim() || null,
+        match_type: segmentForm.match_type,
+        rules: segmentForm.rules.filter((r) => r.field.trim()),
+      };
+      if (editingSegmentId) {
+        await api.updateSegment(editingSegmentId, payload);
+        notify.success("Segment updated");
+      } else {
+        await api.createSegment(payload);
+        notify.success("Segment created");
+      }
+      setSegmentModalOpen(false);
+      await loadSegments(selectedAudience.id);
+    } catch (error) {
+      notify.error("Couldn't save segment", errorMessage(error));
+    } finally {
+      setSavingSegment(false);
+    }
+  };
+
+  const handleDeleteSegment = async (seg: Segment) => {
+    if (!selectedAudience) return;
+    try {
+      await api.deleteSegment(seg.id);
+      notify.success("Segment deleted");
+      await loadSegments(selectedAudience.id);
+    } catch (error) {
+      notify.error("Couldn't delete segment", errorMessage(error));
+    }
+  };
+
+  const handlePreviewSegment = async (seg: Segment) => {
+    try {
+      const res = await api.getSegment(seg.id);
+      if (res.data) {
+        setPreviewSegment({
+          name: seg.name,
+          count: res.data.matched_count ?? 0,
+          contacts: res.data.contacts || [],
+        });
+      }
+    } catch (error) {
+      notify.error("Couldn't preview segment", errorMessage(error));
     }
   };
 
@@ -192,7 +371,7 @@ export default function AudiencesTab() {
       throw new Error("No valid contacts found. Use format: email,first_name,last_name");
     }
     const res = await api.importContacts(selectedAudience.id, parsed);
-    await Promise.all([loadContacts(selectedAudience.id), loadAudiences()]);
+    await Promise.all([loadContacts(selectedAudience.id), loadSegments(selectedAudience.id), loadAudiences()]);
     return {
       headline: `Imported contacts into ${selectedAudience.name}`,
       imported: res.imported ?? parsed.length,
@@ -216,10 +395,18 @@ export default function AudiencesTab() {
   };
 
   const exportCsv = () => {
-    const header = "email,first_name,last_name,unsubscribed\n";
+    const header = "email,first_name,last_name,unsubscribed,attributes\n";
     const body = contacts
       .map((c) =>
-        [c.email, c.first_name || "", c.last_name || "", String(c.unsubscribed)].map(csvCell).join(",")
+        [
+          c.email,
+          c.first_name || "",
+          c.last_name || "",
+          String(c.unsubscribed),
+          JSON.stringify(c.attributes || {}),
+        ]
+          .map(csvCell)
+          .join(",")
       )
       .join("\n");
     const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
@@ -231,7 +418,7 @@ export default function AudiencesTab() {
     URL.revokeObjectURL(url);
   };
 
-  // Detail View: Contacts inside Selected Audience
+  // Detail View: Contacts & Dynamic Segments inside Selected Audience
   if (selectedAudience) {
     return (
       <>
@@ -243,17 +430,20 @@ export default function AudiencesTab() {
 
         <PageHeader
           title={selectedAudience.name}
-          description="Manage subscribers, import CSV lists, and sync contacts via the Audiences API."
+          description="Manage subscribers, custom attributes, dynamic segments, and CSV lists."
           actions={
             <>
               <ViewToggle mode={contactsView} onChange={setContactsView} />
+              <Button variant="secondary" onClick={openCreateSegment}>
+                <Filter size={14} /> New segment
+              </Button>
               <Button variant="secondary" onClick={exportCsv} disabled={contacts.length === 0}>
                 <Download size={14} /> Export CSV
               </Button>
               <Button variant="secondary" onClick={() => setImportOpen(true)}>
                 <Upload size={14} /> Import CSV
               </Button>
-              <Button variant="primary" onClick={() => setAddContactOpen(true)}>
+              <Button variant="primary" onClick={openAddContact}>
                 <UserPlus size={14} /> Add contact
               </Button>
             </>
@@ -263,6 +453,57 @@ export default function AudiencesTab() {
         <div style={{ marginBottom: 16, maxWidth: 420 }}>
           <CopyField label="Audience ID" value={selectedAudience.id} />
         </div>
+
+        {/* Dynamic Segments Panel */}
+        <PanelCard style={{ marginBottom: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Filter size={14} />
+              <strong style={{ fontSize: 13.5 }}>Dynamic Segments ({segments.length})</strong>
+            </div>
+            <Button variant="ghost" size="sm" onClick={openCreateSegment}>
+              <Plus size={13} /> Add segment
+            </Button>
+          </div>
+          {segments.length === 0 ? (
+            <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+              Create attribute-based rules (e.g., <code>plan = free</code>) to target subsets of this audience in Campaigns.
+            </div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 10 }}>
+              {segments.map((seg) => (
+                <div
+                  key={seg.id}
+                  style={{
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 8,
+                    padding: 10,
+                    background: "var(--bg-subtle)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                    <strong style={{ fontSize: 13 }}>{seg.name}</strong>
+                    <Badge tone="neutral">{seg.matched_count ?? 0} match</Badge>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>
+                    Match {seg.match_type}: {(seg.rules || []).length} rule(s)
+                  </div>
+                  <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
+                    <Button variant="ghost" size="sm" onClick={() => handlePreviewSegment(seg)}>
+                      Preview
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => openEditSegment(seg)}>
+                      Edit
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleDeleteSegment(seg)}>
+                      <Trash2 size={12} />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </PanelCard>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
           <div className="rs-input-wrap" style={{ flex: "1 1 260px" }}>
@@ -300,7 +541,7 @@ export default function AudiencesTab() {
               title="No contacts yet"
               description="Add a contact individually, import a CSV list, or call POST /api/audiences/:id/contacts."
               action={
-                <Button variant="primary" onClick={() => setAddContactOpen(true)}>
+                <Button variant="primary" onClick={openAddContact}>
                   <UserPlus size={14} /> Add contact
                 </Button>
               }
@@ -308,40 +549,57 @@ export default function AudiencesTab() {
           </div>
         ) : contactsView === "cards" ? (
           <div className="rs-card-grid">
-            {contacts.map((c) => (
-              <div key={c.id} className="rs-item-card">
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 14, color: "var(--text-primary)", wordBreak: "break-all" }}>
-                      {c.email}
+            {contacts.map((c) => {
+              const attrBadges = formatAttributeBadges(c.attributes);
+              return (
+                <div key={c.id} className="rs-item-card">
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 14, color: "var(--text-primary)", wordBreak: "break-all" }}>
+                        {c.email}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                        {[c.first_name, c.last_name].filter(Boolean).join(" ") || "No name set"}
+                      </div>
                     </div>
-                    <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginTop: 2 }}>
-                      {[c.first_name, c.last_name].filter(Boolean).join(" ") || "No name set"}
+                    <StatusBadge status={c.unsubscribed ? "unsubscribed" : "subscribed"} />
+                  </div>
+                  {attrBadges.length > 0 ? (
+                    <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 8 }}>
+                      {attrBadges.map((b) => (
+                        <Badge key={b} tone="neutral">
+                          {b}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="rs-item-card-foot">
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--text-muted)" }}>
+                      <Switch
+                        checked={!c.unsubscribed}
+                        ariaLabel={`Toggle subscription for ${c.email}`}
+                        onChange={() => handleToggleUnsub(c)}
+                      />
+                      <span>{c.unsubscribed ? "Unsubscribed" : "Subscribed"}</span>
+                    </div>
+                    <div style={{ display: "flex", gap: 4 }}>
+                      <Button variant="ghost" size="sm" iconOnly aria-label={`Edit ${c.email}`} onClick={() => openEditContact(c)}>
+                        <Edit3 size={13} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        aria-label={`Delete ${c.email}`}
+                        onClick={() => handleDeleteContact(c)}
+                      >
+                        <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                      </Button>
                     </div>
                   </div>
-                  <StatusBadge status={c.unsubscribed ? "unsubscribed" : "subscribed"} />
                 </div>
-                <div className="rs-item-card-foot">
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--text-muted)" }}>
-                    <Switch
-                      checked={!c.unsubscribed}
-                      ariaLabel={`Toggle subscription for ${c.email}`}
-                      onChange={() => handleToggleUnsub(c)}
-                    />
-                    <span>{c.unsubscribed ? "Unsubscribed" : "Subscribed"}</span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    aria-label={`Delete ${c.email}`}
-                    onClick={() => handleDeleteContact(c)}
-                  >
-                    <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
-                  </Button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="rs-card" style={{ overflow: "hidden" }}>
@@ -350,71 +608,100 @@ export default function AudiencesTab() {
                 <thead>
                   <tr>
                     <th>Email</th>
-                    <th>First Name</th>
-                    <th>Last Name</th>
+                    <th>Name</th>
+                    <th>Attributes</th>
                     <th>Status</th>
                     <th>Subscribed</th>
                     <th style={{ textAlign: "right" }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {contacts.map((c) => (
-                    <tr key={c.id}>
-                      <td style={{ fontWeight: 500 }}>{c.email}</td>
-                      <td style={{ color: "var(--text-secondary)" }}>{c.first_name || "—"}</td>
-                      <td style={{ color: "var(--text-secondary)" }}>{c.last_name || "—"}</td>
-                      <td>
-                        <StatusBadge status={c.unsubscribed ? "unsubscribed" : "subscribed"} />
-                      </td>
-                      <td>
-                        <Switch
-                          checked={!c.unsubscribed}
-                          ariaLabel={`Toggle subscription for ${c.email}`}
-                          onChange={() => handleToggleUnsub(c)}
-                        />
-                      </td>
-                      <td style={{ textAlign: "right" }}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          iconOnly
-                          aria-label={`Delete ${c.email}`}
-                          onClick={() => handleDeleteContact(c)}
-                        >
-                          <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                  {contacts.map((c) => {
+                    const attrBadges = formatAttributeBadges(c.attributes);
+                    return (
+                      <tr key={c.id}>
+                        <td style={{ fontWeight: 500 }}>{c.email}</td>
+                        <td style={{ color: "var(--text-secondary)" }}>
+                          {[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}
+                        </td>
+                        <td>
+                          {attrBadges.length > 0 ? (
+                            <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                              {attrBadges.map((b) => (
+                                <Badge key={b} tone="neutral">
+                                  {b}
+                                </Badge>
+                              ))}
+                            </div>
+                          ) : (
+                            <span style={{ color: "var(--text-muted)", fontSize: 12 }}>—</span>
+                          )}
+                        </td>
+                        <td>
+                          <StatusBadge status={c.unsubscribed ? "unsubscribed" : "subscribed"} />
+                        </td>
+                        <td>
+                          <Switch
+                            checked={!c.unsubscribed}
+                            ariaLabel={`Toggle subscription for ${c.email}`}
+                            onChange={() => handleToggleUnsub(c)}
+                          />
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <div style={{ display: "inline-flex", gap: 4 }}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              aria-label={`Edit ${c.email}`}
+                              onClick={() => openEditContact(c)}
+                            >
+                              <Edit3 size={13} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              aria-label={`Delete ${c.email}`}
+                              onClick={() => handleDeleteContact(c)}
+                            >
+                              <Trash2 size={14} style={{ color: "var(--accent-rose)" }} />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         )}
 
-        {/* Add Contact Modal */}
+        {/* Add / Edit Contact Modal */}
         <Modal
           open={addContactOpen}
           onClose={() => !addingContact && setAddContactOpen(false)}
-          title="Add Contact"
+          title={editingContact ? "Edit Contact" : "Add Contact"}
           footer={
             <>
               <Button variant="secondary" onClick={() => setAddContactOpen(false)} disabled={addingContact}>
                 Cancel
               </Button>
               <Button type="submit" form="add-contact-form" variant="primary" loading={addingContact}>
-                Add contact
+                {editingContact ? "Save changes" : "Add contact"}
               </Button>
             </>
           }
         >
-          <form id="add-contact-form" onSubmit={handleAddContact} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <form id="add-contact-form" onSubmit={handleSaveContact} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <Field label="Email" required>
               <input
                 type="email"
                 className="rs-input"
                 placeholder="customer@example.com"
                 value={contactForm.email}
+                disabled={Boolean(editingContact)}
                 onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
                 required
               />
@@ -435,7 +722,182 @@ export default function AudiencesTab() {
                 />
               </Field>
             </div>
+            <Field
+              label="Custom attributes (JSON)"
+              hint='Optional key/value properties used for dynamic segments and {{variables}}, e.g. {"plan":"pro","country":"ZW"}.'
+            >
+              <textarea
+                className="rs-textarea rs-mono"
+                rows={4}
+                placeholder={'{\n  "plan": "free",\n  "country": "ZW"\n}'}
+                value={contactForm.attributesJson}
+                onChange={(e) => setContactForm({ ...contactForm, attributesJson: e.target.value })}
+              />
+            </Field>
           </form>
+        </Modal>
+
+        {/* Segment Builder Modal */}
+        <Modal
+          open={segmentModalOpen}
+          onClose={() => !savingSegment && setSegmentModalOpen(false)}
+          title={editingSegmentId ? "Edit Segment" : "Create Dynamic Segment"}
+          size="md"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setSegmentModalOpen(false)} disabled={savingSegment}>
+                Cancel
+              </Button>
+              <Button type="submit" form="segment-form" variant="primary" loading={savingSegment}>
+                {editingSegmentId ? "Save segment" : "Create segment"}
+              </Button>
+            </>
+          }
+        >
+          <form id="segment-form" onSubmit={handleSaveSegment} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <Field label="Segment name" required>
+              <input
+                className="rs-input"
+                placeholder="Free plan users in Zimbabwe"
+                value={segmentForm.name}
+                onChange={(e) => setSegmentForm({ ...segmentForm, name: e.target.value })}
+                required
+              />
+            </Field>
+            <Field label="Match condition">
+              <select
+                className="rs-select"
+                value={segmentForm.match_type}
+                onChange={(e) =>
+                  setSegmentForm({ ...segmentForm, match_type: e.target.value as "all" | "any" })
+                }
+              >
+                <option value="all">Match ALL rules (AND)</option>
+                <option value="any">Match ANY rule (OR)</option>
+              </select>
+            </Field>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: 12.5, fontWeight: 600 }}>Rules</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setSegmentForm((s) => ({
+                      ...s,
+                      rules: [...s.rules, { field: "", operator: "equals", value: "" }],
+                    }))
+                  }
+                >
+                  <Plus size={12} /> Add rule
+                </Button>
+              </div>
+              {segmentForm.rules.map((rule, idx) => (
+                <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 120px 1fr auto", gap: 6, alignItems: "center" }}>
+                  <input
+                    className="rs-input"
+                    placeholder="field (e.g. plan)"
+                    value={rule.field}
+                    onChange={(e) =>
+                      setSegmentForm((s) => ({
+                        ...s,
+                        rules: s.rules.map((r, i) => (i === idx ? { ...r, field: e.target.value } : r)),
+                      }))
+                    }
+                  />
+                  <select
+                    className="rs-select"
+                    value={rule.operator}
+                    onChange={(e) =>
+                      setSegmentForm((s) => ({
+                        ...s,
+                        rules: s.rules.map((r, i) =>
+                          i === idx ? { ...r, operator: e.target.value as SegmentOperator } : r
+                        ),
+                      }))
+                    }
+                  >
+                    <option value="equals">equals</option>
+                    <option value="not_equals">not equals</option>
+                    <option value="contains">contains</option>
+                    <option value="not_contains">not contains</option>
+                    <option value="gt">&gt;</option>
+                    <option value="gte">&gt;=</option>
+                    <option value="lt">&lt;</option>
+                    <option value="lte">&lt;=</option>
+                    <option value="exists">exists</option>
+                    <option value="not_exists">missing</option>
+                    <option value="in">in (CSV)</option>
+                  </select>
+                  <input
+                    className="rs-input"
+                    placeholder="value"
+                    disabled={rule.operator === "exists" || rule.operator === "not_exists"}
+                    value={Array.isArray(rule.value) ? rule.value.join(",") : String(rule.value ?? "")}
+                    onChange={(e) =>
+                      setSegmentForm((s) => ({
+                        ...s,
+                        rules: s.rules.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r)),
+                      }))
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    onClick={() =>
+                      setSegmentForm((s) => ({
+                        ...s,
+                        rules: s.rules.filter((_, i) => i !== idx),
+                      }))
+                    }
+                  >
+                    <Trash2 size={12} />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </form>
+        </Modal>
+
+        {/* Segment Preview Modal */}
+        <Modal
+          open={Boolean(previewSegment)}
+          onClose={() => setPreviewSegment(null)}
+          title={previewSegment ? `${previewSegment.name} (${previewSegment.count} matched)` : "Segment preview"}
+          size="md"
+          footer={
+            <Button variant="primary" onClick={() => setPreviewSegment(null)}>
+              Close
+            </Button>
+          }
+        >
+          {previewSegment && previewSegment.contacts.length === 0 ? (
+            <div style={{ fontSize: 13, color: "var(--text-muted)" }}>No active contacts currently match this segment.</div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 340, overflowY: "auto" }}>
+              {(previewSegment?.contacts || []).map((c) => (
+                <div
+                  key={c.id}
+                  style={{
+                    padding: "8px 10px",
+                    borderRadius: 6,
+                    border: "1px solid var(--border-subtle)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: 13,
+                  }}
+                >
+                  <span>{c.email}</span>
+                  <span style={{ color: "var(--text-muted)" }}>
+                    {[c.first_name, c.last_name].filter(Boolean).join(" ") || "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </Modal>
 
         {/* CSV Import Modal */}
@@ -460,7 +922,7 @@ export default function AudiencesTab() {
     <>
       <PageHeader
         title="Audiences"
-        description="Group your contacts into lists for Broadcasts and manage subscriber preferences."
+        description="Group your contacts into lists, store custom attributes, and build dynamic segments for Campaigns."
         actions={
           <>
             <ViewToggle mode={audiencesView} onChange={setAudiencesView} />
