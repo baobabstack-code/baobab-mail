@@ -463,7 +463,7 @@ export default function OverviewTab({ onNavigate }: OverviewProps) {
                 >
                   <BookOpen size={16} style={{ color: "var(--accent-amber)" }} />
                   <div style={{ fontWeight: 600, fontSize: 13.5, marginTop: 6 }}>Swagger API</div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Test all 82 endpoints live</div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Test all 118 endpoints live</div>
                 </Link>
               </div>
             </PanelCard>

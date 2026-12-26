@@ -2,21 +2,30 @@
 
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
+  ArrowRight,
   Check,
   CheckCircle2,
   Copy,
   GitBranch,
+  Info,
   Layers,
   Monitor,
   SearchCheck,
   Smartphone,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import {
   DEFAULT_BUILDER_THEME,
   compileBlocksToEmailHtml,
   type EmailBlock,
 } from "@/lib/email-builder";
+import {
+  emailDnsProviderLabels,
+  type EmailDnsAssessment,
+  type EmailDnsStatus,
+} from "@/lib/email-dns-readiness";
 import { Badge, Button, Field, Spinner } from "./ui/primitives";
 import { copyText } from "./ui/CopyField";
 import { useNotify } from "./ui/toast";
@@ -60,23 +69,21 @@ const DEMO_WORKFLOWS = [
   },
 ] as const;
 
-interface DnsCheckRecord {
-  status?: string;
-  summary?: string;
-  details?: string;
-}
+const DNS_STATUS_META: Record<
+  EmailDnsStatus,
+  { tone: "success" | "warning" | "danger" | "info"; label: string }
+> = {
+  pass: { tone: "success", label: "Pass" },
+  warn: { tone: "warning", label: "Warning" },
+  fail: { tone: "danger", label: "Fail" },
+  info: { tone: "info", label: "Info" },
+};
 
-interface DnsCheckResponse {
-  domain?: string;
-  score?: number;
-  ready?: boolean;
-  checks?: {
-    spf?: DnsCheckRecord;
-    dkim?: DnsCheckRecord;
-    dmarc?: DnsCheckRecord;
-    mx?: DnsCheckRecord;
-  };
-  error?: string;
+function DnsStatusIcon({ status }: { status: EmailDnsStatus }) {
+  if (status === "pass") return <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} />;
+  if (status === "warn") return <AlertTriangle size={14} style={{ color: "var(--accent-amber)" }} />;
+  if (status === "info") return <Info size={14} style={{ color: "var(--accent-sky)" }} />;
+  return <XCircle size={14} style={{ color: "var(--accent-rose)" }} />;
 }
 
 export default function HomeLiveSandbox() {
@@ -137,7 +144,7 @@ await mail.events.track({
   // Tab 3: Live DNS Readiness Check
   const [dnsDomain, setDnsDomain] = useState("baobabmail.dev");
   const [dnsLoading, setDnsLoading] = useState(false);
-  const [dnsResult, setDnsResult] = useState<DnsCheckResponse | null>(null);
+  const [dnsResult, setDnsResult] = useState<EmailDnsAssessment | null>(null);
   const [dnsError, setDnsError] = useState<string | null>(null);
 
   const runDnsCheck = async (e: React.FormEvent) => {
@@ -153,7 +160,7 @@ await mail.events.track({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ domain: clean }),
       });
-      const data = (await res.json()) as DnsCheckResponse;
+      const data = (await res.json()) as EmailDnsAssessment & { error?: string };
       if (!res.ok) {
         setDnsError(data.error || "DNS check failed");
       } else {
@@ -428,37 +435,91 @@ await mail.events.track({
           ) : null}
 
           {dnsResult ? (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
-              {(["spf", "dkim", "dmarc", "mx"] as const).map((key) => {
-                const rec = dnsResult.checks?.[key];
-                const ok = rec?.status === "pass" || rec?.status === "ok" || rec?.status === "found";
-                return (
-                  <div
-                    key={key}
-                    style={{
-                      border: "1px solid var(--border-subtle)",
-                      borderRadius: 9,
-                      padding: 12,
-                      background: "var(--bg-subtle)",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 4,
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                      <strong style={{ fontSize: 12.5, textTransform: "uppercase" }}>{key}</strong>
-                      {ok ? (
-                        <CheckCircle2 size={14} style={{ color: "var(--accent-emerald)" }} />
-                      ) : (
-                        <XCircle size={14} style={{ color: "var(--text-muted)" }} />
-                      )}
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  padding: "10px 12px",
+                  borderRadius: 9,
+                  border: "1px solid var(--border-subtle)",
+                  background: "var(--bg-surface)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <Badge tone={DNS_STATUS_META[dnsResult.overallStatus].tone}>
+                    {DNS_STATUS_META[dnsResult.overallStatus].label}
+                  </Badge>
+                  <strong style={{ fontSize: 13 }}>{dnsResult.summary}</strong>
+                  {dnsResult.providers.length > 0 ? (
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                      Detected: {dnsResult.providers.map((p) => emailDnsProviderLabels[p]).join(", ")}
+                    </span>
+                  ) : null}
+                </div>
+                <Link
+                  href={`/tools/email-dns-checker?domain=${encodeURIComponent(dnsResult.domain)}`}
+                  style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: 4, textDecoration: "none" }}
+                >
+                  Full report <ArrowRight size={12} />
+                </Link>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                {dnsResult.checks.map((rec) => {
+                  const meta = DNS_STATUS_META[rec.status];
+                  return (
+                    <div
+                      key={rec.id}
+                      style={{
+                        border: "1px solid var(--border-subtle)",
+                        borderRadius: 9,
+                        padding: 12,
+                        background: "var(--bg-subtle)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <DnsStatusIcon status={rec.status} />
+                          <strong style={{ fontSize: 12.5 }}>{rec.title}</strong>
+                        </span>
+                        <Badge tone={meta.tone}>{meta.label}</Badge>
+                      </div>
+                      <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.45 }}>
+                        {rec.summary}
+                      </div>
+                      {rec.records[0] ? (
+                        <code
+                          className="rs-mono"
+                          style={{
+                            fontSize: 11,
+                            color: "var(--text-muted)",
+                            wordBreak: "break-all",
+                            background: "var(--bg-surface)",
+                            border: "1px solid var(--border-subtle)",
+                            borderRadius: 6,
+                            padding: "4px 6px",
+                          }}
+                        >
+                          {rec.records[0]}
+                        </code>
+                      ) : null}
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                      {rec?.summary || rec?.status || "Checked"}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              {dnsResult.lookupErrors.length > 0 ? (
+                <div style={{ fontSize: 12, color: "var(--accent-amber)" }}>
+                  Lookup warnings: {dnsResult.lookupErrors.join(" · ")}
+                </div>
+              ) : null}
             </div>
           ) : (
             <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>

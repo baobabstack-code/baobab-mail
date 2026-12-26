@@ -298,7 +298,7 @@ export default function DocsPageBody() {
               ))}
               <div style={{ height: 1, background: "var(--border-subtle)", margin: "10px 4px" }} />
               <LinkButton href="/docs/swagger" variant="secondary" size="sm" icon={<Play size={13} />}>
-                All 82 endpoints in Swagger UI
+                All 118 endpoints in Swagger UI
               </LinkButton>
               <LinkButton href="/login?mode=signup" variant="primary" size="sm" icon={<ArrowRight size={13} />} iconPosition="after">
                 Get your API key
@@ -396,7 +396,7 @@ export default function DocsPageBody() {
                     <Terminal size={16} style={{ color: "var(--accent-sky)" }} />
                     <h2 className="rs-h3">MCP Server for AI Agents</h2>
                   </div>
-                  <Badge tone="info">Streamable HTTP · MCP 2025-03-26</Badge>
+                  <Badge tone="info">MCP v1.1.0 · 16 tools · Streamable HTTP</Badge>
                 </div>
                 <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)", lineHeight: 1.6 }}>
                   Connect <strong>Cursor</strong>, <strong>Claude Code</strong>, <strong>Windsurf</strong>, or{" "}
@@ -404,7 +404,8 @@ export default function DocsPageBody() {
                   <code className="rs-mono">{`${site.url}/api/mcp`}</code>. Agents can audit email DNS
                   (SPF/DKIM/DMARC/MX) and search domains with zero setup, or pass a{" "}
                   <code className="rs-mono">bm_...</code> Bearer API key to send emails, verify domains, manage
-                  templates, read inbound mailboxes, and inspect deliverability metrics.
+                  templates, read inbound mailboxes, track events, inspect automations and segments, and check
+                  deliverability metrics.
                 </p>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
@@ -496,6 +497,10 @@ export default function DocsPageBody() {
                     "list_inboxes",
                     "list_inbox_messages",
                     "get_metrics",
+                    "track_event",
+                    "list_automations",
+                    "list_segments",
+                    "create_segment",
                   ].map((tool) => (
                     <Badge key={tool} tone={tool.includes("(public)") ? "success" : "neutral"}>
                       <span className="rs-mono">{tool}</span>
