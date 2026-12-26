@@ -88,11 +88,11 @@ export async function POST(request: NextRequest) {
       })
     );
   } catch (error: unknown) {
-    const errorObj = error as { errors?: unknown; message?: string };
-    if (errorObj.errors || errorObj.message?.includes("validation") || errorObj.message?.includes("parse")) {
+    const errorObj = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((errorObj.issues || errorObj.errors) || errorObj.message?.includes("validation") || errorObj.message?.includes("parse")) {
       return cors(
         NextResponse.json(
-          { error: "Invalid request data", details: errorObj.errors || errorObj.message },
+          { error: "Invalid request data", details: (errorObj.issues || errorObj.errors) || errorObj.message },
           { status: 400 }
         )
       );

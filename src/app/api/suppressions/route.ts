@@ -48,9 +48,9 @@ export async function POST(request: NextRequest) {
     }
     return cors(NextResponse.json({ object: "suppression", data: item }, { status: 201 }));
   } catch (error: unknown) {
-    const err = error as { errors?: unknown; message?: string };
-    if (err.errors) {
-      return cors(NextResponse.json({ error: "Invalid suppression data", details: err.errors }, { status: 400 }));
+    const err = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((err.issues || err.errors)) {
+      return cors(NextResponse.json({ error: "Invalid suppression data", details: (err.issues || err.errors) }, { status: 400 }));
     }
     console.error("POST /api/suppressions error:", error);
     return cors(NextResponse.json({ error: "Failed to add suppression" }, { status: 500 }));

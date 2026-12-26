@@ -140,10 +140,10 @@ export async function POST(request: NextRequest) {
 
     return cors(NextResponse.json(payload));
   } catch (error: unknown) {
-    const errObj = error as { errors?: unknown; message?: string };
-    if (errObj.errors) {
+    const errObj = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((errObj.issues || errObj.errors)) {
       return cors(
-        NextResponse.json({ error: "Invalid batch payload", details: errObj.errors }, { status: 400 })
+        NextResponse.json({ error: "Invalid batch payload", details: (errObj.issues || errObj.errors) }, { status: 400 })
       );
     }
     console.error("Batch email error:", error);

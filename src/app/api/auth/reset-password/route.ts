@@ -48,8 +48,8 @@ export async function POST(request: NextRequest) {
       message: "Your password has been updated. You can now sign in.",
     });
   } catch (error: unknown) {
-    const err = error as { errors?: unknown; message?: string };
-    if (err.errors) {
+    const err = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((err.issues || err.errors)) {
       return NextResponse.json(
         { error: "Password must be at least 8 characters." },
         { status: 400 }

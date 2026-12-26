@@ -84,10 +84,10 @@ export async function POST(
       })
     );
   } catch (error: unknown) {
-    const err = error as { errors?: unknown; message?: string };
-    if (err.errors) {
+    const err = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((err.issues || err.errors)) {
       return cors(
-        NextResponse.json({ error: "Invalid DNS provider configuration", details: err.errors }, { status: 400 })
+        NextResponse.json({ error: "Invalid DNS provider configuration", details: (err.issues || err.errors) }, { status: 400 })
       );
     }
     return cors(

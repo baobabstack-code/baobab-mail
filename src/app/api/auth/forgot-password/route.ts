@@ -39,8 +39,8 @@ export async function POST(request: NextRequest) {
       message: "If an account exists for that email, a password reset link has been sent.",
     });
   } catch (error: unknown) {
-    const err = error as { errors?: unknown };
-    if (err.errors) {
+    const err = error as { issues?: unknown; errors?: unknown };
+    if (err.issues || err.errors) {
       return NextResponse.json({ error: "Please enter a valid email address" }, { status: 400 });
     }
     console.error("POST /api/auth/forgot-password error:", error);

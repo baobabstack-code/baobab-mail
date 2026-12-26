@@ -54,9 +54,9 @@ export async function POST(
 
     return cors(NextResponse.json({ success: true, imported }));
   } catch (error: unknown) {
-    const errObj = error as { errors?: unknown; message?: string };
-    if (errObj.errors) {
-      return cors(NextResponse.json({ error: "Invalid CSV/contact rows", details: errObj.errors }, { status: 400 }));
+    const errObj = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((errObj.issues || errObj.errors)) {
+      return cors(NextResponse.json({ error: "Invalid CSV/contact rows", details: (errObj.issues || errObj.errors) }, { status: 400 }));
     }
     console.error("POST contacts import error:", error);
     return cors(NextResponse.json({ error: "Failed to import contacts" }, { status: 500 }));

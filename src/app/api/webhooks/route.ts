@@ -87,9 +87,9 @@ export async function POST(request: NextRequest) {
     const webhook = { ...result.rows[0], events: body.events, delivery_count: 0, failed_count: 0 };
     return cors(NextResponse.json({ object: "webhook", id: webhook.id, data: webhook }, { status: 201 }));
   } catch (error: unknown) {
-    const errObj = error as { errors?: unknown; message?: string };
-    if (errObj.errors) {
-      return cors(NextResponse.json({ error: "Invalid webhook configuration", details: errObj.errors }, { status: 400 }));
+    const errObj = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((errObj.issues || errObj.errors)) {
+      return cors(NextResponse.json({ error: "Invalid webhook configuration", details: (errObj.issues || errObj.errors) }, { status: 400 }));
     }
     console.error("POST /api/webhooks error:", error);
     return cors(NextResponse.json({ error: "Failed to create webhook" }, { status: 500 }));

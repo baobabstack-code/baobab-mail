@@ -85,10 +85,11 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error: unknown) {
-    const errObj = error as { errors?: Array<{ message?: string }>; message?: string };
-    if (errObj.errors) {
+    const errObj = error as { issues?: Array<{ message?: string }>; errors?: Array<{ message?: string }>; message?: string };
+    const issues = errObj.issues || errObj.errors;
+    if (issues) {
       return NextResponse.json(
-        { error: errObj.errors[0]?.message || "Invalid registration details" },
+        { error: issues[0]?.message || "Invalid registration details" },
         { status: 400 }
       );
     }

@@ -74,8 +74,8 @@ export async function POST(request: NextRequest) {
 
     return cors(NextResponse.json({ success: true, data: { url: session.url } }));
   } catch (error: unknown) {
-    const err = error as { errors?: unknown; message?: string };
-    if (err.errors) {
+    const err = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((err.issues || err.errors)) {
       return cors(NextResponse.json({ error: "Invalid plan selected" }, { status: 400 }));
     }
     console.error("POST /api/billing/checkout error:", error);

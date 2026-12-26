@@ -35,8 +35,8 @@ jobs:
       - name: Run SSRF, XSS, and RBAC security tests
         run: npx jest src/lib/__tests__/ssrf.test.ts src/lib/__tests__/security-rbac.test.ts
 
-      - name: Audit production dependencies (critical)
-        run: npm audit --omit=dev --audit-level=critical
+      - name: Audit production dependencies (moderate+)
+        run: npm audit --omit=dev --audit-level=moderate
 
   strix-ai-scan:
     name: Strix AI Security Scan (optional)

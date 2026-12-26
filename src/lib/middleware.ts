@@ -249,11 +249,11 @@ export function validateRequest<T, P = Record<string, string>>(schema: z.ZodSche
         const validatedData = schema.parse(body);
         return handler(req, validatedData, context);
       } catch (error: unknown) {
-        const errorObj = error as { errors?: unknown; message?: string };
+        const errorObj = error as { issues?: unknown; errors?: unknown; message?: string };
         return NextResponse.json(
           {
             error: "Invalid request data",
-            details: errorObj.errors || errorObj.message,
+            details: (errorObj.issues || errorObj.errors) || errorObj.message,
           },
           { status: 400 }
         );

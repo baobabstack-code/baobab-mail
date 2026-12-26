@@ -3,7 +3,7 @@
 -- Date: 2026-12-25
 --
 -- Idempotent migration that enables PostgreSQL Row-Level Security across all
--- 19 tenant-owned tables. Policies are scoped to:
+-- 21 tenant-owned tables. Policies are scoped to:
 --   - `app.current_user_id` (UUID set via `withTenantContext(userId, fn)`)
 --   - `app.bypass_rls = 'true'` (set via `withAdminBypassContext(fn)` for
 --     verified Super Admin, webhook, and cron workflows)
@@ -30,7 +30,7 @@ AS $$
   SELECT COALESCE(current_setting('app.bypass_rls', true), 'false') = 'true';
 $$;
 
--- 1. Direct `user_id` tenant tables (13 tables)
+-- 1. Direct `user_id` tenant tables (13 UUID tables + user_progress TEXT)
 DO $$
 DECLARE
   tbl TEXT;
@@ -63,6 +63,15 @@ BEGIN
       );
     END IF;
   END LOOP;
+
+  IF to_regclass('public.user_progress') IS NOT NULL THEN
+    ALTER TABLE public.user_progress ENABLE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS tenant_isolation ON public.user_progress;
+    CREATE POLICY tenant_isolation ON public.user_progress
+      FOR ALL
+      USING (app_is_rls_bypassed() OR user_id = app_current_user_id()::text)
+      WITH CHECK (app_is_rls_bypassed() OR user_id = app_current_user_id()::text);
+  END IF;
 END $$;
 
 -- 2. `team_members` (scoped by `owner_user_id`)
@@ -78,7 +87,7 @@ BEGIN
   END IF;
 END $$;
 
--- 3. Parent-FK child tables (5 tables)
+-- 3. Parent-FK child tables (6 tables)
 DO $$
 BEGIN
   IF to_regclass('public.email_logs') IS NOT NULL AND to_regclass('public.domains') IS NOT NULL THEN
@@ -97,6 +106,31 @@ BEGIN
         app_is_rls_bypassed() OR EXISTS (
           SELECT 1 FROM public.domains d
            WHERE d.id = email_logs.domain_id
+             AND d.user_id = app_current_user_id()
+        )
+      );
+  END IF;
+
+  IF to_regclass('public.webhook_events') IS NOT NULL
+     AND to_regclass('public.email_logs') IS NOT NULL
+     AND to_regclass('public.domains') IS NOT NULL THEN
+    ALTER TABLE public.webhook_events ENABLE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS tenant_isolation ON public.webhook_events;
+    CREATE POLICY tenant_isolation ON public.webhook_events
+      FOR ALL
+      USING (
+        app_is_rls_bypassed() OR EXISTS (
+          SELECT 1 FROM public.email_logs el
+            JOIN public.domains d ON d.id = el.domain_id
+           WHERE el.id = webhook_events.email_log_id
+             AND d.user_id = app_current_user_id()
+        )
+      )
+      WITH CHECK (
+        app_is_rls_bypassed() OR EXISTS (
+          SELECT 1 FROM public.email_logs el
+            JOIN public.domains d ON d.id = el.domain_id
+           WHERE el.id = webhook_events.email_log_id
              AND d.user_id = app_current_user_id()
         )
       );

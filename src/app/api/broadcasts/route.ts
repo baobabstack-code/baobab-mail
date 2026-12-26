@@ -99,9 +99,9 @@ export async function POST(request: NextRequest) {
     const broadcast = result.rows[0];
     return cors(NextResponse.json({ object: "broadcast", id: broadcast.id, data: broadcast }, { status: 201 }));
   } catch (error: unknown) {
-    const errObj = error as { errors?: unknown; message?: string };
-    if (errObj.errors) {
-      return cors(NextResponse.json({ error: "Invalid broadcast data", details: errObj.errors }, { status: 400 }));
+    const errObj = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((errObj.issues || errObj.errors)) {
+      return cors(NextResponse.json({ error: "Invalid broadcast data", details: (errObj.issues || errObj.errors) }, { status: 400 }));
     }
     console.error("POST /api/broadcasts error:", error);
     return cors(NextResponse.json({ error: "Failed to create broadcast" }, { status: 500 }));

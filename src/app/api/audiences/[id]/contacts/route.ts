@@ -105,9 +105,9 @@ export async function POST(
 
     return cors(NextResponse.json({ object: "contact", id: contact.id, data: contact }, { status: 201 }));
   } catch (error: unknown) {
-    const errObj = error as { errors?: unknown; message?: string };
-    if (errObj.errors) {
-      return cors(NextResponse.json({ error: "Invalid contact data", details: errObj.errors }, { status: 400 }));
+    const errObj = error as { issues?: unknown; errors?: unknown; message?: string };
+    if ((errObj.issues || errObj.errors)) {
+      return cors(NextResponse.json({ error: "Invalid contact data", details: (errObj.issues || errObj.errors) }, { status: 400 }));
     }
     console.error("POST /api/audiences/[id]/contacts error:", error);
     return cors(NextResponse.json({ error: "Failed to add contact" }, { status: 500 }));
