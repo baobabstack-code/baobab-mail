@@ -27,6 +27,24 @@ export interface ReleaseEntry {
 export const RELEASES: ReleaseEntry[] = [
   // ── SHIPPED RELEASES ("What's New") ──────────────────────────────────────────
   {
+    id: "v3.0.0-sandbox-ai-sdk-html-checker",
+    version: "v3.0.0",
+    date: "December 31, 2026",
+    status: "shipped",
+    category: "Feature",
+    tag: "Sandbox, AI Agents & HTML Check",
+    title: "Cloud Sandbox Mode, Agent-Safe MCP v1.2.0, Vercel AI SDK & HTML Compatibility Checker",
+    summary:
+      "Test staging and CI emails safely with zero SES sends or quota usage, equip AI agents with scoped read/reply tools and prompt-injection guardrails, catch Gmail 102 KB clipping & Outlook CSS issues live, and read full docs at /docs.md.",
+    highlights: [
+      "Cloud Email Sandbox Mode: pass sandbox: true on POST /api/emails or create a Sandbox API key to capture emails safely as sandboxed without calling AWS SES, firing production webhooks, or consuming sending quota.",
+      "MCP Server v1.2.0 (18 tools) + official Vercel AI SDK package (baobabmail-ai-sdk-1.0.0.tgz): added get_inbox_message and reply_to_inbox_message with inbox_id pinning, body/thread truncation, no-BCC reply protection, and human-approval docs.",
+      "HTML Email Compatibility & Gmail 102 KB Clip Checker built into the Visual Email Builder and launched as a free public tool at /tools/email-html-checker, plus dynamic Markdown docs at /docs.md.",
+    ],
+    ctaHref: "/tools/email-html-checker",
+    ctaLabel: "Try HTML Checker",
+  },
+  {
     id: "v2.9.0-inbound-rules-shared-inboxes-sandbox",
     version: "v2.9.0",
     date: "December 26, 2026",

@@ -23,6 +23,7 @@ interface ApiKey {
   key_prefix: string;
   permissions: string[];
   permission_level?: "full_access" | "sending_access";
+  is_sandbox?: boolean;
   last_used_at?: string;
   created_at: string;
   domains?: { domain: string } | null;
@@ -43,6 +44,7 @@ export default function ApiKeysTab() {
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [permissionLevel, setPermissionLevel] = useState<"full_access" | "sending_access">("full_access");
+  const [isSandbox, setIsSandbox] = useState(false);
   const [domainId, setDomainId] = useState("");
   const [keyName, setKeyName] = useState("");
   const [createdKey, setCreatedKey] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export default function ApiKeysTab() {
 
   const openCreate = () => {
     setPermissionLevel("full_access");
+    setIsSandbox(false);
     setDomainId(domains[0]?.id ?? "");
     setKeyName("");
     setCreateOpen(true);
@@ -81,7 +84,7 @@ export default function ApiKeysTab() {
     try {
       const targetDomain = permissionLevel === "full_access" ? null : domainId;
       const perms = permissionLevel === "full_access" ? ["send", "full_access"] : ["send"];
-      const response = await api.createApiKey(targetDomain, keyName.trim(), perms, permissionLevel);
+      const response = await api.createApiKey(targetDomain, keyName.trim(), perms, permissionLevel, isSandbox);
       const domain = domains.find((d) => d.id === targetDomain);
       setApiKeys((list) => [
         {
@@ -92,7 +95,12 @@ export default function ApiKeysTab() {
       ]);
       setCreatedKey(response.data.apiKey.key);
       setCreateOpen(false);
-      notify.success("API key created", "Copy it now — it will not be shown again.");
+      notify.success(
+        isSandbox ? "Sandbox API key created" : "API key created",
+        isSandbox
+          ? "Emails sent with this key are captured safely without reaching real recipients."
+          : "Copy it now — it will not be shown again."
+      );
     } catch (error) {
       notify.error("Couldn't create API key", errorMessage(error));
     } finally {
@@ -184,9 +192,12 @@ export default function ApiKeysTab() {
                       {key.key_name}
                     </span>
                   </div>
-                  <Badge tone={isFull ? "info" : "neutral"}>
-                    {isFull ? "Full access" : "Sending access"}
-                  </Badge>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    {key.is_sandbox ? <Badge tone="warning">Sandbox</Badge> : null}
+                    <Badge tone={isFull ? "info" : "neutral"}>
+                      {isFull ? "Full access" : "Sending access"}
+                    </Badge>
+                  </div>
                 </div>
 
                 <div className="rs-mono" style={{ fontSize: 12.5, color: "var(--text-secondary)", padding: "6px 10px", borderRadius: 8, background: "var(--bg-subtle)", border: "1px solid var(--border-subtle)" }}>
@@ -246,17 +257,20 @@ export default function ApiKeysTab() {
                         </span>
                       </td>
                       <td>
-                        <Tooltip
-                          content={
-                            isFull
-                              ? "Can manage domains, templates, webhooks, audiences, and send emails."
-                              : "Can only send emails from its pinned domain."
-                          }
-                        >
-                          <Badge tone={isFull ? "info" : "neutral"}>
-                            {isFull ? "Full access" : "Sending access"}
-                          </Badge>
-                        </Tooltip>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          <Tooltip
+                            content={
+                              isFull
+                                ? "Can manage domains, templates, webhooks, audiences, and send emails."
+                                : "Can only send emails from its pinned domain."
+                            }
+                          >
+                            <Badge tone={isFull ? "info" : "neutral"}>
+                              {isFull ? "Full access" : "Sending access"}
+                            </Badge>
+                          </Tooltip>
+                          {key.is_sandbox ? <Badge tone="warning">Sandbox</Badge> : null}
+                        </div>
                       </td>
                       <td style={{ color: "var(--text-secondary)", fontSize: 13 }}>
                         {key.domains?.domain ?? "All domains"}
@@ -386,6 +400,34 @@ export default function ApiKeysTab() {
               </Field>
             )
           ) : null}
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 10,
+              padding: 12,
+              borderRadius: 10,
+              border: "1px solid var(--border-subtle)",
+              background: isSandbox ? "var(--bg-active)" : "var(--bg-input)",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={isSandbox}
+              onChange={(e) => setIsSandbox(e.target.checked)}
+              style={{ marginTop: 3 }}
+            />
+            <div>
+              <div style={{ fontWeight: 500, fontSize: 13.5, color: "var(--text-primary)" }}>
+                Sandbox mode (capture without sending)
+              </div>
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                Safely stores emails in Emails → Sandbox without calling AWS SES, firing production webhooks, or consuming sending quota.
+              </div>
+            </div>
+          </label>
         </form>
       </Modal>
 

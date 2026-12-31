@@ -32,7 +32,7 @@ import {
 } from "./ui/TemplatePicker";
 import { errorMessage, useNotify } from "./ui/toast";
 
-type Status = "pending" | "scheduled" | "sent" | "failed" | "delivered" | "bounced" | "complained" | "cancelled";
+type Status = "pending" | "scheduled" | "sent" | "sandboxed" | "failed" | "delivered" | "bounced" | "complained" | "cancelled";
 
 interface WebhookEvent {
   id: string;
@@ -50,6 +50,7 @@ interface EmailLog {
   subject: string;
   status: Status;
   last_event?: string;
+  is_sandbox?: boolean;
   created_at: string;
   scheduled_at?: string | null;
   html_content?: string;
@@ -78,7 +79,7 @@ interface Pagination {
   totalPages: number;
 }
 
-const STATUSES: Status[] = ["delivered", "sent", "scheduled", "bounced", "complained", "failed", "pending", "cancelled"];
+const STATUSES: Status[] = ["delivered", "sent", "sandboxed", "scheduled", "bounced", "complained", "failed", "pending", "cancelled"];
 
 function formatDateTime(value: string) {
   return new Date(value).toLocaleString(undefined, {
@@ -104,7 +105,7 @@ export default function EmailLogsTab({
   const [domains, setDomains] = useState<Domain[]>([]);
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ domain_id: "", status: "", q: "", page: 1, limit: 25 });
+  const [filters, setFilters] = useState({ domain_id: "", status: "", sandbox: "", q: "", page: 1, limit: 25 });
   const [searchDraft, setSearchDraft] = useState("");
   const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 25, total: 0, totalPages: 0 });
 
@@ -129,6 +130,7 @@ export default function EmailLogsTab({
     text: "",
     scheduled_at: "",
     template_id: "",
+    sandbox: false,
   });
 
   useEffect(() => {
@@ -307,9 +309,18 @@ export default function EmailLogsTab({
       if (hasVars) {
         payload.variables = composeVars;
       }
+      if (compose.sandbox) {
+        payload.sandbox = true;
+      }
 
       await api.sendEmail(payload);
-      notify.success(compose.scheduled_at ? "Email scheduled" : "Email sent");
+      notify.success(
+        compose.sandbox
+          ? "Captured in Sandbox (not sent)"
+          : compose.scheduled_at
+            ? "Email scheduled"
+            : "Email sent"
+      );
       setComposeOpen(false);
       load();
     } catch (error) {
@@ -433,6 +444,17 @@ export default function EmailLogsTab({
               {st}
             </option>
           ))}
+        </select>
+
+        <select
+          className="rs-select"
+          aria-label="Filter by mode"
+          value={filters.sandbox}
+          onChange={(e) => setFilters((f) => ({ ...f, sandbox: e.target.value, page: 1 }))}
+        >
+          <option value="">All modes</option>
+          <option value="false">Production</option>
+          <option value="true">Sandbox</option>
         </select>
 
         <span style={{ fontSize: 12.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
@@ -629,6 +651,7 @@ export default function EmailLogsTab({
                       text: selected.text_content || "",
                       scheduled_at: "",
                       template_id: "",
+                      sandbox: Boolean(selected.is_sandbox),
                     });
                     setComposeMode("write");
                     setSelected(null);
@@ -996,6 +1019,34 @@ export default function EmailLogsTab({
               onChange={(e) => setCompose({ ...compose, text: e.target.value })}
             />
           </Field>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 10,
+              padding: 11,
+              borderRadius: 9,
+              border: "1px solid var(--border-subtle)",
+              background: compose.sandbox ? "var(--bg-active)" : "var(--bg-input)",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={compose.sandbox}
+              onChange={(e) => setCompose({ ...compose, sandbox: e.target.checked })}
+              style={{ marginTop: 3 }}
+            />
+            <div>
+              <div style={{ fontWeight: 500, fontSize: 13, color: "var(--text-primary)" }}>
+                Capture in Sandbox (don&apos;t send real email)
+              </div>
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                Logs this message safely as <code>sandboxed</code> without calling AWS SES or using quota.
+              </div>
+            </div>
+          </label>
         </form>
       </Modal>
     </>

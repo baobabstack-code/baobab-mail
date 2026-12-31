@@ -7,7 +7,7 @@ export const MCP_SUPPORTED_VERSIONS = ["2025-03-26", "2024-11-05"] as const;
 export const MCP_SERVER_INFO = {
   name: "baobab-mail",
   title: `${site.name} MCP Server`,
-  version: "1.1.0",
+  version: "1.2.0",
   websiteUrl: site.url,
 } as const;
 
@@ -143,6 +143,11 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
           type: "string",
           description: "Optional ISO-8601 UTC timestamp to schedule delivery in the future.",
         },
+        sandbox: {
+          type: "boolean",
+          description:
+            "Set true to capture this email safely in Cloud Sandbox Mode without sending via AWS SES or consuming production quota.",
+        },
       },
       required: ["from", "to"],
     },
@@ -150,7 +155,7 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
   {
     name: "list_emails",
     description:
-      "List recent transactional and scheduled emails sent from your workspace along with delivery status (delivered, bounced, opened, etc.). Requires Bearer API key.",
+      "List recent transactional, scheduled, and sandbox emails sent from your workspace along with delivery status. Filter with sandbox: true/false. Requires Bearer API key.",
     requiresAuth: true,
     annotations: {
       title: "List Sent Emails",
@@ -165,6 +170,10 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
         limit: {
           type: "integer",
           description: "Maximum number of emails to return (1-100, default 20).",
+        },
+        sandbox: {
+          type: "boolean",
+          description: "Filter strictly to sandboxed (true) or production (false) emails.",
         },
       },
     },
@@ -352,6 +361,92 @@ export const MCP_TOOLS: ReadonlyArray<McpToolDefinition> = [
           description: "Optional search term matching sender, subject, or body.",
         },
       },
+    },
+  },
+  {
+    name: "get_inbox_message",
+    description:
+      "Read a single inbound message and its conversation thread safely for AI agents. Defaults mark_read to false, supports optional inbox_id scoping, and truncates oversized bodies (default 20,000 chars) and threads (40,000 chars, newest first). Requires full-access Bearer API key.",
+    requiresAuth: true,
+    annotations: {
+      title: "Get Inbox Message & Thread",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        message_id: {
+          type: "string",
+          description: "UUID of the inbox message to inspect.",
+        },
+        inbox_id: {
+          type: "string",
+          description: "Optional inbox UUID to scope access (returns 403 if message belongs to another inbox).",
+        },
+        mark_read: {
+          type: "boolean",
+          description: "Set true to mark the message as read (defaults to false for safe inspection).",
+        },
+        max_body_length: {
+          type: "integer",
+          description: "Maximum characters returned per message body (default 20000, max 50000).",
+        },
+        max_thread_length: {
+          type: "integer",
+          description: "Maximum combined body characters across the thread, newest first (default 40000, max 100000).",
+        },
+      },
+      required: ["message_id"],
+    },
+  },
+  {
+    name: "reply_to_inbox_message",
+    description:
+      "Reply to an inbound email thread from its linked domain inbox. Enforces optional inbox_id scoping, strips BCC recipients to prevent silent exfiltration, and supports sandbox: true for safe agent testing. Recommend human-in-the-loop approval before sending real replies. Requires full-access Bearer API key.",
+    requiresAuth: true,
+    annotations: {
+      title: "Reply to Inbox Message",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        message_id: {
+          type: "string",
+          description: "UUID of the inbound message to reply to.",
+        },
+        inbox_id: {
+          type: "string",
+          description: "Optional inbox UUID to pin replies to one mailbox (returns 403 on mismatch).",
+        },
+        text: {
+          type: "string",
+          description: "Plain-text reply body.",
+        },
+        html: {
+          type: "string",
+          description: "Optional HTML reply body.",
+        },
+        subject: {
+          type: "string",
+          description: "Optional subject override (defaults to Re: original subject).",
+        },
+        to: {
+          type: "string",
+          description: "Optional recipient override (defaults to Reply-To or sender address).",
+        },
+        sandbox: {
+          type: "boolean",
+          description: "Set true to capture the reply inside the thread without delivering via AWS SES.",
+        },
+      },
+      required: ["message_id", "text"],
     },
   },
   {
@@ -574,14 +669,20 @@ function buildQuickstartMarkdown(): string {
     "",
     `- **MCP Endpoint (Streamable HTTP):** \`${site.url}/api/mcp\``,
     `- **REST API Base URL:** \`${site.url}/api\``,
+    `- **Markdown Docs Index:** ${site.url}/docs.md`,
     `- **Interactive Swagger UI:** ${site.url}/docs/swagger`,
     `- **Free Email DNS Checker:** ${site.url}/tools/email-dns-checker`,
+    `- **Free HTML Email Checker:** ${site.url}/tools/email-html-checker`,
     "",
     "## Authentication",
     "Create an API key (`bm_...`) in your Baobab Mail dashboard (`API Keys` tab) and pass it as:",
     "`Authorization: Bearer bm_your_api_key` (or `x-api-key: bm_your_api_key`).",
     "",
     "Two read-only tools (`check_email_dns` and `search_domains`) work immediately without an API key.",
+    "Use `sandbox: true` on `send_email` / `reply_to_inbox_message` (or a Sandbox API key) to capture messages safely without touching AWS SES.",
+    "",
+    "## Agent Safety Guardrails",
+    "Inbound emails come from untrusted external senders. Scope agents with `inbox_id`, keep `mark_read: false` during inspection, rely on body/thread truncation, and require human approval before sending real replies. BCC is stripped on agent replies.",
     "",
     "## Available MCP Tools",
     ...MCP_TOOLS.map(

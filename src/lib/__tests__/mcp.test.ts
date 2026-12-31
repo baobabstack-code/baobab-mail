@@ -14,13 +14,17 @@ describe("Baobab Mail MCP Server (JSON-RPC 2.0 / Streamable HTTP)", () => {
     mockExecutor.mockReset();
   });
 
-  it("exposes discovery metadata with all 16 tools and public tools list", () => {
+  it("exposes discovery metadata with all 18 tools and public tools list", () => {
     const meta = buildMcpDiscoveryMetadata("https://baobabmail.dev");
     expect(meta.name).toBe("baobab-mail");
+    expect(meta.version).toBe("1.2.0");
     expect(meta.endpoint).toBe("https://baobabmail.dev/api/mcp");
     expect(meta.transport).toBe("streamable-http");
-    expect(meta.tools).toHaveLength(16);
+    expect(meta.tools).toHaveLength(18);
     expect(meta.authentication.publicTools).toEqual(["check_email_dns", "search_domains"]);
+    expect(meta.tools.map((t) => t.name)).toEqual(
+      expect.arrayContaining(["get_inbox_message", "reply_to_inbox_message"])
+    );
   });
 
   it("handles initialize with protocol version negotiation", async () => {
@@ -70,12 +74,14 @@ describe("Baobab Mail MCP Server (JSON-RPC 2.0 / Streamable HTTP)", () => {
       mockExecutor
     );
     const tools = (list?.result as { tools: typeof MCP_TOOLS }).tools;
-    expect(tools).toHaveLength(16);
+    expect(tools).toHaveLength(18);
     for (const tool of tools) {
       expect(tool.name).toMatch(/^[a-z0-9_]+$/);
       expect(tool.inputSchema.type).toBe("object");
       expect(tool.annotations.title.length).toBeGreaterThan(0);
     }
+    const sendTool = tools.find((t) => t.name === "send_email");
+    expect(sendTool?.inputSchema.properties.sandbox).toBeDefined();
   });
 
   it("lists and reads MCP resources (quickstart and OpenAPI)", async () => {

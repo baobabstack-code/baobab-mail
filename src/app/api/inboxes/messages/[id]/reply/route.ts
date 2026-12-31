@@ -30,6 +30,7 @@ export async function POST(
     const body = await request.json();
     const text = String(body.text || "").trim();
     const html = body.html ? String(body.html).trim() : "";
+    const isSandbox = Boolean(body.sandbox === true || auth.apiKey?.is_sandbox);
 
     if (!text && !html) {
       return cors(NextResponse.json({ error: "Reply body cannot be empty." }, { status: 400 }));
@@ -71,7 +72,7 @@ export async function POST(
       ses_configuration_set?: string | null;
     };
 
-    if (orig.domain_status !== "verified") {
+    if (!isSandbox && orig.domain_status !== "verified") {
       return cors(
         NextResponse.json(
           { error: `Verify domain ${orig.domain_name} in the Domains tab before sending replies.` },
@@ -80,13 +81,15 @@ export async function POST(
       );
     }
 
-    try {
-      await assertCanSendEmails(auth.userId, 1);
-    } catch (qErr) {
-      if (qErr instanceof QuotaExceededError) {
-        return cors(NextResponse.json({ error: qErr.message }, { status: 429 }));
+    if (!isSandbox) {
+      try {
+        await assertCanSendEmails(auth.userId, 1);
+      } catch (qErr) {
+        if (qErr instanceof QuotaExceededError) {
+          return cors(NextResponse.json({ error: qErr.message }, { status: 429 }));
+        }
+        throw qErr;
       }
-      throw qErr;
     }
 
     const toEmail = String(body.to || orig.reply_to || orig.from_email).trim();
@@ -114,22 +117,35 @@ export async function POST(
         .replace(/>/g, "&gt;")
         .replace(/\n/g, "<br/>")}</div>`;
 
-    const sesMessageId = await sendEmail({
-      from: fromHeader,
-      to: [toEmail],
-      subject: replySubject,
-      text: text || undefined,
-      html: htmlBody,
-      headers: Object.keys(headers).length ? headers : undefined,
-      configurationSet: orig.ses_configuration_set || undefined,
-    });
+    const sesMessageId = isSandbox
+      ? `sbx_${crypto.randomUUID()}`
+      : await sendEmail({
+          from: fromHeader,
+          to: [toEmail],
+          subject: replySubject,
+          text: text || undefined,
+          html: htmlBody,
+          headers: Object.keys(headers).length ? headers : undefined,
+          configurationSet: orig.ses_configuration_set || undefined,
+        });
 
     // Log outbound reply in email_logs
     await query(
       `INSERT INTO email_logs
-         (domain_id, from_email, to_emails, subject, html_content, text_content, status, ses_message_id, message_id)
-       VALUES ($1, $2, $3, $4, $5, $6, 'sent', $7, $7)`,
-      [orig.domain_id, fromHeader, [toEmail], replySubject, htmlBody, text || null, sesMessageId || null]
+         (domain_id, from_email, to_emails, subject, html_content, text_content, status, last_event, provider, is_sandbox, ses_message_id, message_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10, $10)`,
+      [
+        orig.domain_id,
+        fromHeader,
+        [toEmail],
+        replySubject,
+        htmlBody,
+        text || null,
+        isSandbox ? "sandboxed" : "sent",
+        isSandbox ? "sandbox" : "ses",
+        isSandbox,
+        sesMessageId || null,
+      ]
     ).catch(() => {});
 
     // Record reply inside the inbox thread
@@ -163,6 +179,7 @@ export async function POST(
           data: {
             reply: ins.rows[0],
             messageId: sesMessageId,
+            sandbox: isSandbox,
           },
         },
         { status: 201 }

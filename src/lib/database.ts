@@ -132,6 +132,7 @@ export interface ApiKey {
   key_prefix: string;
   permissions: string[];
   permission_level?: "full_access" | "sending_access";
+  is_sandbox?: boolean;
   last_used_at?: string;
   created_at: string;
   updated_at: string;
@@ -157,6 +158,7 @@ export interface EmailLog {
     | "pending"
     | "scheduled"
     | "sent"
+    | "sandboxed"
     | "failed"
     | "delivered"
     | "bounced"
@@ -165,6 +167,7 @@ export interface EmailLog {
   last_event?: string;
   ses_message_id?: string;
   provider?: string;
+  is_sandbox?: boolean;
   error_message?: string;
   webhook_data?: unknown;
   scheduled_at?: string | null;

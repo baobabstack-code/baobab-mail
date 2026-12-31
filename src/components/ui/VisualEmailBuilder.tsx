@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Columns2,
   Copy,
   GripVertical,
@@ -16,6 +20,7 @@ import {
   Space,
   Trash2,
   Type,
+  XCircle,
 } from "lucide-react";
 import type { Domain } from "@/lib/database";
 import {
@@ -28,7 +33,8 @@ import {
   type EmailBlockType,
   type EmailBuilderTheme,
 } from "@/lib/email-builder";
-import { Button, Field } from "./primitives";
+import { analyzeEmailHtml } from "@/lib/html-check";
+import { Badge, Button, Field } from "./primitives";
 
 const BLOCK_PALETTE: Array<{ type: EmailBlockType; label: string; icon: typeof Type }> = [
   { type: "header", label: "Header", icon: PanelTop },
@@ -64,11 +70,15 @@ export default function VisualEmailBuilder({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const nextIdRef = useRef(1);
+  const [htmlCheckOpen, setHtmlCheckOpen] = useState(false);
+
+  const compiledHtml = useMemo(() => compileBlocksToEmailHtml(blocks, theme), [blocks, theme]);
+  const htmlReport = useMemo(() => analyzeEmailHtml(compiledHtml), [compiledHtml]);
 
   useEffect(() => {
-    onChangeHtml(compileBlocksToEmailHtml(blocks, theme));
+    onChangeHtml(compiledHtml);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocks, theme]);
+  }, [compiledHtml]);
 
   const selectedBlock = blocks.find((b) => b.id === selectedId) || null;
 
@@ -227,6 +237,98 @@ export default function VisualEmailBuilder({
               </option>
             ))}
           </select>
+        ) : null}
+      </div>
+
+      {/* Live HTML Compatibility & Gmail 102 KB Clip Checker */}
+      <div
+        style={{
+          border: "1px solid var(--border-subtle)",
+          borderRadius: 10,
+          background: "var(--bg-surface)",
+          overflow: "hidden",
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setHtmlCheckOpen((o) => !o)}
+          style={{
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            padding: "8px 11px",
+            background: "transparent",
+            border: "none",
+            cursor: "pointer",
+            fontSize: 12,
+            color: "var(--text-primary)",
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <Badge
+              tone={
+                htmlReport.overallStatus === "fail"
+                  ? "danger"
+                  : htmlReport.overallStatus === "warn"
+                    ? "warning"
+                    : "success"
+              }
+            >
+              HTML Check {htmlReport.score}/100
+            </Badge>
+            <span className="rs-mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+              {htmlReport.kbSize} KB / 100 KB Gmail limit
+            </span>
+          </span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)", fontSize: 11.5 }}>
+            {htmlReport.counts.fail > 0
+              ? `${htmlReport.counts.fail} fail`
+              : htmlReport.counts.warn > 0
+                ? `${htmlReport.counts.warn} warn`
+                : "All checks pass"}
+            {htmlCheckOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </span>
+        </button>
+
+        {htmlCheckOpen ? (
+          <div
+            style={{
+              borderTop: "1px solid var(--border-subtle)",
+              padding: "9px 11px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              background: "var(--bg-subtle)",
+              maxHeight: 200,
+              overflowY: "auto",
+            }}
+          >
+            {htmlReport.checks.map((c) => (
+              <div
+                key={c.id}
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 7,
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {c.severity === "pass" ? (
+                  <CheckCircle2 size={13} style={{ color: "var(--accent-emerald)", flexShrink: 0, marginTop: 2 }} />
+                ) : c.severity === "warn" ? (
+                  <AlertTriangle size={13} style={{ color: "var(--accent-amber)", flexShrink: 0, marginTop: 2 }} />
+                ) : (
+                  <XCircle size={13} style={{ color: "var(--accent-rose)", flexShrink: 0, marginTop: 2 }} />
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ color: "var(--text-primary)" }}>{c.title}:</strong> {c.summary}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : null}
       </div>
 

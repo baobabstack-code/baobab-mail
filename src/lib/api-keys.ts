@@ -28,7 +28,8 @@ export async function generateApiKey(
   domainId: string | null,
   keyName: string,
   permissions: string[] = ["send"],
-  permissionLevel: "full_access" | "sending_access" = domainId ? "sending_access" : "full_access"
+  permissionLevel: "full_access" | "sending_access" = domainId ? "sending_access" : "full_access",
+  isSandbox = false
 ): Promise<ApiKeyWithKey> {
   // Generate a secure API key with Baobab Mail prefix
   const keyId = crypto.randomBytes(4).toString("hex");
@@ -44,8 +45,8 @@ export async function generateApiKey(
 
   try {
     const result = await query(
-      `INSERT INTO api_keys (user_id, domain_id, key_name, key_hash, key_prefix, permissions, permission_level) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7) 
+      `INSERT INTO api_keys (user_id, domain_id, key_name, key_hash, key_prefix, permissions, permission_level, is_sandbox) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
        RETURNING *`,
       [
         userId,
@@ -55,6 +56,7 @@ export async function generateApiKey(
         `bm_${keyId}`,
         JSON.stringify(normalizedPermissions),
         permissionLevel,
+        Boolean(isSandbox),
       ]
     );
 

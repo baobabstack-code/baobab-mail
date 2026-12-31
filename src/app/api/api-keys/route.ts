@@ -12,6 +12,8 @@ const createApiKeySchema = z.object({
   permissions: z.array(z.string()).optional().default(["send"]),
   permissionLevel: z.enum(["full_access", "sending_access"]).optional(),
   permission: z.enum(["full_access", "sending_access"]).optional(),
+  isSandbox: z.boolean().optional(),
+  is_sandbox: z.boolean().optional(),
 });
 
 export async function OPTIONS() {
@@ -57,13 +59,14 @@ export async function POST(request: NextRequest) {
       parsed.permissionLevel ??
       parsed.permission ??
       (domainId ? "sending_access" : "full_access");
+    const isSandbox = Boolean(parsed.isSandbox ?? parsed.is_sandbox ?? false);
 
     if (domainId) {
       const domain = await getDomainById(domainId);
       if (!domain || domain.user_id !== auth.userId) {
         return cors(NextResponse.json({ error: "Domain not found or unauthorized" }, { status: 404 }));
       }
-      if (domain.status !== "verified") {
+      if (domain.status !== "verified" && !isSandbox) {
         return cors(
           NextResponse.json({ error: "Domain must be verified before creating domain-scoped API keys" }, { status: 400 })
         );
@@ -75,7 +78,8 @@ export async function POST(request: NextRequest) {
       domainId,
       keyName,
       parsed.permissions,
-      permissionLevel
+      permissionLevel,
+      isSandbox
     );
 
     return cors(

@@ -178,14 +178,14 @@ export async function getWorkspaceUsage(userId: string): Promise<WorkspaceUsage>
       `SELECT COUNT(*)::int AS count
          FROM email_logs el
          JOIN domains d ON el.domain_id = d.id
-        WHERE d.user_id = $1 AND el.created_at >= $2 AND el.status <> 'cancelled'`,
+        WHERE d.user_id = $1 AND el.created_at >= $2 AND el.status <> 'cancelled' AND COALESCE(el.is_sandbox, FALSE) = FALSE`,
       [userId, startOfMonth.toISOString()]
     ).catch(() => ({ rows: [{ count: 0 }] })),
     query(
       `SELECT COUNT(*)::int AS count
          FROM email_logs el
          JOIN domains d ON el.domain_id = d.id
-        WHERE d.user_id = $1 AND el.created_at >= $2 AND el.status <> 'cancelled'`,
+        WHERE d.user_id = $1 AND el.created_at >= $2 AND el.status <> 'cancelled' AND COALESCE(el.is_sandbox, FALSE) = FALSE`,
       [userId, startOfDay.toISOString()]
     ).catch(() => ({ rows: [{ count: 0 }] })),
     query(`SELECT COUNT(*)::int AS count FROM domains WHERE user_id = $1`, [userId]).catch(() => ({

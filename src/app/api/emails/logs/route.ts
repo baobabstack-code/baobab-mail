@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50), 100);
     const domainId = searchParams.get("domain_id");
     const status = searchParams.get("status");
+    const sandboxParam = searchParams.get("sandbox");
     const searchQuery = searchParams.get("q")?.trim();
 
     const offset = (page - 1) * limit;
@@ -77,6 +78,12 @@ export async function GET(request: NextRequest) {
     if (status) {
       whereConditions.push(`el.status = $${queryParams.length + 1}`);
       queryParams.push(status);
+    }
+
+    if (sandboxParam === "true" || sandboxParam === "1") {
+      whereConditions.push(`COALESCE(el.is_sandbox, FALSE) = TRUE`);
+    } else if (sandboxParam === "false" || sandboxParam === "0") {
+      whereConditions.push(`COALESCE(el.is_sandbox, FALSE) = FALSE`);
     }
 
     if (searchQuery) {

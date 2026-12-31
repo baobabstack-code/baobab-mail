@@ -1,9 +1,9 @@
 # Pricing — Baobab Mail
 
-Currency: USD. Updated: 2026-12-26.
+Currency: USD. Updated: 2026-12-31.
 Source: https://baobabmail.dev/pricing
 
-All plans include: REST API (118 OpenAPI 3.0.3 endpoints), zero-dependency Node.js/TypeScript & Python SDKs v1.1.0, SMTP Port 587 STARTTLS relay, 16-tool native MCP server (`https://baobabmail.dev/api/mcp`), Visual Drag-and-Drop Email Builder with Brand Kit sync, event-triggered automations (goal exits, webhooks, A/B splits), dynamic segments with engagement scoring & sunset rules, broadcasts with A/B testing & RFC 8058 unsubscribe, smart inbound routing rules & team shared inboxes with internal notes, HMAC-SHA256 signed webhooks, and automated SPF/DKIM/DMARC/MX verification.
+All plans include: REST API (119 OpenAPI 3.0.3 endpoints), zero-dependency Node.js/TypeScript & Python SDKs v1.1.0, agent-safe Vercel AI SDK tools (`baobabmail-ai-sdk` v1.0.0), SMTP Port 587 STARTTLS relay, 18-tool native MCP server v1.2.0 (`https://baobabmail.dev/api/mcp`), Cloud Email Sandbox Mode (`sandbox: true` & Sandbox API keys), Visual Drag-and-Drop Email Builder with Brand Kit sync & live HTML Compatibility / Gmail 102 KB Clip Checker, event-triggered automations (goal exits, webhooks, A/B splits), dynamic segments with engagement scoring & sunset rules, broadcasts with A/B testing & RFC 8058 unsubscribe, smart inbound routing rules & team shared inboxes with internal notes, HMAC-SHA256 signed webhooks, Markdown docs (`/docs.md`), and automated SPF/DKIM/DMARC/MX verification.
 
 ## Free
 - Price: $0/month (permanent free tier, no credit card required)

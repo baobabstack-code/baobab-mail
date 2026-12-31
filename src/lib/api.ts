@@ -161,11 +161,12 @@ class ApiClient {
     domainId: string | null,
     keyName: string,
     permissions: string[] = ["send"],
-    permissionLevel: "full_access" | "sending_access" = domainId ? "sending_access" : "full_access"
+    permissionLevel: "full_access" | "sending_access" = domainId ? "sending_access" : "full_access",
+    isSandbox = false
   ) {
     return this.request("/api-keys", {
       method: "POST",
-      body: JSON.stringify({ domainId, keyName, permissions, permissionLevel }),
+      body: JSON.stringify({ domainId, keyName, permissions, permissionLevel, isSandbox }),
     });
   }
 
@@ -188,6 +189,7 @@ class ApiClient {
     variables?: Record<string, string>;
     tags?: Array<{ name: string; value: string }>;
     inbox_id?: string;
+    sandbox?: boolean;
   }) {
     return this.request("/emails", {
       method: "POST",
@@ -201,6 +203,7 @@ class ApiClient {
       limit?: number;
       domain_id?: string;
       status?: string;
+      sandbox?: string;
       q?: string;
     } = {}
   ) {

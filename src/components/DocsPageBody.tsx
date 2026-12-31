@@ -298,7 +298,13 @@ export default function DocsPageBody() {
               ))}
               <div style={{ height: 1, background: "var(--border-subtle)", margin: "10px 4px" }} />
               <LinkButton href="/docs/swagger" variant="secondary" size="sm" icon={<Play size={13} />}>
-                All 118 endpoints in Swagger UI
+                All 119 endpoints in Swagger UI
+              </LinkButton>
+              <LinkButton href="/docs.md" variant="secondary" size="sm">
+                Markdown Docs (/docs.md)
+              </LinkButton>
+              <LinkButton href="/tools/email-html-checker" variant="secondary" size="sm">
+                HTML Email Checker
               </LinkButton>
               <LinkButton href="/login?mode=signup" variant="primary" size="sm" icon={<ArrowRight size={13} />} iconPosition="after">
                 Get your API key
@@ -358,7 +364,8 @@ export default function DocsPageBody() {
                   <h2 className="rs-h3">Interactive Request Builder</h2>
                 </div>
                 <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-                  Customize the fields below to generate a ready-to-run cURL request for your terminal.
+                  Customize the fields below to generate a ready-to-run cURL request for your terminal. Add{" "}
+                  <code className="rs-mono">&quot;sandbox&quot;: true</code> (or use a Sandbox API key) to capture safely without sending.
                 </p>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
                   <Field label="From">
@@ -396,16 +403,17 @@ export default function DocsPageBody() {
                     <Terminal size={16} style={{ color: "var(--accent-sky)" }} />
                     <h2 className="rs-h3">MCP Server for AI Agents</h2>
                   </div>
-                  <Badge tone="info">MCP v1.1.0 · 16 tools · Streamable HTTP</Badge>
+                  <Badge tone="info">MCP v1.2.0 · 18 tools · Streamable HTTP</Badge>
                 </div>
                 <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)", lineHeight: 1.6 }}>
                   Connect <strong>Cursor</strong>, <strong>Claude Code</strong>, <strong>Windsurf</strong>, or{" "}
                   <strong>Antigravity</strong> directly to{" "}
                   <code className="rs-mono">{`${site.url}/api/mcp`}</code>. Agents can audit email DNS
                   (SPF/DKIM/DMARC/MX) and search domains with zero setup, or pass a{" "}
-                  <code className="rs-mono">bm_...</code> Bearer API key to send emails, verify domains, manage
-                  templates, read inbound mailboxes, track events, inspect automations and segments, and check
-                  deliverability metrics.
+                  <code className="rs-mono">bm_...</code> Bearer API key to send emails (or capture in Cloud Sandbox Mode),
+                  verify domains, manage templates, safely inspect/reply to inbound threads (with{" "}
+                  <code className="rs-mono">inbox_id</code> scoping, body truncation, and no-BCC guardrails), track events,
+                  inspect automations and segments, and check deliverability metrics.
                 </p>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
@@ -496,6 +504,8 @@ export default function DocsPageBody() {
                     "create_template",
                     "list_inboxes",
                     "list_inbox_messages",
+                    "get_inbox_message",
+                    "reply_to_inbox_message",
                     "get_metrics",
                     "track_event",
                     "list_automations",
@@ -586,6 +596,36 @@ mail.events.track(
                 </div>
               </div>
 
+              {/* Vercel AI SDK & Agent Safety */}
+              <div id="ai-sdk" className="rs-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                  <div>
+                    <h2 className="rs-h3" style={{ margin: 0 }}>Vercel AI SDK Tools &amp; Agent Safety</h2>
+                    <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--text-secondary)" }}>
+                      Agent-safe tools for sending, Cloud Sandbox capture, and scoped inbound read/reply with <code>inboxId</code> pinning, locked <code>from</code>, bounded body lengths, and no-BCC reply protection.
+                    </p>
+                  </div>
+                  <Badge tone="info">baobabmail-ai-sdk v1.0.0</Badge>
+                </div>
+                <div className="rs-code-window">
+                  <div className="rs-code-head">
+                    <span className="rs-mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                      npm install https://baobabmail.dev/sdk/baobabmail-ai-sdk-1.0.0.tgz ai zod
+                    </span>
+                  </div>
+                  <pre className="rs-code-pre">
+                    <code>{`import { baobabMailTools } from "baobabmail-ai-sdk";
+
+const tools = baobabMailTools({
+  apiKey: process.env.BAOBAB_MAIL_API_KEY,
+  from: "Support <support@yourdomain.com>",
+  inboxId: "YOUR_INBOX_UUID",
+  sandbox: process.env.NODE_ENV !== "production",
+});`}</code>
+                  </pre>
+                </div>
+              </div>
+
               {/* Lifecycle Automations, Events & Segments REST Reference */}
               <div className="rs-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
@@ -595,7 +635,7 @@ mail.events.track(
                       Send behavioral events, build multi-step drip workflows with goal exit events, webhooks, and A/B splits, segment audiences dynamically, and read conversion analytics.
                     </p>
                   </div>
-                  <Badge tone="neutral">v1.1.0 API &amp; MCP</Badge>
+                  <Badge tone="neutral">v1.2.0 API &amp; MCP</Badge>
                 </div>
                 <div className="rs-mono" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 8, fontSize: 12.5, color: "var(--text-secondary)" }}>
                   <div><strong>POST /api/events</strong> — Track event &amp; trigger workflows</div>

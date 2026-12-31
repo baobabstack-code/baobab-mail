@@ -2027,6 +2027,21 @@ export function getOpenApiSpec(serverOrigin?: string): JsonObject {
           responses: { "200": okResponse("DNS deliverability audit report", { type: "object" }) },
         },
       },
+      "/api/tools/email-html-checker": {
+        post: {
+          tags: ["Tools & System"],
+          summary: "Public HTML Email Compatibility & Gmail 102 KB Clip Checker",
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              required: ["html"],
+              properties: { html: { type: "string", example: "<table><tr><td>Hello</td></tr></table>" } },
+            }),
+          },
+          responses: { "200": okResponse("HTML compatibility and clip report", { type: "object" }) },
+        },
+      },
       "/api/health": {
         get: {
           tags: ["Tools & System"],

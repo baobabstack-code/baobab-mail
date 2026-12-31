@@ -19,6 +19,7 @@ const TONES: Record<string, Tone> = {
   draft: "warning",
   invited: "warning",
   paused: "warning",
+  sandboxed: "warning",
   delivery_delayed: "warning",
   failed: "danger",
   bounced: "danger",
@@ -30,6 +31,7 @@ const TONES: Record<string, Tone> = {
 const LABELS: Record<string, string> = {
   complained: "spam complaint",
   delivery_delayed: "delayed",
+  sandboxed: "sandbox",
 };
 
 export default function StatusBadge({ status }: { status: string }) {

@@ -60,6 +60,7 @@ export const sendEmailSchema = z
     template_id: z.string().uuid().optional(),
     variables: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
     inbox_id: z.string().uuid().optional(),
+    sandbox: z.boolean().optional(),
   })
   .refine((data) => data.html || data.text || data.template_id, {
     message: "Either html, text, or template_id is required",
@@ -92,6 +93,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const limit = Math.min(parseInt(searchParams.get("limit") || "50", 10), 100);
+    const sandboxParam = searchParams.get("sandbox");
     const domainsRes = await query("SELECT id FROM domains WHERE user_id = $1", [auth.userId]);
     const domainIds = auth.apiKey?.domain_id
       ? [auth.apiKey.domain_id]
@@ -101,14 +103,23 @@ export async function GET(request: NextRequest) {
       return cors(NextResponse.json({ object: "list", data: [] }));
     }
 
+    const where = ["domain_id = ANY($1)"];
+    const params: unknown[] = [domainIds];
+    if (sandboxParam === "true" || sandboxParam === "1") {
+      where.push("COALESCE(is_sandbox, FALSE) = TRUE");
+    } else if (sandboxParam === "false" || sandboxParam === "0") {
+      where.push("COALESCE(is_sandbox, FALSE) = FALSE");
+    }
+    params.push(limit);
+
     const res = await query(
       `SELECT id, from_email, to_emails, cc_emails, bcc_emails, reply_to, subject,
-              status, last_event, scheduled_at, created_at
+              status, last_event, is_sandbox, scheduled_at, created_at
          FROM email_logs
-        WHERE domain_id = ANY($1)
+        WHERE ${where.join(" AND ")}
         ORDER BY created_at DESC
-        LIMIT $2`,
-      [domainIds, limit]
+        LIMIT $${params.length}`,
+      params
     );
 
     const payload = {
@@ -122,6 +133,7 @@ export async function GET(request: NextRequest) {
         reply_to: typeof r.reply_to === "string" ? JSON.parse(r.reply_to) : r.reply_to || [],
         subject: r.subject,
         last_event: r.last_event || r.status,
+        sandbox: Boolean(r.is_sandbox),
         scheduled_at: r.scheduled_at,
         created_at: r.created_at,
       })),
@@ -197,7 +209,9 @@ export async function POST(request: NextRequest) {
       template_id,
       variables,
       inbox_id,
+      sandbox: requestedSandbox,
     } = validatedData;
+    const isSandbox = Boolean(requestedSandbox === true || auth.apiKey?.is_sandbox);
 
     // Optional template resolution (also interpolates variables into edited overrides)
     if (template_id) {
@@ -226,7 +240,7 @@ export async function POST(request: NextRequest) {
 
     const fromDomain = parseAddress(from).email.split("@")[1]?.toLowerCase();
 
-    // Resolve sending domain: either API key's pinned domain OR matching verified domain for the user
+    // Resolve sending domain: either API key's pinned domain OR matching domain for the user
     let domain = auth.apiKey?.domain_id ? await getDomainById(auth.apiKey.domain_id) : null;
     if (!domain) {
       const domRes = await query(
@@ -245,7 +259,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (domain.status !== "verified") {
+    if (!isSandbox && domain.status !== "verified") {
       return cors(NextResponse.json({ error: "Domain not verified" }, { status: 400 }));
     }
 
@@ -253,6 +267,62 @@ export async function POST(request: NextRequest) {
       return cors(
         NextResponse.json({ error: `From email must be from domain: ${domain.domain}` }, { status: 400 })
       );
+    }
+
+    const { record: tagRecord, list: tagList } = normalizeTags(tags);
+
+    // Cloud Sandbox Mode: capture email safely in email_logs without calling AWS SES,
+    // bypassing suppression blocks, production quotas, and production webhooks.
+    if (isSandbox) {
+      const emailLogId = crypto.randomUUID();
+      const sbxMessageId = `sbx_${emailLogId}`;
+      const sbxRes = await query(
+        `INSERT INTO email_logs (
+          id, api_key_id, domain_id, from_email, to_emails, cc_emails, bcc_emails, reply_to,
+          subject, html_content, text_content, attachments, headers, tags, status, last_event,
+          message_id, provider, is_sandbox, idempotency_key, template_id
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'sandboxed','sandboxed',$15,'sandbox',TRUE,$16,$17)
+        RETURNING *`,
+        [
+          emailLogId,
+          auth.apiKey?.id ?? null,
+          domain.id,
+          from,
+          JSON.stringify(to),
+          JSON.stringify(cc || []),
+          JSON.stringify(bcc || []),
+          JSON.stringify(reply_to || []),
+          subject,
+          html ?? null,
+          text ?? null,
+          JSON.stringify(attachments || []),
+          JSON.stringify(headers || {}),
+          JSON.stringify(tagList),
+          sbxMessageId,
+          idempotencyKey,
+          template_id ?? null,
+        ]
+      );
+      const saved = sbxRes.rows[0];
+      const responsePayload = {
+        id: saved?.id || emailLogId,
+        from,
+        to,
+        sandbox: true,
+        status: "sandboxed",
+        created_at: saved?.created_at || new Date().toISOString(),
+      };
+      await logApiRequest({
+        req: request,
+        userId: auth.userId,
+        apiKeyId: auth.apiKey?.id,
+        endpoint: "/api/emails",
+        statusCode: 200,
+        requestBody: rawBody,
+        responseBody: responsePayload,
+        startedAt,
+      });
+      return cors(NextResponse.json(responsePayload));
     }
 
     const allRecipients = [...to, ...(cc || []), ...(bcc || [])];
@@ -277,7 +347,6 @@ export async function POST(request: NextRequest) {
       throw qErr;
     }
 
-    const { record: tagRecord, list: tagList } = normalizeTags(tags);
     const provider = getEmailProvider();
 
     // Handle scheduled emails (future timestamp)
